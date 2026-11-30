@@ -167,9 +167,14 @@ fun SongPlayerScreen(
             // ── 全屏封面氛围背景：同款候选链逐个回退 + 超高度模糊 + 暗化
             // （QQ 音乐口径：背景只剩封面的色彩氛围，纹理不可辨）。
             // 注意：不能用首个候选直填——部分曲目水鱼 CDN 404，背景会变纯灰。
+            // Track 自带候选链（Majdata 自制谱等外部音源）非空时直接优先使用。
             BlurredBackdrop(
-                candidates = remember(track.songId, track.imageUrl) {
-                    coverCandidateUrls(track.songId, track.imageUrl)
+                candidates = remember(track.songId, track.imageUrl, track.coverCandidates) {
+                    if (track.coverCandidates.isNotEmpty()) {
+                        track.coverCandidates
+                    } else {
+                        coverCandidateUrls(track.songId, track.imageUrl)
+                    }
                 },
             )
             Box(
@@ -339,9 +344,12 @@ fun SongPlayerScreen(
                             )
                             PlayerFunc(
                                 icon = MiuixIcons.Music,
-                                label = "音源来自落雪",
+                                label = if (track.songId < 0) "音源来自 Majdata" else "音源来自落雪",
                                 onClick = {
-                                    Toast.makeText(context, "整轨音源：assets2.lxns.net（落雪）", Toast.LENGTH_SHORT).show()
+                                    val msg =
+                                        if (track.songId < 0) "整轨音源：majdata.net（自制谱试听，不入畅听 / 歌单）"
+                                        else "整轨音源：assets2.lxns.net（落雪）"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f),
                             )

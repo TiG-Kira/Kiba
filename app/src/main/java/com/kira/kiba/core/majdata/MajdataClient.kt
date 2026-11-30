@@ -1,0 +1,270 @@
+package com.kira.kiba.core.majdata
+
+import android.util.Log
+import com.kira.kiba.core.utils.SpUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+/**
+ * Majdata.Net（https://majdata.net/）自制谱社区客户端。
+ *
+ * 协议要点（2026-11-30 抓包实证）：
+ * - API base `/api3/api`，前端 SPA（Vue）走 JSON；**登录是 form-urlencoded**
+ *   （JSON body 会 400 validation errors），成功 `{code:0,...}`，账密错误
+ *   `{code:60003, message}`；会话凭 Cookie（ASP.NET session），经 CookieJar 持久化。
+ * - 浏览 / 列表 / 详情 / 资源下载**全部无需鉴权**：`maichart/list`（sort/search/
+ *   isRanking 参数）、`maichart/{id}/summary` 无鉴权；谱面文本 `maichart/{id}/
+ *   chart?intent=download`（302 → CDN maidata.txt）、音频 `maichart/{id}/track`
+ *   （302 → CDN track.mp3）、封面 `maichart/{id}/image[?fullImage=true]`、
+ *   视频 `maichart/{id}/video` 同样 302 → cdn.majdata.net，播放器 / Glide 直接
+ *   吃原始 URL 即可（重定向自动跟随）。
+ * - 条目结构：`{id(uuid), title, artist, designer, description, levels[7]
+ *   (E/B/A/EX/MAS/RM/宴, 空串=无该难度), uploader, timestamp, hash, tags,
+ *   publicTags}`；用户 `{id, username, nickname, introduction, avatarId, joinDate}`。
+ * - 用户维度：`account/profile?username=`、`account/recent?username=`（最近上传，
+ *   结构同 maichart summary 数组）。
+ *
+ * 隐私：Majdata 密码仅存本机私有 SP；不落日志。
+ */
+object MajdataClient {
+
+    private const val TAG = "MajdataClient"
+
+    private const val BASE = "https://majdata.net/api3/api"
+    private const val SP_USERNAME = "majdata_username"
+    private const val SP_PASSWORD = "majdata_password"
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    /** 会话 Cookie：进程内列表 + SP 持久化串（登录态跨启动）。 */
+    private val memoryCookies = mutableListOf<Cookie>()
+    private var persistedCookie: String = SpUtil.getMajdataCookie()
+
+    private fun restoreCookies(host: String) {
+        if (memoryCookies.isNotEmpty() || persistedCookie.isBlank()) return
+        persistedCookie.split("; ").forEach { pair ->
+            val i = pair.indexOf('=')
+            if (i > 0) {
+                runCatching {
+                    Cookie.Builder()
+                        .name(pair.substring(0, i))
+                        .value(pair.substring(i + 1))
+                        .domain(host).path("/").build()
+                }.getOrNull()?.let(memoryCookies::add)
+            }
+        }
+    }
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .cookieJar(object : CookieJar {
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                if (cookies.isEmpty()) return
+                synchronized(memoryCookies) {
+                    cookies.forEach { fresh ->
+                        memoryCookies.removeAll { it.name == fresh.name }
+                        memoryCookies.add(fresh)
+                    }
+                }
+                // 持久化会话 cookie（Majdata 的登录态就在 cookie 里）
+                persistedCookie = synchronized(memoryCookies) {
+                    memoryCookies.joinToString("; ") { "${it.name}=${it.value}" }
+                }
+                SpUtil.setMajdataCookie(persistedCookie)
+            }
+
+            override fun loadForRequest(url: HttpUrl): List<Cookie> =
+                synchronized(memoryCookies) {
+                    restoreCookies(url.host)
+                    memoryCookies.filter { it.matches(url) }
+                }
+        })
+        .build()
+
+    // ── DTO ──
+
+    /** 自制谱条目（列表 / 详情 / 用户上传共用）。 */
+    @Serializable
+    data class MajChartSummary(
+        val id: String,
+        val title: String = "",
+        val artist: String = "",
+        val designer: String = "",
+        val description: String = "",
+        /** 7 槽难度（E/B/A/EX/MAS/RM/宴），null/空串 = 无该难度（站点对无难度槽下发 null）。 */
+        val levels: List<String?> = emptyList(),
+        val uploader: String = "",
+        val uploaderID: String? = null,
+        val timestamp: String = "",
+        val hash: String = "",
+        val tags: List<String> = emptyList(),
+        val publicTags: List<String> = emptyList(),
+    )
+
+    /** 用户公开资料。 */
+    @Serializable
+    data class MajProfile(
+        val id: String = "",
+        val username: String = "",
+        val nickname: String? = null,
+        val introduction: String? = null,
+        val avatarId: String? = null,
+        val joinDate: String = "",
+    )
+
+    /** 社区 API 业务错误（code != 0）。 */
+    class MajException(val code: Int, message: String) : Exception(message)
+
+    // ── 浏览（无鉴权） ──
+
+    /** 自制谱列表。[sort] 见站点排序（默认最新）；[search] 非空时为标题/作者搜索。 */
+    suspend fun list(sort: String = "latest", search: String? = null, ranking: Boolean = false): List<MajChartSummary> =
+        withContext(Dispatchers.IO) {
+            val url = "$BASE/maichart/list".toHttpUrl().newBuilder().apply {
+                if (ranking) {
+                    addQueryParameter("isRanking", "true")
+                    addQueryParameter("sort", sort)
+                } else if (!search.isNullOrBlank()) {
+                    addQueryParameter("sort", "")
+                    addQueryParameter("search", search)
+                } else {
+                    addQueryParameter("sort", sort)
+                }
+            }.build()
+            val body = get(url.toString())
+            runCatching { json.decodeFromString<List<MajChartSummary>>(body) }
+                .getOrElse {
+                    Log.w(TAG, "list 解析失败: ${it.message}")
+                    emptyList()
+                }
+        }
+
+    /** 谱面详情。 */
+    suspend fun summary(chartId: String): MajChartSummary = withContext(Dispatchers.IO) {
+        val body = get("$BASE/maichart/$chartId/summary")
+        json.decodeFromString(body)
+    }
+
+    /** 用户公开资料。[username] 空 = 当前登录用户（需会话）。 */
+    suspend fun profile(username: String? = null): MajProfile = withContext(Dispatchers.IO) {
+        val suffix = username?.takeIf { it.isNotBlank() }?.let { "?username=$it" } ?: ""
+        json.decodeFromString(get("$BASE/account/profile$suffix"))
+    }
+
+    /** 某用户的最近上传（结构同列表条目）。 */
+    suspend fun recent(username: String): List<MajChartSummary> = withContext(Dispatchers.IO) {
+        runCatching {
+            json.decodeFromString<List<MajChartSummary>>(
+                get("$BASE/account/recent?username=${java.net.URLEncoder.encode(username, "UTF-8")}"),
+            )
+        }.getOrElse { emptyList() }
+    }
+
+    /** maidata.txt 谱面文本（302 → CDN，OkHttp 自动跟随）。 */
+    suspend fun chartText(chartId: String): String = withContext(Dispatchers.IO) {
+        get("$BASE/maichart/$chartId/chart?intent=download")
+    }
+
+    /** 音频直链（302 落地 CDN；播放器直接吃这个 URL，重定向自动跟随）。 */
+    fun trackUrl(chartId: String): String = "$BASE/maichart/$chartId/track"
+
+    /**
+     * 流式下载音频（track，302 落地 CDN）到给定输出流。
+     * 下载自制谱用：配合 [chartText] 一次拉齐 maidata.txt + mp3。
+     */
+    suspend fun downloadTrackAudio(chartId: String, output: java.io.OutputStream): Long =
+        withContext(Dispatchers.IO) {
+            val req = Request.Builder()
+                .url(trackUrl(chartId))
+                .header("User-Agent", "Mozilla/5.0 (Kiba)")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                check(resp.isSuccessful) { "音频下载失败：HTTP ${resp.code}" }
+                resp.body!!.byteStream().use { input ->
+                    input.copyTo(output)
+                }
+            }
+        }
+
+    /** 封面直链。[full] = 原图（否则压缩版）。 */
+    fun imageUrl(chartId: String, full: Boolean = false): String =
+        "$BASE/maichart/$chartId/image" + if (full) "?fullImage=true" else ""
+
+    /** 用户头像直链（avatarId 来自 profile；前端 bundle 端点表实证 `/avatar/{id}`）。 */
+    fun avatarUrl(avatarId: String): String = "$BASE/avatar/${java.net.URLEncoder.encode(avatarId, "UTF-8")}"
+
+    // ── 账号（form-urlencoded + Cookie 会话） ──
+
+    fun isLoggedIn(): Boolean = SpUtil.getMajdataUsername().isNotBlank()
+
+    fun currentUsername(): String = SpUtil.getMajdataUsername()
+
+    /** 登录：成功把凭据与 cookie 落 SP；失败抛 [MajException]（message 透传服务端文案）。 */
+    suspend fun login(username: String, password: String): Unit = withContext(Dispatchers.IO) {
+        val form = FormBody.Builder()
+            .add("username", username)
+            .add("password", password)
+            .build()
+        val resp = post("$BASE/account/Login", form)
+        val code = resp.code
+        val text = resp.body!!.string()
+        val parsed = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+        val bizCode = parsed?.get("code")?.jsonPrimitive?.intOrNull ?: if (resp.isSuccessful) 0 else -1
+        if (!resp.isSuccessful || bizCode != 0) {
+            val msg = parsed?.get("message")?.jsonPrimitive?.contentOrNull ?: "HTTP $code"
+            throw MajException(bizCode, msg)
+        }
+        SpUtil.setMajdataUsername(username)
+        SpUtil.setMajdataPassword(password)
+        Unit
+    }
+
+    /** 登出：清服务端会话 + 本机凭据。失败也清本机（会话自然超时）。 */
+    suspend fun logout(): Unit = withContext(Dispatchers.IO) {
+        runCatching {
+            post("$BASE/account/Logout", FormBody.Builder().build()).body?.string()
+        }
+        persistedCookie = ""
+        SpUtil.clearMajdataCredentials()
+        memoryCookies.clear()
+        Unit
+    }
+
+    // ── 内部 ──
+
+    private fun get(url: String): String {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", "Kiba/1.0 (Android; MajdataClient)")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw MajException(resp.code, "HTTP ${resp.code}")
+            return resp.body!!.string()
+        }
+    }
+
+    private fun post(url: String, body: okhttp3.RequestBody): okhttp3.Response {
+        val req = Request.Builder().url(url).post(body)
+            .header("User-Agent", "Kiba/1.0 (Android; MajdataClient)")
+            .build()
+        return client.newCall(req).execute()
+    }
+}

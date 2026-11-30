@@ -15,7 +15,10 @@
 package com.kira.kiba.ui.material.glass
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
@@ -81,7 +84,7 @@ import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
-import top.yukonga.miuix.kmp.material.drawGlassRim
+import top.yukonga.miuix.kmp.material.drawGlassMask
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.material.withUnderlayBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -762,6 +765,20 @@ fun GlassIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    // PowerDXConsole ChromeIconButton 同款下沉手感：按压 0.92 缩放 + 弹簧回弹
+    // （按下 MediumBouncy/High，松开 0.55 damping/MediumLow）。
+    val sinkScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = if (pressed) {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessHigh,
+            )
+        } else {
+            spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "glassIconButtonSink",
+    )
     val topBarContext = LocalGlassTopAppBarContext.current
     val resolvedSurfaceAlpha = surfaceAlpha * (topBarContext?.alpha ?: 1f)
     val topBarRamp = topBarContext?.ramp
@@ -783,6 +800,10 @@ fun GlassIconButton(
         sharedKeepMaterial = topBarContext?.keepMaterial,
         pressed = pressed,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = sinkScale
+                scaleY = sinkScale
+            }
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -826,9 +847,8 @@ private fun GlassButtonSurface(
         }
     }
     val opacity = surfaceAlpha.coerceIn(0f, 1f)
-    // How far the button has floated in. Everything it wears — the plate, the material, the shadow
-    // — rides this, so a bar sitting at the top of a page shows bare icons and nothing else.
-    val floatAlpha = progress.value.coerceIn(0f, 1f)
+    // How far the button has floated in. Everything it wears rides this, so a bar sitting at the
+    // top of a page shows bare icons and nothing else.
     val ownKeepMaterial by remember(floating, progress) {
         derivedStateOf { floating || progress.value > 0f }
     }
@@ -855,6 +875,9 @@ private fun GlassButtonSurface(
             .glassShadow(shape, shadow, shadowAlpha),
         contentAlignment = Alignment.Center,
     ) {
+        // 对齐官方 0.9.5-rc02 绘制结构：backdrop 链路上**只画一层 glass**（fill 色不再
+        // 叠加不透明 plate——rc01 结构的 plate 在 floating 后完全不透明，把玻璃的模糊
+        // 与透底全部盖死，按钮看起来是实心圆）。fill 只在无 backdrop 的 fallback 使用。
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -867,53 +890,39 @@ private fun GlassButtonSurface(
                             backdrop = backdrop,
                             shape = shape,
                             style = style,
-                            alpha = 1f,
+                            alpha = opacity,
                             material = material.withUnderlayBlur(underlayMaterial),
                             stroke = stroke.takeIf { keepMaterial },
                             enabled = keepMaterial,
                             shading = false,
                         )
                     } else {
+                        // fallback（无 backdrop，如高级材质关闭）：fill 必须裁成按钮形状。
+                        // 仅有描边光晕时才走 offscreen + drawGlassMask 精确裁形（光晕
+                        // 允许溢出边界）；无描边（材质关闭时 stroke 为 null）直接 clip，
+                        // 否则方形 fill 未裁形直出——按钮变方的回归即源于此。
+                        val trimByMask = stroke != null && keepMaterial && isRuntimeShaderSupported()
                         Modifier
-                            .clip(shape)
-                            .background(fill)
+                            .then(
+                                if (trimByMask) {
+                                    Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                } else {
+                                    Modifier.clip(shape)
+                                },
+                            )
+                            .background(fill.copy(alpha = fill.alpha * opacity))
                             .drawWithContent {
                                 drawContent()
                                 if (stroke != null && keepMaterial) {
-                                    drawEdgeStroke(shape, stroke, 1f)
-                                    // 裁掉 rim 光晕的方形溢出（与旧版 fallback 一致）
-                                    drawGlassMask(shape, layoutDirection)
+                                    drawEdgeStroke(shape, stroke, opacity)
+                                    if (trimByMask) {
+                                        // 裁掉 rim 光晕的方形溢出（clip 档已由 clip 兜底）
+                                        drawGlassMask(shape, layoutDirection)
+                                    }
                                 }
                             }
                     },
                 ),
-        )
-        // The plate the material stands on: [fill], brought up with the float so a bar at the top of
-        // a page keeps its icons bare. It sits over the glass rather than under it — the glass draws
-        // an opaque backdrop of its own — and carries the rim and stroke that make it read as glass
-        // rather than as a flat disc.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer { alpha = opacity * floatAlpha }
-                .then(
-                    if (isRuntimeShaderSupported()) {
-                        Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    } else {
-                        Modifier.clip(shape)
-                    },
-                )
-                .background(fill)
-                .drawWithContent {
-                    drawContent()
-                    if (stroke != null) {
-                        drawEdgeStroke(shape, stroke, floatAlpha)
-                    }
-                    drawGlassRim(shape, style, fill, floatAlpha)
-                    // 方形 fill 裁成按钮形状（旧版 drawGlassMask 等价物）：rim 光晕要
-                    // 溢出边界不能 clip，只能在绘制期用 DstIn 遮罩裁形。
-                    drawGlassMask(shape, layoutDirection)
-                },
         )
         Box(
             modifier = Modifier

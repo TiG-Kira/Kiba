@@ -85,6 +85,10 @@ import com.kira.kiba.ui.me.Best50StateCache
 import com.kira.kiba.ui.me.ChuniBestScreen
 import com.kira.kiba.ui.me.FavoritesScreen
 import com.kira.kiba.ui.me.LoginScreen
+import com.kira.kiba.ui.majdata.MajdataChartDetailScreen
+import com.kira.kiba.ui.majdata.MajdataChartPreviewScreen
+import com.kira.kiba.ui.majdata.MajdataLoginScreen
+import com.kira.kiba.ui.majdata.MajdataScreen
 import com.kira.kiba.ui.me.LxnsLoginScreen
 import com.kira.kiba.ui.me.EasyMaiAccountScreen
 import com.kira.kiba.ui.me.MeScreen
@@ -274,6 +278,26 @@ sealed interface KibaSubPage {
     /** 名牌进度（EasyMai 式牌子进度：版本总览 + 极/将/神/舞舞/霸者 + 难度明细）。 */
     data object PlateQuery : KibaSubPage {
         override val title: String = "名牌进度"
+    }
+
+    /** Majdata.Net 自制谱（浏览 / 个人主页 / 最近上传；舞萌限定入口）。 */
+    data object Majdata : KibaSubPage {
+        override val title: String = "Majdata 自制谱"
+    }
+
+    /** Majdata.Net 账号登录。 */
+    data object MajdataLogin : KibaSubPage {
+        override val title: String = "Majdata 登录"
+    }
+
+    /** Majdata.Net 自制谱面详情（试听 / 预览 / 下载）。 */
+    data class MajdataChartDetail(val chartId: String) : KibaSubPage {
+        override val title: String = "谱面详情"
+    }
+
+    /** Majdata.Net 自制谱面预览（站内 MajView 查看器，WebView 承载，同落雪做法）。 */
+    data class MajdataChartPreview(val chartId: String) : KibaSubPage {
+        override val title: String = "谱面预览"
     }
 
     /** 工具箱（站外入口 + 本地小工具，2.6.0 从账户页合并成子页面）。 */
@@ -904,6 +928,25 @@ fun KibaMainScreen() {
                 scrollBehavior = scrollBehavior,
                 onOpenSong = { songId -> pushPage(KibaSubPage.SongDetail(songId)) },
             )
+            is KibaSubPage.Majdata -> MajdataScreen(
+                scrollBehavior = scrollBehavior,
+                onOpenLogin = { pushPage(KibaSubPage.MajdataLogin) },
+                onOpenChart = { chartId -> pushPage(KibaSubPage.MajdataChartDetail(chartId)) },
+            )
+            is KibaSubPage.MajdataLogin -> MajdataLoginScreen(
+                scrollBehavior = scrollBehavior,
+                onLoginSuccess = { popPage() },
+            )
+            is KibaSubPage.MajdataChartDetail -> MajdataChartDetailScreen(
+                chartId = target.chartId,
+                scrollBehavior = scrollBehavior,
+                onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
+                onOpenPreview = { pushPage(KibaSubPage.MajdataChartPreview(target.chartId)) },
+            )
+            is KibaSubPage.MajdataChartPreview -> MajdataChartPreviewScreen(
+                chartId = target.chartId,
+                onBack = { popPage() },
+            )
             is KibaSubPage.PlateQuery -> PlateQueryScreen(
                 scrollBehavior = scrollBehavior,
                 onOpenSong = { songId -> pushPage(KibaSubPage.SongDetail(songId)) },
@@ -1057,6 +1100,7 @@ fun KibaMainScreen() {
                 // 2.6.0：工具箱合并成单入口（站外 + 本地工具都在子页里）
                 onOpenToolbox = { pushPage(KibaSubPage.Toolbox) },
                 onOpenChuniBest = { pushPage(KibaSubPage.ChuniBest) },
+                onOpenMajdata = { pushPage(KibaSubPage.Majdata) },
             )
             KibaTab.Settings -> SettingsScreen(
                 scrollBehavior = scrollBehavior,

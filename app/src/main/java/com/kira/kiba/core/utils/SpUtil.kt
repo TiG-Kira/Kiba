@@ -263,6 +263,41 @@ object SpUtil {
         userInfoPrefs.edit { putLong(KEY_QR_GATEWAY_LAST_SYNC, timestampMs) }
     }
 
+    // ================= Majdata（自制谱社区）账号（仅存本机） =================
+
+    private const val KEY_MAJDATA_USERNAME = "majdata_username"
+    private const val KEY_MAJDATA_PASSWORD = "majdata_password"
+    private const val KEY_MAJDATA_COOKIE = "majdata_cookie"
+
+    fun getMajdataUsername(): String =
+        userInfoPrefs.getString(KEY_MAJDATA_USERNAME, "") ?: ""
+
+    fun getMajdataPassword(): String =
+        userInfoPrefs.getString(KEY_MAJDATA_PASSWORD, "") ?: ""
+
+    fun setMajdataUsername(username: String) {
+        userInfoPrefs.edit { putString(KEY_MAJDATA_USERNAME, username) }
+    }
+
+    fun setMajdataPassword(password: String) {
+        userInfoPrefs.edit { putString(KEY_MAJDATA_PASSWORD, password) }
+    }
+
+    fun getMajdataCookie(): String =
+        userInfoPrefs.getString(KEY_MAJDATA_COOKIE, "") ?: ""
+
+    fun setMajdataCookie(cookie: String) {
+        userInfoPrefs.edit { putString(KEY_MAJDATA_COOKIE, cookie) }
+    }
+
+    fun clearMajdataCredentials() {
+        userInfoPrefs.edit {
+            putString(KEY_MAJDATA_USERNAME, "")
+            putString(KEY_MAJDATA_PASSWORD, "")
+            putString(KEY_MAJDATA_COOKIE, "")
+        }
+    }
+
     // ================= SONG INFO =================
 
     /** 当前游戏类型（舞萌 / 中二节奏），曲目页顶部分段开关的唯一真相来源。 */
