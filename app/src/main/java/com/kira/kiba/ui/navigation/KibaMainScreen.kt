@@ -1262,8 +1262,10 @@ fun KibaMainScreen() {
                       if (plainTopBarExempt) null
                       else if (LocalAdvancedMaterialEnabled.current) glassNavBackdrop else null,
               ) {
-                  if (sub is KibaSubPage.ChartPreview) {
+                  if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview) {
                       // 空占位：外层 padding 顶距归零，谱面预览页满屏自管顶栏
+                      // （两页都自带 miuix 普通 SmallTopAppBar——外层再给大标题顶栏
+                      // 就是两层标题叠加，AVD 实证）
                       Spacer(Modifier.height(0.dp))
                   } else if (sub == null) {
                       // 账户页顶栏是同一套 miuix 顶栏的「换脸」版：昵称 / 副标题 / 右上角头像 /

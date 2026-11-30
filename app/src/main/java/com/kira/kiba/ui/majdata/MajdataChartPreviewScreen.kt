@@ -76,6 +76,7 @@ fun MajdataChartPreviewScreen(
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, u: String) {
                     super.onPageFinished(view, u)
+                    hideSiteHeader(view)
                     loading = false
                 }
 
@@ -182,4 +183,44 @@ fun MajdataChartPreviewScreen(
             }
         }
     }
+}
+
+/**
+ * 隐藏 majdata.net 站内全局导航头（`<header class="... fixed z-1000 ...">`，
+ * backdrop-blur 悬浮在页面顶部，与 App 的 SmallTopAppBar 叠两层导航）。
+ *
+ * 页面是 React 客户端渲染：onPageFinished 时多半还在 boot-loading 阶段，
+ * header 尚未挂载——注入自轮询脚本，挂载后隐藏并清掉 header 相关的
+ * CSS 变量补偿（--content-top-spacing*），随后自停。
+ */
+private fun hideSiteHeader(view: WebView) {
+    val js = """
+        (function() {
+            if (window.__kibaHeaderHidden) return;
+            var done = function() {
+                document.documentElement.style.setProperty('--content-top-spacing', '0px');
+                document.documentElement.style.setProperty('--content-top-spacing-large', '0px');
+            };
+            var h = document.querySelector('header.fixed');
+            if (h) {
+                h.style.display = 'none';
+                done();
+                window.__kibaHeaderHidden = true;
+                return;
+            }
+            var tries = 0;
+            var timer = setInterval(function() {
+                var el = document.querySelector('header.fixed');
+                if (el) {
+                    el.style.display = 'none';
+                    done();
+                    window.__kibaHeaderHidden = true;
+                    clearInterval(timer);
+                } else if (++tries > 50) {
+                    clearInterval(timer);
+                }
+            }, 200);
+        })();
+    """.trimIndent()
+    view.evaluateJavascript(js, null)
 }
