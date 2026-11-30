@@ -88,6 +88,13 @@ fun SongDetailTopBarSlot(
     titleOverride: String? = null,
     subtitleOverride: String? = null,
     /**
+     * 外部曲源封面候选链（Majdata 自制谱等，songId 为负数合成 id 时曲库查不到）。
+     * 非空时封面背景 / 亮度探测全部走它，忽略曲库候选链。
+     */
+    externalCovers: List<String> = emptyList(),
+    /** false = 隐藏收藏 star（外部曲源无本地收藏语义）。 */
+    showFavorite: Boolean = true,
+    /**
      * 程序化折叠（面板显示时强制收窄到收缩态，封面渐隐）。
      *
      * 播放页内容不挂 nestedScroll，顶栏原本永不折叠；这里用 Animatable 驱动
@@ -109,9 +116,14 @@ fun SongDetailTopBarSlot(
     // 封面亮度探测：加载首个命中的候选封面算平均亮度决定字色（白底→黑字，暗底→白字）。
     // 只负责取色，不做显示；显示走下方 TopBarCoverImage 候选链（Coil 自身状态驱动刷新）。
     val context = LocalContext.current
-    val probe by produceState<CoverProbe?>(initialValue = null, songId, current?.imageUrl) {
-        val s = current ?: return@produceState
-        for (url in coverCandidateUrls(s.id, s.imageUrl)) {
+    // 封面候选链 URL（与列表 CoverFrame 同源同顺序 → 命中同一份缓存）；
+    // 外部曲源（Majdata 等）直接用其封面直链，不查曲库。
+    val candidates = remember(songId, current?.imageUrl, externalCovers) {
+        externalCovers.takeIf { it.isNotEmpty() }
+            ?: coverCandidateUrls(songId, current?.imageUrl ?: "")
+    }
+    val probe by produceState<CoverProbe?>(initialValue = null, songId, candidates) {
+        for (url in candidates) {
             val bmp = runCatching {
                 context.imageLoader.execute(
                     ImageRequest.Builder(context)
@@ -125,11 +137,6 @@ fun SongDetailTopBarSlot(
                 break
             }
         }
-    }
-
-    // 封面候选链 URL（与列表 CoverFrame 同源同顺序 → 命中同一份缓存）
-    val candidates = remember(songId, current?.imageUrl) {
-        coverCandidateUrls(songId, current?.imageUrl ?: "")
     }
 
     // 占位图：真封面到位前（含完全无封面图的歌曲）始终显示，本地资源同步解码。
@@ -259,21 +266,23 @@ fun SongDetailTopBarSlot(
             },
             navigationIcon = { KibaBackAction(onClick = onBack, tint = onCoverColor) },
             actions = {
-                KibaActionButton(onClick = {
-                    favor = !favor
-                    SpUtil.setFavorite(songId.toString(), favor)
-                }) {
-                    // 注意：miuix-glass 图标库命名与形状相反——Starred 画的是空心星（双轮廓），
-                    // Unstar 画的是实心星（单轮廓），这里按实际形状取用。
-                    Icon(
-                        if (favor) MiuixIcons.Unstar else MiuixIcons.Starred,
-                        contentDescription = if (favor) "取消收藏" else "收藏",
-                        tint = onCoverColor,
-                    )
+                if (showFavorite) {
+                    KibaActionButton(onClick = {
+                        favor = !favor
+                        SpUtil.setFavorite(songId.toString(), favor)
+                    }) {
+                        // 注意：miuix-glass 图标库命名与形状相反——Starred 画的是空心星（双轮廓），
+                        // Unstar 画的是实心星（单轮廓），这里按实际形状取用。
+                        Icon(
+                            if (favor) MiuixIcons.Unstar else MiuixIcons.Starred,
+                            contentDescription = if (favor) "取消收藏" else "收藏",
+                            tint = onCoverColor,
+                        )
+                    }
                 }
                 // 复制歌名到剪贴板
                 CopyTitleAction(
-                    title = current?.title ?: "",
+                    title = titleOverride ?: current?.title ?: "",
                     tint = onCoverColor,
                 )
                 // 分享歌曲详情图（生成后可选保存相册 / 分享给好友）

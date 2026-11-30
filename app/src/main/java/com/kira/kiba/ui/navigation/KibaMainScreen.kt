@@ -87,6 +87,7 @@ import com.kira.kiba.ui.me.FavoritesScreen
 import com.kira.kiba.ui.me.LoginScreen
 import com.kira.kiba.ui.majdata.MajdataChartDetailScreen
 import com.kira.kiba.ui.majdata.MajdataChartPreviewScreen
+import com.kira.kiba.ui.majdata.MajdataChartTopBarSlot
 import com.kira.kiba.ui.majdata.MajdataLoginScreen
 import com.kira.kiba.ui.majdata.MajdataScreen
 import com.kira.kiba.ui.me.LxnsLoginScreen
@@ -1358,14 +1359,26 @@ fun KibaMainScreen() {
                       val queuePanelVisible by com.kira.kiba.ui.songplayer.SongPlayerPanelState
                           .queueVisible.collectAsState()
                       if (playingId != null) {
+                          val tr = playingTrack.track
+                          // 外部曲源（Majdata 自制谱试听：songId 为负数合成 id，曲库查不到）
+                          // 标题/副标题/封面全部走 Track 自带值，隐藏收藏 star
+                          val external = playingId < 0
                           SongDetailTopBarSlot(
                               songId = playingId,
                               scrollBehavior = scrollBehavior,
                               onBack = { popPage() },
-                              titleOverride = if (queuePanelVisible) "播放列表" else null,
-                              subtitleOverride = if (queuePanelVisible) {
-                                  "当前播放: ${playingTrack.track?.title ?: ""}"
-                              } else null,
+                              titleOverride = when {
+                                  queuePanelVisible -> "播放列表"
+                                  external -> tr?.title
+                                  else -> null
+                              },
+                              subtitleOverride = when {
+                                  queuePanelVisible -> "当前播放: ${tr?.title ?: ""}"
+                                  external -> tr?.artist
+                                  else -> null
+                              },
+                              externalCovers = if (external) tr?.coverCandidates.orEmpty() else emptyList(),
+                              showFavorite = !external,
                               programCollapsed = queuePanelVisible,
                           )
                       } else {
@@ -1430,6 +1443,14 @@ fun KibaMainScreen() {
                       // 歌曲详情页魔改顶栏：封面背景 + 歌名/艺术家 + 收藏 star（详见 SongDetailTopBar）
                       SongDetailTopBarSlot(
                           songId = sub.songId,
+                          scrollBehavior = scrollBehavior,
+                          onBack = { popPage() },
+                      )
+                  } else if (sub is KibaSubPage.MajdataChartDetail) {
+                      // Majdata 自制谱详情页顶栏：同歌曲详情页大封面（Majdata 直链封面，
+                      // 标题=曲名、副标题=曲师，隐藏收藏 star），对齐歌曲详情页观感
+                      MajdataChartTopBarSlot(
+                          chartId = sub.chartId,
                           scrollBehavior = scrollBehavior,
                           onBack = { popPage() },
                       )

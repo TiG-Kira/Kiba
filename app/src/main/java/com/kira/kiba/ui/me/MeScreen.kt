@@ -390,19 +390,6 @@ fun MeScreen(
                             startAction = { PrefIcon(MiuixIcons.Notes, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                             onClick = onOpenScoreQuery,
                         )
-                        // Majdata 自制谱：舞萌限定入口（自制谱社区 majdata.net，
-                        // 浏览无需登录；登录仅用于个人主页与上传记录展示）。
-                        ArrowPreference(
-                            title = "Majdata 自制谱",
-                            summary = if (com.kira.kiba.core.majdata.MajdataClient.isLoggedIn()) {
-                                "已登录：${com.kira.kiba.core.majdata.MajdataClient.currentUsername()}" +
-                                    " · 浏览 / 搜索 / 最近上传"
-                            } else {
-                                "自制谱社区 majdata.net：浏览 / 搜索自制谱，可登录查看个人主页"
-                            },
-                            startAction = { PrefIcon(MiuixIcons.Music, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
-                            onClick = onOpenMajdata,
-                        )
                         // 名牌进度：各版本极/将/神/舞舞总进度 + 霸者（旧框），EasyMai 牌子进度同源
                         ArrowPreference(
                             title = "名牌进度",
@@ -464,6 +451,19 @@ fun MeScreen(
                             "热门排行、版本对照、查朋友等本地工具",
                         startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
                         onClick = onOpenToolbox,
+                    )
+                    // Majdata 自制谱：舞萌限定入口（自制谱社区 majdata.net，浏览无需登录；
+                    // 登录仅用于个人主页与上传记录展示）。放在工具箱组而非工具箱页面里。
+                    ArrowPreference(
+                        title = "Majdata 自制谱",
+                        summary = if (com.kira.kiba.core.majdata.MajdataClient.isLoggedIn()) {
+                            "已登录：${com.kira.kiba.core.majdata.MajdataClient.currentUsername()}" +
+                                " · 浏览 / 搜索 / 最近上传"
+                        } else {
+                            "自制谱社区 majdata.net：浏览 / 搜索自制谱，可登录查看个人主页"
+                        },
+                        startAction = { PrefIcon(MiuixIcons.Music, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
+                        onClick = onOpenMajdata,
                     )
                 }
             }
