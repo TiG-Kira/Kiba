@@ -526,7 +526,7 @@ fun SettingsScreen(
                                 enabledTick++
                             },
                             title = plugin.name + if (plugin.trusted) "" else "（社区）",
-                            summary = "v${plugin.version} · " + if (enabled) "已启用" else "未启用（开启将进行激活验证）",
+                            summary = "v${plugin.version} · " + if (enabled) "已启用" else "未启用",
                             startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                             endActions = {
                                 // 卸载入口：点击弹确认对话框，确认后注销运行时实例并删除安装目录
