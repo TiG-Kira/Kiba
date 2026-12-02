@@ -210,3 +210,14 @@
 -keep class androidx.compose.ui.graphics.vector.ImageVector { *; }
 -keep class androidx.compose.ui.graphics.ColorKt { *; }
 -keep class androidx.compose.foundation.DarkThemeKt { *; }
+
+# gen_host_keep v3 校准（2026-12-03，v3.8.2 Keygen 真机入口闪退）：
+# KeygenScreen 用 FontFamily.Monospace → 插件 dex getstatic FontFamily.Companion
+# （字段类型 FontFamily$Companion）+ Companion.getMonospace():GenericFontFamily。
+# R8 把 FontFamily$Companion 改名成空壳 y51（成员抽干）、GenericFontFamily→ud1、
+# Color→ic0：类名或签名里的类型改名即解析失败 NoSuchFieldError/NoSuchMethodError。
+# 「keep 住方法 ≠ 签名匹配」同款（缺口 #6 / v3.7.3 教训），整链保留原名+成员。
+-keep class androidx.compose.ui.text.font.FontFamily$Companion { *; }
+-keep class androidx.compose.ui.text.font.GenericFontFamily { *; }
+-keep class androidx.compose.ui.graphics.Color { *; }
+-keep class androidx.compose.ui.graphics.Color$Companion { *; }  # Color.White 走 Companion 静态字段
