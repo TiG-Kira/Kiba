@@ -90,6 +90,8 @@ jobs:
           # tag push 触发时 GITHUB_REF_NAME 即 tag 名（带 v）。release 名称用去掉 v 前缀的版本号。
           TAG="${{ github.event.inputs.version }}"
           if [ -z "$TAG" ]; then TAG="$GITHUB_REF_NAME"; fi
+          # dispatch 传参可能不带 v 前缀（如 3.8.2），统一归一化为 tag 形式（v3.8.2）
+          case "$TAG" in v*) ;; *) TAG="v$TAG" ;; esac
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
 
