@@ -85,6 +85,7 @@ private fun extMeEntryIcon(
         "qr_info" -> MiuixIcons.Scan to com.kira.kiba.ui.common.KibaIconTint.GREEN
         "sync_upload" -> MiuixIcons.CloudFill to com.kira.kiba.ui.common.KibaIconTint.CYAN
         "advanced" -> MiuixIcons.Tune to com.kira.kiba.ui.common.KibaIconTint.ORANGE
+        "keygen" -> MiuixIcons.Lock to com.kira.kiba.ui.common.KibaIconTint.BLUE
         else -> null
     }
 
@@ -465,6 +466,23 @@ fun MeScreen(
                         startAction = { PrefIcon(MiuixIcons.Music, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                         onClick = onOpenMajdata,
                     )
+                    // 插件工具类入口（Kiba Extra 高级选项 / Keygen 等）：与查分器组分离，
+                    // 经 core-host 的 toolboxEntries 挂接点聚合（无插件注册时为空）。
+                    val toolboxGame = if (isChunithm) GameType.CHUNITHM else GameType.MAIMAI
+                    com.kira.kiba.core.host.AppExtensions.toolboxEntries(toolboxGame).forEach { entry ->
+                        val icon = extMeEntryIcon(entry.id)
+                        ArrowPreference(
+                            title = entry.title,
+                            summary = entry.summary,
+                            enabled = entry.enabled,
+                            startAction = if (icon != null) {
+                                { PrefIcon(icon.first, icon.second) }
+                            } else null,
+                            onClick = {
+                                com.kira.kiba.core.host.AppExtensions.onToolboxEntry(toolboxGame, entry.id)
+                            },
+                        )
+                    }
                 }
             }
         }

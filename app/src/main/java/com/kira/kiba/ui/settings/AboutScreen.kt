@@ -204,15 +204,6 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                         fontSize = 34,
                         modifier = Modifier.heroEnter(enterTitle),
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "舞萌 DX / 中二节奏 · 曲库与查分工具",
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            color = headerFg.copy(alpha = 0.7f),
-                        ),
-                        modifier = Modifier.heroEnter(enterTagline),
-                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

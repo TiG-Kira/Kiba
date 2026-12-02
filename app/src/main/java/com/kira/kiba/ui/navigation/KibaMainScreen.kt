@@ -1,5 +1,9 @@
 package com.kira.kiba.ui.navigation
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.widget.Toast
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -38,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -639,6 +644,12 @@ fun KibaMainScreen() {
     // - 顶栏塌缩状态按页面记忆：push 时存旧页，返回时恢复旧页（不强制展开）；
     // - 强制「回顶 + 展开顶栏」只保留在两处：切主页 Tab、push 进新子页。
     val pageStateHolder = rememberSaveableStateHolder()
+    // 预测性返回预览层专用 holder：预览不能复用正式 holder——SaveableStateProvider
+    // 组合目标页时会把该页整包 saved state 消费走，预览层销毁时按预览层的组合路径键
+    // 重存（与正式页路径键不同），正式页按原键恢复全部 miss——表现为手势返回后
+    // 列表回顶、rememberSaveable 状态丢失。独立 holder 让预览的读写都落在自己的
+    // 命名空间，完全不触碰正式页的 saved state。
+    val previewStateHolder = rememberSaveableStateHolder()
     val topBarMemory = remember { mutableMapOf<Any, Pair<Float, Float>>() }
     val frameScope = rememberCoroutineScope()
 
@@ -847,7 +858,7 @@ fun KibaMainScreen() {
     // （预览层复用真实内容：手势中缩小层露出下层页面而非纯色底，
     //   对齐系统预测性返回「露出上一层预览」的形态）。
     // 注意：SaveableStateProvider 由调用方包裹（当前页 / 预览层 key 不同，不冲突）。
-    val renderPage: @Composable (Any) -> Unit = { target ->
+    val renderPage: @Composable (Any, Boolean) -> Unit = { target, isPreview ->
         when (target) {
             is KibaSubPage -> when (target) {
             is KibaSubPage.SongDetail -> SongDetailExpandHost(
@@ -996,7 +1007,7 @@ fun KibaMainScreen() {
                 onChuniSongClick = { song ->
                     pushPage(KibaSubPage.ChuniSongDetail(song.song.id))
                 },
-                showDisplayPicker = songGroupShowDisplayPicker,
+                showDisplayPicker = if (isPreview) false else songGroupShowDisplayPicker,
                 onDismissDisplayPicker = { songGroupShowDisplayPicker = false },
             )
             is KibaSubPage.DxConverter -> DxConverterScreen(scrollBehavior = scrollBehavior)
@@ -1052,9 +1063,11 @@ fun KibaMainScreen() {
         else -> when (target) {
             KibaTab.Songs -> SongsScreen(
                 scrollBehavior = scrollBehavior,
-                searchTrigger = songsSearchTrigger,
+                // 预览层屏蔽一次性触发状态：searchTrigger 变化会触发滚顶副作用，
+                // 分组选择弹层也不该在手势预览里弹出
+                searchTrigger = if (isPreview) 0 else songsSearchTrigger,
                 gameType = gameType,
-                showGroupPicker = songsShowGroupPicker,
+                showGroupPicker = if (isPreview) false else songsShowGroupPicker,
                 onDismissGroupPicker = { songsShowGroupPicker = false },
                 onSongClick = { song ->
                     pushPage(KibaSubPage.SongDetail(song.songData.id))
@@ -1068,7 +1081,7 @@ fun KibaMainScreen() {
             )
             KibaTab.Agent -> AgentScreen(
                 scrollBehavior = scrollBehavior,
-                showFunctionPopup = agentShowFunctionPopup,
+                showFunctionPopup = if (isPreview) false else agentShowFunctionPopup,
                 onDismissFunctionPopup = { agentShowFunctionPopup = false },
                 onOpenSong = { songId, game ->
                     pushPage(
@@ -1154,6 +1167,37 @@ fun KibaMainScreen() {
         }
     }
 
+    // 最顶层页面（无子页栈）二次返回确认退出：第一次提示「再次返回将返回到桌面」，
+    // 2 秒内第二次返回才真正 finish 回桌面。手势中复用同一缩小动画（露出窗口底色），
+    // 松手提交时判定时间窗口；取消则弹回原位。与上面的子页返回 handler 互斥
+    // （enabled 条件互补），不会同时拦截。
+    var lastBackToExitAt by remember { mutableLongStateOf(0L) }
+    PredictiveBackHandler(enabled = subStack.isEmpty()) { events ->
+        try {
+            events.collect { event ->
+                predictiveBackEdge = event.swipeEdge
+                predictiveBackProgress.snapTo(event.progress)
+            }
+            predictiveBackProgress.snapTo(0f)
+            val now = System.currentTimeMillis()
+            if (now - lastBackToExitAt < 2000L) {
+                context.findHostActivity()?.finish()
+            } else {
+                lastBackToExitAt = now
+                Toast.makeText(context, "再次返回将返回到桌面", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: CancellationException) {
+            // 弹回动画要活过本协程的取消，交给界面作用域跑
+            frameScope.launch {
+                predictiveBackProgress.animateTo(
+                    0f,
+                    spring(stiffness = Spring.StiffnessMediumLow),
+                )
+            }
+            throw e
+        }
+    }
+
     CompositionLocalProvider(
         LocalGlassDialogBackdrop provides glassNavBackdrop,
         // 液态玻璃弹层用同一条内容取景层的 kyant 版本；SOFT 时置 null，弹层回落 miuix glass
@@ -1169,8 +1213,8 @@ fun KibaMainScreen() {
                       .fillMaxSize()
                       .background(MiuixTheme.colorScheme.surface),
               ) {
-                  pageStateHolder.SaveableStateProvider(pageKey(preview)) {
-                      renderPage(preview)
+                  previewStateHolder.SaveableStateProvider(pageKey(preview)) {
+                      renderPage(preview, true)
                   }
               }
           }
@@ -1783,7 +1827,7 @@ fun KibaMainScreen() {
                       // 按页面隔离保存状态：push 子页时当前页 state 存入 holder，
                       // 返回时恢复（滚动位置/输入内容不丢）；切 Tab 时已在 onSelect 清空目标页。
                       pageStateHolder.SaveableStateProvider(pageKey(target)) {
-                          renderPage(target)
+                          renderPage(target, false)
                       }
                   }
 
@@ -1794,6 +1838,13 @@ fun KibaMainScreen() {
       }
     }
       } // 预测性返回预览层 Box
+}
+
+/** 从 Composable 拿到的 Context 链向上找到宿主 Activity（二次返回退出用）。 */
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
 }
 
 /**

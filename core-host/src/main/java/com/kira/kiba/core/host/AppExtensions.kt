@@ -164,6 +164,16 @@ object AppExtensions {
         fun onMeEntry(game: GameType, id: String) {}
 
         /**
+         * 账户页「工具箱组」的插件条目（展示类挂接点，全部插件可参与）。
+         * 与 [meEntries] 分开成组：查分器组收数据通道类入口，工具箱组收工具类入口。
+         * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
+         */
+        fun toolboxEntries(game: GameType): List<ExtEntry> = emptyList()
+
+        /** 账户页工具箱组插件条目点击（广播给全部插件，由插件自行判断 id 归属）。 */
+        fun onToolboxEntry(game: GameType, id: String) {}
+
+        /**
          * 插件页面内容。[ExtPage(id)] 渲染时回调；返回 null（未授权 / 未知 id）时
          * 宿主渲染空占位。返回的 composable 由插件全屏自管（含顶栏返回行为）。
          */
@@ -436,6 +446,16 @@ object AppExtensions {
 
     fun onMeEntry(game: GameType, id: String) {
         entries.forEach { e -> runCatching { e.provider.onMeEntry(game, id) } }
+    }
+
+    /** 账户页工具箱组插件条目聚合（展示类挂接点，全部插件可参与）。 */
+    fun toolboxEntries(game: GameType): List<ExtEntry> =
+        entries.fold(emptyList()) { acc, e ->
+            acc + (runCatching { e.provider.toolboxEntries(game) }.getOrDefault(emptyList()))
+        }
+
+    fun onToolboxEntry(game: GameType, id: String) {
+        entries.forEach { e -> runCatching { e.provider.onToolboxEntry(game, id) } }
     }
 
     fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? {
