@@ -205,7 +205,18 @@ fun SongDetailTopBarSlot(
     // heightOffset 控制收窄量（负），contentOffset 同步置负驱动 collapsed（封面渐隐）
     // ——两者必须一起动，只写 heightOffset 时封面不消失、只写 contentOffset 时高度不变。
     // 结束值精确落在 0 / limit，避免恢复后残留半折叠的中间态。
+    //
+    // ⚠️ 首次组合必须跳过：本 Slot 同时被歌曲详情 / 集合页复用（programCollapsed
+    // 恒 false）——如果不跳过，每次从子页返回（restoreTopBar 刚恢复折叠态）都会
+    // 触发一次 animateTo(0) 展开动画，把恢复的塌缩状态强行展开：列表在中部、顶栏
+    // 却徐徐展开，折叠中间态里缩窄态标题与展开态大标题同时半透明可见（双标题 ghost）。
+    // 跳过首跑后，只有面板开合的**变化**才驱动动画（播放页行为不变）。
+    var programCollapseArmed by remember { mutableStateOf(false) }
     LaunchedEffect(programCollapsed, scrollBehavior) {
+        if (!programCollapseArmed) {
+            programCollapseArmed = true
+            return@LaunchedEffect
+        }
         val st = scrollBehavior.state
         val limit = st.heightOffsetLimit
         if (limit >= 0f) return@LaunchedEffect // 材质关闭 / 未测量：没有可折叠的大标题

@@ -311,7 +311,7 @@ sealed interface KibaSubPage {
 
     /** 工具箱（站外入口 + 本地小工具，2.6.0 从账户页合并成子页面）。 */
     data object Toolbox : KibaSubPage {
-        override val title: String = "工具箱"
+        override val title: String = "其它工具"
     }
 
     /** 单曲 Rating 计算（工具箱）。 */
@@ -706,14 +706,19 @@ fun KibaMainScreen() {
         val (h, c) = topBarMemory[pageKey(page)] ?: (0f to 0f)
         topAppBarState.heightOffset = h
         topAppBarState.contentOffset = c
-        // 返回后的第一帧，新页顶栏尚未重新测量出自己的 heightOffsetLimit，
-        // 恢复值会被上一页顶栏残留的（更小的）limit clamp 掉——表现为
-        // 从收窄态返回时顶栏半展开、大标题残影悬在内容上（不清不楚的 ghost）。
-        // 等两帧（新顶栏完成测量）后重新写入目标值。
+        // 返回后的头几帧，新页顶栏尚未重新测量出自己的 heightOffsetLimit：
+        // 恢复值会被上一页残留的（通常更小的）limit clamp 掉——大封面页的
+        // 折叠量（如 -1200）被普通页残留 limit（如 -176）压平，待新页 limit
+        // 测量完成后 heightOffset 还停在残值，collapsedFraction 掉到接近 0
+        // → **大标题闪现一帧**再被旧的两帧重写拉回（用户实测可见闪现）。
+        // 修复：逐帧重写恢复值（帧回调先于下一帧渲染执行），limit 就位后的
+        // 第一帧即恢复正确的折叠量，不再有中间错态帧。
         frameScope.launch {
-            for (i in 0 until 2) withFrameNanos { }
-            topAppBarState.heightOffset = h
-            topAppBarState.contentOffset = c
+            repeat(8) {
+                withFrameNanos { }
+                topAppBarState.heightOffset = h
+                topAppBarState.contentOffset = c
+            }
         }
     }
 
@@ -1743,6 +1748,16 @@ fun KibaMainScreen() {
                                   .using(SizeTransform(clip = false))
                           // 卡片展开/收缩：顶栏瞬时切换，不参与几何动画
                           cardExpandTransition ->
+                              fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                          // 大封面顶栏页（歌曲 / 中二详情）进出：顶栏高度差异巨大
+                          // （大封面 ≈ 状态栏 + 屏宽），SizeTransform 高度插值期间
+                          // 退场 / 入场顶栏交叉淡化 + 内容区逐帧重排，表现为整页
+                          // 夸张刷新（非动画观感，子页↔子页返回尤其明显）。顶栏瞬切，
+                          // 内容区转场照常（位移 / 淡切保留）。
+                          initialState is KibaSubPage.SongDetail ||
+                              initialState is KibaSubPage.ChuniSongDetail ||
+                              targetState is KibaSubPage.SongDetail ||
+                              targetState is KibaSubPage.ChuniSongDetail ->
                               fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
                           // 收窄态出发：直接切换不做下沉（大标题从收窄态强行展开会残影跳变）
                           topBarWasCollapsed ->

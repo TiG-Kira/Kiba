@@ -447,7 +447,7 @@ fun MeScreen(
             item(key = "toolbox_card") {
                 Card(modifier = (Modifier.fillMaxWidth())) {
                     ArrowPreference(
-                        title = "工具箱",
+                        title = "其它工具",
                         summary = "查分器官网 / 音游地图等站外入口，以及 Rating 计算、达成率反推、" +
                             "热门排行、版本对照、查朋友等本地工具",
                         startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },

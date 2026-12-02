@@ -180,6 +180,14 @@ object AppExtensions {
         fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? = null
 
         /**
+         * 插件间通信桥：其他插件向本插件发起的一次同步动作请求。
+         * 动作用字符串路由（action），参数与返回值均为字符串——不同插件处于
+         * 不同 DexClassLoader，编译期互不可见，字符串协议避免类级依赖。
+         * 返回 null = 不支持该动作 / 不响应。带默认实现（跨 dex 兼容铁律）。
+         */
+        fun onExtensionAction(action: String, arg: String): String? = null
+
+        /**
          * 直连源账户页顶栏状态（舞萌成绩源为本插件的扩展源时，账户页大标题 / 副标题
          * 由此提供）。返回 null = 不覆盖默认展示（宿主昵称 / 「当前登录：xx查分器」）。
          *
@@ -465,6 +473,19 @@ object AppExtensions {
         }
         return null
     }
+
+    // ==================== 插件间通信桥 ====================
+
+    /**
+     * 插件间通信桥：向 [targetId] 插件发起动作请求并返回其响应
+     * （null = 目标不存在 / 非官方插件 / 未响应该动作）。
+     * 仅官方插件可被寻址：插件间交换的是敏感能力（签发凭据等），
+     * 社区插件不参与。
+     */
+    fun extensionAction(targetId: String, action: String, arg: String): String? =
+        byId(targetId)?.takeIf { it.trusted }?.let { e ->
+            runCatching { e.provider.onExtensionAction(action, arg) }.getOrNull()
+        }
 
     // ==================== 直连账户顶栏（账户页 ↔ 插件） ====================
 
