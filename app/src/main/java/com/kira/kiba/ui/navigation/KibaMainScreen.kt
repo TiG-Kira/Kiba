@@ -15,6 +15,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -141,12 +142,14 @@ import com.kira.kiba.ui.songs.SongsScreen
 import com.kira.kiba.ui.theme.KibaMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -603,6 +606,13 @@ fun KibaMainScreen() {
     // 取消则弹回原位——普通 BackHandler 没有进度流，表现为提交前零反馈、松手瞬切。
     val predictiveBackProgress = remember { Animatable(0f) }
     var predictiveBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    // ── 连贯返回动画（预测性返回 + 确认返回组合动画）──
+    // 提交（松手）后页面从手势停住的进度继续「飞出」，而不是归零 + 重启
+    // AnimatedContent 转场：flyOutProgress 是飞出段的接力进度，飞出完成后与
+    // 预览层做无感交接（卸预览 → 下一帧 popPage），交接那一帧用 snap 转场。
+    val flyOutProgress = remember { Animatable(0f) }
+    var flyOutJob by remember { mutableStateOf<Job?>(null) }
+    var suppressPageTransition by remember { mutableStateOf(false) }
     // 本次 push 携带的曲目卡片矩形（卡片 onClick 时 offer、pushPage 里 take）：
     // 非空且评分达标时详情页做卡片展开式转场；其他入口 push 取到 null，同时清掉陈旧值
     var expandSourceRect by remember { mutableStateOf<Rect?>(null) }
@@ -644,12 +654,11 @@ fun KibaMainScreen() {
     // - 顶栏塌缩状态按页面记忆：push 时存旧页，返回时恢复旧页（不强制展开）；
     // - 强制「回顶 + 展开顶栏」只保留在两处：切主页 Tab、push 进新子页。
     val pageStateHolder = rememberSaveableStateHolder()
-    // 预测性返回预览层专用 holder：预览不能复用正式 holder——SaveableStateProvider
-    // 组合目标页时会把该页整包 saved state 消费走，预览层销毁时按预览层的组合路径键
-    // 重存（与正式页路径键不同），正式页按原键恢复全部 miss——表现为手势返回后
-    // 列表回顶、rememberSaveable 状态丢失。独立 holder 让预览的读写都落在自己的
-    // 命名空间，完全不触碰正式页的 saved state。
-    val previewStateHolder = rememberSaveableStateHolder()
+    // ⚠️ 预览层（预测性返回下层镜像）与正式页**共用真实 holder**：预览看到的
+    // 滚动位置 / rememberSaveable 状态与提交后正式页恢复的完全同源，飞出交接
+    // 逐像素无缝。代价是 SaveableStateProvider 组合即消费整包 saved state——
+    // **popPage 必须在预览层卸载（onForgotten 回存）后的下一帧执行**，时序见
+    // 返回 handler 的交接代码；取消路径预览层随弹回收走，同样安全。
     val topBarMemory = remember { mutableMapOf<Any, Pair<Float, Float>>() }
     val frameScope = rememberCoroutineScope()
 
@@ -1143,169 +1152,19 @@ fun KibaMainScreen() {
     // 顶栏与底栏共用的取景层（miuix-blur）
     val glassNavBackdrop = rememberLayerBackdrop()
 
-    var predictiveBackTarget by remember { mutableStateOf<Any?>(null) }
-    PredictiveBackHandler(enabled = subStack.isNotEmpty()) { events ->
-        try {
-            predictiveBackTarget = subStack.dropLast(1).lastOrNull() ?: selectedTab
-            events.collect { event ->
-                predictiveBackEdge = event.swipeEdge
-                predictiveBackProgress.snapTo(event.progress)
-            }
-            predictiveBackTarget = null
-            predictiveBackProgress.snapTo(0f)
-            popPage()
-        } catch (e: CancellationException) {
-            // 弹回动画要活过本协程的取消，交给界面作用域跑
-            frameScope.launch {
-                predictiveBackProgress.animateTo(
-                    0f,
-                    spring(stiffness = Spring.StiffnessMediumLow),
-                )
-                predictiveBackTarget = null
-            }
-            throw e
-        }
-    }
-
-    // 最顶层页面（无子页栈）二次返回确认退出：第一次提示「再次返回将返回到桌面」，
-    // 2 秒内第二次返回才真正 finish 回桌面。手势中复用同一缩小动画（露出窗口底色），
-    // 松手提交时判定时间窗口；取消则弹回原位。与上面的子页返回 handler 互斥
-    // （enabled 条件互补），不会同时拦截。
-    var lastBackToExitAt by remember { mutableLongStateOf(0L) }
-    PredictiveBackHandler(enabled = subStack.isEmpty()) { events ->
-        try {
-            events.collect { event ->
-                predictiveBackEdge = event.swipeEdge
-                predictiveBackProgress.snapTo(event.progress)
-            }
-            predictiveBackProgress.snapTo(0f)
-            val now = System.currentTimeMillis()
-            if (now - lastBackToExitAt < 2000L) {
-                context.findHostActivity()?.finish()
-            } else {
-                lastBackToExitAt = now
-                Toast.makeText(context, "再次返回将返回到桌面", Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: CancellationException) {
-            // 弹回动画要活过本协程的取消，交给界面作用域跑
-            frameScope.launch {
-                predictiveBackProgress.animateTo(
-                    0f,
-                    spring(stiffness = Spring.StiffnessMediumLow),
-                )
-            }
-            throw e
-        }
-    }
-
-    CompositionLocalProvider(
-        LocalGlassDialogBackdrop provides glassNavBackdrop,
-        // 液态玻璃弹层用同一条内容取景层的 kyant 版本；SOFT 时置 null，弹层回落 miuix glass
-        LocalLiquidBackdrop provides if (isLiquid) liquidBackdrop else null,
-    ) {
-      // 预测性返回下层预览：z 序在 Scaffold（缩小层）之下，手势中随缩小露出。
-      // 预览层渲染下层页面的真实内容（与正式页面同一 renderPage + 状态 holder），
-      // 底色铺 miuix surface（页面底色守则）。
-      Box(modifier = Modifier.fillMaxSize()) {
-          predictiveBackTarget?.let { preview ->
-              Box(
-                  modifier = Modifier
-                      .fillMaxSize()
-                      .background(MiuixTheme.colorScheme.surface),
-              ) {
-                  previewStateHolder.SaveableStateProvider(pageKey(preview)) {
-                      renderPage(preview, true)
-                  }
-              }
-          }
-      // ↓ Scaffold（缩小层）
-      Scaffold(
-          modifier = Modifier
-              .fillMaxSize()
-              // 预测性返回手势：进度驱动整页（顶栏 + 内容 + 底栏）缩小 / 朝手势侧贴边 /
-              // 圆角出现，近似系统预测性返回的形态。进度 = 0 时不改写任何变换，
-              // 平时零绘制开销；读的都是 state（Animatable value / edge），手势中逐帧重绘。
-              .graphicsLayer {
-                  val p = predictiveBackProgress.value
-                  if (p > 0f) {
-                      val eased = p * p
-                      val dir = if (predictiveBackEdge == BackEventCompat.EDGE_RIGHT) 1f else -1f
-                      scaleX = lerp(1f, 0.92f, eased)
-                      scaleY = lerp(1f, 0.92f, eased)
-                      translationX = dir * eased * size.width * 0.02f
-                      shape = RoundedCornerShape(lerp(0.dp, 32.dp, eased))
-                      clip = true
-                  }
-              },
-          // 关键：禁用默认 contentWindowInsets，让内容满高铺开
-          contentWindowInsets = WindowInsets(0, 0, 0, 0),
-          topBar = {
-              // 顶栏玻璃模糊仅在「真·高级材质」开启时生效；关闭时提供 null，
-              // GlassTopAppBar 自动回落为传统纯色默认样式（无模糊、无玻璃描边）。
-              // 豁免页：关于页一律普通顶栏。谱面预览页不在这里给顶栏——
-              // 它自带 miuix 普通 SmallTopAppBar（页内实色 + 自吃 padding），外层不叠。
-              // 顶栏转场（自然下沉）：**仅**曲目详情/播放页（含中二详情）进出时
-              // 新顶栏从屏幕上方滑落 + 淡入，旧顶栏向上滑出——其余转场（切 Tab、
-              // 普通子页）保持淡切，避免下沉动画蔓延到所有顶栏（用户实证反馈）。
-              // SizeTransform(clip=false) 让不同高度的顶栏（大标题 ↔
-              // 播放页封面栏）高度平滑过渡，Scaffold padding 随动不留空带。
-              AnimatedContent(
-                  targetState = subStack.lastOrNull() ?: selectedTab,
-                  transitionSpec = {
-                      val sinkPage: (Any?) -> Boolean = {
-                          it is KibaSubPage.SongPlayer ||
-                              it is KibaSubPage.SongDetail ||
-                              it is KibaSubPage.ChuniSongDetail
-                      }
-                      val initialTab = initialState as? KibaTab
-                      val targetTab = targetState as? KibaTab
-                      // 曲目卡片展开/收缩转场：顶栏动画置为瞬时切换，避免与
-                      // 详情页自身的几何动画叠加变难看（播放页上拉不在此列，
-                      // 顶栏下沉是既有设计）
-                      val cardExpandTransition =
-                          KibaMotion.advancedAnimationsEnabled &&
-                              expandSourceRect != null &&
-                              ((navForward &&
-                                  (targetState is KibaSubPage.SongDetail ||
-                                      targetState is KibaSubPage.ChuniSongDetail)) ||
-                                  (!navForward &&
-                                      (initialState is KibaSubPage.SongDetail ||
-                                          initialState is KibaSubPage.ChuniSongDetail) &&
-                                      targetState is KibaTab))
-                      when {
-                          // 卡片展开/收缩：顶栏瞬时切换，不参与几何动画
-                          cardExpandTransition ->
-                              fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
-                          // 收窄态出发：直接切换不做下沉（大标题从收窄态强行展开会残影跳变）
-                          topBarWasCollapsed ->
-                              fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
-                          // 转场时长走 KibaMotion：设备评分 < 15 分时归零 = 直接切换
-                          sinkPage(initialState) || sinkPage(targetState) ->
-                              (slideInVertically(tween(KibaMotion.millis(260))) { -it } +
-                                  fadeIn(tween(KibaMotion.millis(220))))
-                                  .togetherWith(
-                                      slideOutVertically(tween(KibaMotion.millis(200))) { -it / 2 } +
-                                          fadeOut(tween(KibaMotion.millis(160)))
-                                  )
-                                  .using(SizeTransform(clip = false))
-                          // 账户页专属的横向推屏已删除：它是过去「账户页顶栏更高、纯淡切会抖」
-                          // 时补的，现在账户页换成大封面顶栏，与普通顶栏之间靠 AnimatedContent
-                          // 自身的淡切 + SizeTransform 高度插值就够了。所有 Tab 统一走这一条，
-                          // clip=false 保证大封面在高度收缩过程中不被裁掉。
-                          else -> fadeIn(tween(KibaMotion.millis(200)))
-                              .togetherWith(fadeOut(tween(KibaMotion.millis(140))))
-                              .using(SizeTransform(clip = false))
-                      }
-                  },
-                  label = "kiba-topbar",
-              ) { topPage ->
+    // ── 页面顶栏统一渲染入口（主 Scaffold 与预测性返回预览层共用）──
+    // 参数化 scrollBehavior / topAppBarState / 开关可交互 / 玻璃取景层：预览层用
+    // **独立**的顶栏状态（seed 自 topBarMemory），预览层的测量不会写坏主顶栏的
+    // 塌缩状态；预览内容不注册取景层，玻璃顶栏传 null（避免折射出上层页面内容）。
+    val pageTopBar: @Composable (Any, ScrollBehavior, TopAppBarState, Boolean, Backdrop?) -> Unit =
+        { topPage, sb, sabState, switchInteractive, glassBackdrop ->
               val sub = topPage as? KibaSubPage
               val topTab = topPage as? KibaTab
               val plainTopBarExempt = sub is KibaSubPage.About
               CompositionLocalProvider(
                   LocalGlassTopAppBarBackdrop provides
                       if (plainTopBarExempt) null
-                      else if (LocalAdvancedMaterialEnabled.current) glassNavBackdrop else null,
+                      else if (LocalAdvancedMaterialEnabled.current) glassBackdrop else null,
               ) {
                   if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview) {
                       // 空占位：外层 padding 顶距归零，谱面预览页满屏自管顶栏
@@ -1318,8 +1177,8 @@ fun KibaMainScreen() {
                       if (topTab == KibaTab.Me) {
                           MeTopBarSlot(
                               gameType = gameType,
-                              scrollBehavior = scrollBehavior,
-                              topAppBarState = topAppBarState,
+                              scrollBehavior = sb,
+                              topAppBarState = sabState,
                               onRefresh = {
                                   // 顶栏刷新按当前游戏分流：中二走 ChuniRecordSync，
                                   // 舞萌走原 KibaState.refreshRecords
@@ -1338,7 +1197,7 @@ fun KibaMainScreen() {
                       } else {
                       KibaTopBar(
                           title = topTab?.title.orEmpty(),
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           // 曲目页：游戏切换开关塞进大标题行，与大标题同频折叠
                           titleTrailing = if (topTab == KibaTab.Songs) {
                               {
@@ -1347,7 +1206,7 @@ fun KibaMainScreen() {
                                       onSelect = { selectGameType(it) },
                                       // 折叠后大标题只是透明了，开关仍会吃掉按钮的点击——
                                       // 折叠过半就摘掉它的 clickable，让事件穿透（见 gameSwitchInteractive）
-                                      interactive = gameSwitchInteractive,
+                                      interactive = switchInteractive,
                                   )
                               }
                           } else {
@@ -1409,7 +1268,7 @@ fun KibaMainScreen() {
                           val external = playingId < 0
                           SongDetailTopBarSlot(
                               songId = playingId,
-                              scrollBehavior = scrollBehavior,
+                              scrollBehavior = sb,
                               onBack = { popPage() },
                               titleOverride = when {
                                   queuePanelVisible -> "播放列表"
@@ -1428,7 +1287,7 @@ fun KibaMainScreen() {
                       } else {
                           KibaTopBar(
                               title = sub.title,
-                              scrollBehavior = scrollBehavior,
+                              scrollBehavior = sb,
                               navigationIcon = { KibaBackAction { popPage() } },
                           )
                       }
@@ -1444,7 +1303,7 @@ fun KibaMainScreen() {
                           candidates = candidates,
                           title = item?.name ?: "Agent 歌单",
                           subtitle = item?.let { "${it.ids.size} 首 · Agent 专属歌单" } ?: "",
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else if (sub is KibaSubPage.ListenPlaylist) {
@@ -1466,7 +1325,7 @@ fun KibaMainScreen() {
                           },
                           title = info?.first ?: "歌单",
                           subtitle = if (firstId > 0) "点击曲目即可试听" else "空歌单",
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else if (sub is KibaSubPage.Favorites) {
@@ -1480,14 +1339,14 @@ fun KibaMainScreen() {
                           },
                           title = "我的收藏",
                           subtitle = "已收藏 ${favIds.size} 首",
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else if (sub is KibaSubPage.SongDetail) {
                       // 歌曲详情页魔改顶栏：封面背景 + 歌名/艺术家 + 收藏 star（详见 SongDetailTopBar）
                       SongDetailTopBarSlot(
                           songId = sub.songId,
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else if (sub is KibaSubPage.MajdataChartDetail) {
@@ -1495,20 +1354,20 @@ fun KibaMainScreen() {
                       // 标题=曲名、副标题=曲师，隐藏收藏 star），对齐歌曲详情页观感
                       MajdataChartTopBarSlot(
                           chartId = sub.chartId,
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else if (sub is KibaSubPage.ChuniSongDetail) {
                       // 中二节奏歌曲详情页顶栏：封面背景 + 歌名/艺术家 + 收藏 star（不支持分享）
                       ChuniSongDetailTopBarSlot(
                           songId = sub.songId,
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           onBack = { popPage() },
                       )
                   } else {
                       KibaTopBar(
                           title = sub.title,
-                          scrollBehavior = scrollBehavior,
+                          scrollBehavior = sb,
                           navigationIcon = { KibaBackAction { popPage() } },
                           actions = {
                               if (sub is KibaSubPage.ScoreQuery) {
@@ -1537,31 +1396,13 @@ fun KibaMainScreen() {
                       )
                   }
               }
-              }
+        }
 
-              // 宿主级对话框（须在 Scaffold content 内渲染：弹层依赖的
-              // PopupHost / 取景层 CompositionLocal 在这个作用域才就绪；
-              // 放 KibaMainScreen 顶层会静默不渲染）
-              extHostDialog?.let { (dialogTitle, dialogMessage) ->
-                  com.kira.kiba.ui.material.KibaGlassDialog(
-                      show = true,
-                      title = dialogTitle,
-                      summary = dialogMessage,
-                      onDismissRequest = { extHostDialog = null },
-                  ) {
-                      Row(modifier = Modifier.fillMaxWidth()) {
-                          Spacer(Modifier.weight(1f))
-                          top.yukonga.miuix.kmp.basic.TextButton(
-                              text = "知道了",
-                              onClick = { extHostDialog = null },
-                          )
-                      }
-                  }
-              }
-          },
-          bottomBar = {
-              val sub = subStack.lastOrNull()
-              if (subStack.isEmpty()) {
+    // ── 底栏统一渲染入口（主 Scaffold 与预测性返回预览层共用）──
+    // tab = 当前高亮的 Tab（预览层传返回目标），sub = 二级页（null 即 Tab 级底栏）。
+    // 切 Tab 回调仍写外层 selectedTab：预览层不接受触摸，不会误触发。
+    val pageBottomBar: @Composable (KibaTab, KibaSubPage?) -> Unit = { tab, sub ->
+              if (sub == null) {
                   val playerState = rememberPlayerBarSnapshot()
                   // 底栏导航项与切页回调：两套材质共用同一份数据，只换渲染控件
                   // Kiba 页用产品 Logo（按亮/暗色整体重着色：亮色黑、暗色白）
@@ -1613,7 +1454,7 @@ fun KibaMainScreen() {
                       // 而非页面内容里，玻璃采样不会成环。
                       // SOFT 与未开启真·高级材质时**完全同一套控件**（miuix glass，无背景板），
                       // LIQUID 才切到独立的液态玻璃实现。
-                      if ((selectedTab == KibaTab.Songs || selectedTab == KibaTab.Listen) && playerState.track != null) {
+                      if ((tab == KibaTab.Songs || tab == KibaTab.Listen) && playerState.track != null) {
                           if (isLiquid) {
                               LiquidNowPlayingBar(
                                   state = playerState,
@@ -1633,7 +1474,7 @@ fun KibaMainScreen() {
                       if (isLiquid) {
                           LiquidNavigationBar(
                               items = navDestinations,
-                              selectedIndex = selectedTab.ordinal,
+                              selectedIndex = tab.ordinal,
                               onSelect = onSelectTab,
                               backdrop = liquidBackdrop,
                               height = LiquidNavHeight,
@@ -1643,7 +1484,7 @@ fun KibaMainScreen() {
                       } else {
                           GlassNavigationBar(
                               items = glassNavItems,
-                              selectedIndex = selectedTab.ordinal,
+                              selectedIndex = tab.ordinal,
                               onSelect = onSelectTab,
                               backdrop = glassNavBackdrop,
                               // insets 已由外层 Column 的 bottom = systemNavBarsHeight 处理，
@@ -1651,11 +1492,11 @@ fun KibaMainScreen() {
                               defaultWindowInsetsPadding = false,
                               // 多彩选中态：selectedColor 只作用于当前选中的那一项，
                               // 未选中项继续走默认中性色——即「选中变色、每 tab 不同色」。
-                              selectedColor = tabAccentColor(selectedTab, darkTheme),
+                              selectedColor = tabAccentColor(tab, darkTheme),
                           )
                       }
                   }
-              } else if (sub != null && sub.showsNowPlayingBar()) {
+              } else if (sub.showsNowPlayingBar()) {
                   // 畅听系子页面（歌单 / Agent 歌单 / 收藏 / 下载）没有底部导航栏：
                   // 播放条直接坐在底栏位置 —— 左右 24dp 与悬浮底栏同宽，向下只让出
                   // 系统导航栏 + 8dp 呼吸（与「播放条 + 导航栏」那套的间距一致）。
@@ -1687,6 +1528,272 @@ fun KibaMainScreen() {
                       }
                   }
               }
+    }
+
+    var predictiveBackTarget by remember { mutableStateOf<Any?>(null) }
+    PredictiveBackHandler(enabled = subStack.isNotEmpty()) { events ->
+        try {
+            // 极快连击兜底：上一次飞出还没走完就起了新手势——收掉旧飞出并复位，
+            // 页面回到缩小态交由新手势接管（旧预览层随新 target 重挂，状态回存）
+            flyOutJob?.cancel()
+            flyOutProgress.snapTo(0f)
+            suppressPageTransition = false
+            predictiveBackTarget = subStack.dropLast(1).lastOrNull() ?: selectedTab
+            events.collect { event ->
+                predictiveBackEdge = event.swipeEdge
+                predictiveBackProgress.snapTo(event.progress)
+            }
+            // ── 提交：连贯返回动画 ──
+            // 手势松手时页面停在缩小态、下层预览已露出。这里**不归零、不重启**
+            // AnimatedContent：flyOutProgress 从当前形态接力飞出（沿手势方向加速
+            // 滑出屏幕 + 末端淡出），飞出完成后做无感交接——先卸预览层（真实
+            // holder 的 saved state 随 onForgotten 回存），下一帧 popPage（snap
+            // 转场），正式页按原 key 恢复状态，与预览逐像素同源。
+            flyOutJob = frameScope.launch {
+                flyOutProgress.animateTo(
+                    1f,
+                    tween(KibaMotion.millis(240), easing = ExpandAccelerateEasing),
+                )
+                predictiveBackTarget = null
+                withFrameNanos { }
+                suppressPageTransition = true
+                popPage()
+                predictiveBackProgress.snapTo(0f)
+                flyOutProgress.snapTo(0f)
+                // snap 窗口保持两帧，让 AnimatedContent 以瞬时切换完成本次返回
+                withFrameNanos { }
+                withFrameNanos { }
+                suppressPageTransition = false
+            }
+        } catch (e: CancellationException) {
+            // 弹回动画要活过本协程的取消，交给界面作用域跑
+            frameScope.launch {
+                predictiveBackProgress.animateTo(
+                    0f,
+                    spring(stiffness = Spring.StiffnessMediumLow),
+                )
+                predictiveBackTarget = null
+            }
+            throw e
+        }
+    }
+
+    // 最顶层页面（无子页栈）二次返回确认退出：第一次提示「再次返回将返回到桌面」
+    // 并弹回展开，2 秒内第二次返回则整页沿手势方向飞出后 finish 回桌面（与子页
+    // 返回同一套飞出段）。与上面的子页返回 handler 互斥（enabled 条件互补）。
+    var lastBackToExitAt by remember { mutableLongStateOf(0L) }
+    PredictiveBackHandler(enabled = subStack.isEmpty()) { events ->
+        try {
+            events.collect { event ->
+                predictiveBackEdge = event.swipeEdge
+                predictiveBackProgress.snapTo(event.progress)
+            }
+            val now = System.currentTimeMillis()
+            if (now - lastBackToExitAt < 2000L) {
+                frameScope.launch {
+                    flyOutProgress.animateTo(
+                        1f,
+                        tween(KibaMotion.millis(200), easing = ExpandAccelerateEasing),
+                    )
+                    context.findHostActivity()?.finish()
+                }
+            } else {
+                lastBackToExitAt = now
+                Toast.makeText(context, "再次返回将返回到桌面", Toast.LENGTH_SHORT).show()
+                // 第一次确认：页面弹回展开（不是瞬切归位）
+                frameScope.launch {
+                    predictiveBackProgress.animateTo(
+                        0f,
+                        spring(stiffness = Spring.StiffnessMediumLow),
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            // 弹回动画要活过本协程的取消，交给界面作用域跑
+            frameScope.launch {
+                predictiveBackProgress.animateTo(
+                    0f,
+                    spring(stiffness = Spring.StiffnessMediumLow),
+                )
+            }
+            throw e
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalGlassDialogBackdrop provides glassNavBackdrop,
+        // 液态玻璃弹层用同一条内容取景层的 kyant 版本；SOFT 时置 null，弹层回落 miuix glass
+        LocalLiquidBackdrop provides if (isLiquid) liquidBackdrop else null,
+    ) {
+      // 预测性返回下层预览：z 序在 Scaffold（缩小层）之下，手势中随缩小露出。
+      // 预览层是目标页的**完整镜像**（独立 Scaffold：顶栏 + 内容 + 底栏），并复用
+      // 真实 pageStateHolder——预览与提交后正式页恢复的状态完全同源，交接无缝。
+      // ⚠️ 不变式：预览层组合即消费真实 holder 的 saved state，popPage 必须在
+      // 预览层卸载后的下一帧执行（见返回 handler 交接时序）；取消路径安全。
+      // 预览层不注册取景层（layerBackdrop），玻璃顶栏传 null——否则玻璃采样会把
+      // 上层页面内容折射进预览顶栏；外层 Box 底色铺 miuix surface（页面底色守则）。
+      Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+          predictiveBackTarget?.let { preview ->
+              val previewSeed = remember(preview) { topBarMemory[pageKey(preview)] ?: (0f to 0f) }
+              val previewTopAppBarState = rememberTopAppBarState()
+              LaunchedEffect(preview) {
+                  previewTopAppBarState.heightOffset = previewSeed.first
+                  previewTopAppBarState.contentOffset = previewSeed.second
+              }
+              val previewScrollBehavior = MiuixScrollBehavior(previewTopAppBarState)
+              Scaffold(
+                  modifier = Modifier.fillMaxSize(),
+                  contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                  topBar = {
+                      pageTopBar(preview, previewScrollBehavior, previewTopAppBarState, false, null)
+                  },
+                  bottomBar = {
+                      pageBottomBar(preview as? KibaTab ?: selectedTab, preview as? KibaSubPage)
+                  },
+              ) { previewPadding ->
+                  val previewClearance = previewPadding.calculateTopPadding()
+                  val previewNowPlayingInset = if (preview is KibaSubPage) {
+                      (previewPadding.calculateBottomPadding() - systemNavBarsHeight).coerceAtLeast(0.dp)
+                  } else {
+                      0.dp
+                  }
+                  CompositionLocalProvider(
+                      LocalTopBarClearance provides previewClearance,
+                      LocalNavBarBottomPadding provides navBarBottomPadding,
+                      LocalSystemNavBarBottom provides systemNavBarsHeight,
+                      LocalNowPlayingBarInset provides previewNowPlayingInset,
+                  ) {
+                      Box(modifier = Modifier.fillMaxSize()) {
+                          pageStateHolder.SaveableStateProvider(pageKey(preview)) {
+                              renderPage(preview, true)
+                          }
+                      }
+                  }
+              }
+          }
+      // ↓ Scaffold（缩小层）
+      Scaffold(
+          modifier = Modifier
+              .fillMaxSize()
+              // 预测性返回手势：进度驱动整页（顶栏 + 内容 + 底栏）缩小 / 朝手势侧贴边 /
+              // 圆角出现，近似系统预测性返回的形态。进度 = 0 时不改写任何变换，
+              // 平时零绘制开销；读的都是 state（Animatable value / edge），手势中逐帧重绘。
+              .graphicsLayer {
+                  val p = predictiveBackProgress.value
+                  val f = flyOutProgress.value
+                  if (p > 0f || f > 0f) {
+                      val eased = p * p
+                      val dir = if (predictiveBackEdge == BackEventCompat.EDGE_RIGHT) 1f else -1f
+                      scaleX = lerp(1f, 0.92f, eased)
+                      scaleY = lerp(1f, 0.92f, eased)
+                      translationX = dir * eased * size.width * 0.02f
+                      shape = RoundedCornerShape(lerp(0.dp, 32.dp, eased))
+                      clip = true
+                      if (f > 0f) {
+                          // 提交飞出段：沿手势方向加速滑出屏幕 + 末端淡出，
+                          // 与手势段连续（手势停在松手进度，飞出从这里接力走完）
+                          val fe = f * f
+                          translationX += dir * fe * size.width * 1.04f
+                          val flyScale = lerp(1f, 0.9f, f)
+                          scaleX *= flyScale
+                          scaleY *= flyScale
+                          alpha = 1f - f
+                      }
+                  }
+              },
+          // 关键：禁用默认 contentWindowInsets，让内容满高铺开
+          contentWindowInsets = WindowInsets(0, 0, 0, 0),
+          topBar = {
+              // 顶栏玻璃模糊仅在「真·高级材质」开启时生效；关闭时提供 null，
+              // GlassTopAppBar 自动回落为传统纯色默认样式（无模糊、无玻璃描边）。
+              // 豁免页：关于页一律普通顶栏。谱面预览页不在这里给顶栏——
+              // 它自带 miuix 普通 SmallTopAppBar（页内实色 + 自吃 padding），外层不叠。
+              // 顶栏转场（自然下沉）：**仅**曲目详情/播放页（含中二详情）进出时
+              // 新顶栏从屏幕上方滑落 + 淡入，旧顶栏向上滑出——其余转场（切 Tab、
+              // 普通子页）保持淡切，避免下沉动画蔓延到所有顶栏（用户实证反馈）。
+              // SizeTransform(clip=false) 让不同高度的顶栏（大标题 ↔
+              // 播放页封面栏）高度平滑过渡，Scaffold padding 随动不留空带。
+              AnimatedContent(
+                  targetState = subStack.lastOrNull() ?: selectedTab,
+                  transitionSpec = {
+                      val sinkPage: (Any?) -> Boolean = {
+                          it is KibaSubPage.SongPlayer ||
+                              it is KibaSubPage.SongDetail ||
+                              it is KibaSubPage.ChuniSongDetail
+                      }
+                      val initialTab = initialState as? KibaTab
+                      val targetTab = targetState as? KibaTab
+                      // 曲目卡片展开/收缩转场：顶栏动画置为瞬时切换，避免与
+                      // 详情页自身的几何动画叠加变难看（播放页上拉不在此列，
+                      // 顶栏下沉是既有设计）
+                      val cardExpandTransition =
+                          KibaMotion.advancedAnimationsEnabled &&
+                              expandSourceRect != null &&
+                              ((navForward &&
+                                  (targetState is KibaSubPage.SongDetail ||
+                                      targetState is KibaSubPage.ChuniSongDetail)) ||
+                                  (!navForward &&
+                                      (initialState is KibaSubPage.SongDetail ||
+                                          initialState is KibaSubPage.ChuniSongDetail) &&
+                                      targetState is KibaTab))
+                      when {
+                          // 预测性返回交接窗口：预览层已带完整顶栏，正式页顶栏瞬时切换
+                          suppressPageTransition ->
+                              fadeIn(snap()).togetherWith(fadeOut(snap()))
+                                  .using(SizeTransform(clip = false))
+                          // 卡片展开/收缩：顶栏瞬时切换，不参与几何动画
+                          cardExpandTransition ->
+                              fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                          // 收窄态出发：直接切换不做下沉（大标题从收窄态强行展开会残影跳变）
+                          topBarWasCollapsed ->
+                              fadeIn(tween(1)).togetherWith(fadeOut(tween(1)))
+                          // 转场时长走 KibaMotion：设备评分 < 15 分时归零 = 直接切换
+                          sinkPage(initialState) || sinkPage(targetState) ->
+                              (slideInVertically(tween(KibaMotion.millis(260))) { -it } +
+                                  fadeIn(tween(KibaMotion.millis(220))))
+                                  .togetherWith(
+                                      slideOutVertically(tween(KibaMotion.millis(200))) { -it / 2 } +
+                                          fadeOut(tween(KibaMotion.millis(160)))
+                                  )
+                                  .using(SizeTransform(clip = false))
+                          // 账户页专属的横向推屏已删除：它是过去「账户页顶栏更高、纯淡切会抖」
+                          // 时补的，现在账户页换成大封面顶栏，与普通顶栏之间靠 AnimatedContent
+                          // 自身的淡切 + SizeTransform 高度插值就够了。所有 Tab 统一走这一条，
+                          // clip=false 保证大封面在高度收缩过程中不被裁掉。
+                          else -> fadeIn(tween(KibaMotion.millis(200)))
+                              .togetherWith(fadeOut(tween(KibaMotion.millis(140))))
+                              .using(SizeTransform(clip = false))
+                      }
+                  },
+                  label = "kiba-topbar",
+              ) { topPage ->
+                  pageTopBar(
+                      topPage, scrollBehavior, topAppBarState, gameSwitchInteractive, glassNavBackdrop,
+                  )
+              }
+
+              // 宿主级对话框（须在 Scaffold content 内渲染：弹层依赖的
+              // PopupHost / 取景层 CompositionLocal 在这个作用域才就绪；
+              // 放 KibaMainScreen 顶层会静默不渲染）
+              extHostDialog?.let { (dialogTitle, dialogMessage) ->
+                  com.kira.kiba.ui.material.KibaGlassDialog(
+                      show = true,
+                      title = dialogTitle,
+                      summary = dialogMessage,
+                      onDismissRequest = { extHostDialog = null },
+                  ) {
+                      Row(modifier = Modifier.fillMaxWidth()) {
+                          Spacer(Modifier.weight(1f))
+                          top.yukonga.miuix.kmp.basic.TextButton(
+                              text = "知道了",
+                              onClick = { extHostDialog = null },
+                          )
+                      }
+                  }
+              }
+          },
+          bottomBar = {
+              pageBottomBar(selectedTab, subStack.lastOrNull() as? KibaSubPage)
           }
       ) { padding ->
           // 顶栏遮挡量从 Scaffold 自身 padding 现取：顶栏塌缩时测量高度同步收缩，
@@ -1749,7 +1856,11 @@ fun KibaMainScreen() {
                       // 下沉：从音乐播放页返回
                       val playerSinkOut = !forward && advancedAnim &&
                           initialState is KibaSubPage.SongPlayer
-                      if (initialTab != null && targetTab != null) {
+                      // 预测性返回交接窗口：预览层已完整呈现目标页，正式页瞬时切换，
+                      // 不重启滑入/淡入动画（返回动画由缩小层的飞出段独立完成）
+                      if (suppressPageTransition) {
+                          fadeIn(snap()).togetherWith(fadeOut(snap()))
+                      } else if (initialTab != null && targetTab != null) {
                               // +1 = 目标在右侧（页面向左推），-1 = 目标在左侧（页面向右推）
                               val direction = if (targetTab.ordinal > initialTab.ordinal) 1 else -1
                               (slideInHorizontally(
