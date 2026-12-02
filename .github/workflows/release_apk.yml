@@ -86,9 +86,12 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
-          # release 名称用去掉 v 前缀的版本号；tag_name 保留完整推送标签（带 v），避免重复打 tag
-          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          echo "tag=${GITHUB_REF_NAME:-${{ github.event.inputs.version }}}" >> "$GITHUB_OUTPUT"
+          # dispatch 触发时 GITHUB_REF_NAME 是分支名（main），必须优先用 inputs.version；
+          # tag push 触发时 GITHUB_REF_NAME 即 tag 名（带 v）。release 名称用去掉 v 前缀的版本号。
+          TAG="${{ github.event.inputs.version }}"
+          if [ -z "$TAG" ]; then TAG="$GITHUB_REF_NAME"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Generate What's Changed
         run: |
