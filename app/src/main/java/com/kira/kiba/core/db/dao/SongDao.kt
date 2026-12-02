@@ -34,4 +34,12 @@ interface SongDao {
     @Query("SELECT * FROM song_data WHERE id = :songId LIMIT 1")
     suspend fun getSongById(songId: Int): SongDataEntity?
 
+    /** 按「添加版本」取全量歌曲（插件一键下埋按版本批量生成任务用）。 */
+    @Query("SELECT * FROM song_data WHERE `from` = :from ORDER BY id")
+    suspend fun getSongsByFrom(from: String): List<SongDataEntity>
+
+    /** 曲库全部「添加版本」去重（插件一键下埋的版本选择器数据源）。 */
+    @Query("SELECT DISTINCT `from` FROM song_data")
+    suspend fun getDistinctFrom(): List<String>
+
 }

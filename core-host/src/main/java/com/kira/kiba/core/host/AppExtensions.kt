@@ -245,6 +245,19 @@ object AppExtensions {
         suspend fun chartNotes(songId: Int, levelIndex: Int): ExtChartNotes? = null
 
         /**
+         * 按「添加版本」（song_data.from）取全量歌曲（插件一键下埋按版本批量
+         * 生成任务用）。空列表 = 宿主不支持（旧版本宿主）或该版本无歌曲。
+         * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
+         */
+        suspend fun songsFrom(from: String): List<ExtSong> = emptyList()
+
+        /**
+         * 曲库全部「添加版本」去重列表（一键下埋的版本选择器数据源）。
+         * 空列表 = 宿主不支持（旧版本宿主）。带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        suspend fun songVersions(): List<String> = emptyList()
+
+        /**
          * 发布外部成绩（宿主实现：走与常规源相同的落库 / B50 / 账户状态管线）。
          * 仅官方签名插件可用；非官方注入实例上此方法静默 no-op。
          * @param historySourceKey Rating 历史分桶的源 key（null 不记历史）

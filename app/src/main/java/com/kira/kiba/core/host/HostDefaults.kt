@@ -121,6 +121,30 @@ object HostDefaults {
         override fun rawScoreSourceKey(game: GameType): String? = runCatching {
             SpUtil.getScoreSource(game).key
         }.getOrNull()
+
+        override suspend fun songsFrom(from: String): List<AppExtensions.ExtSong> = runCatching {
+            AppDataBase.getInstance().songDao().getSongsByFrom(from).map {
+                AppExtensions.ExtSong(
+                    id = it.id,
+                    title = it.title,
+                    artist = it.artist,
+                    isNew = it.isNew,
+                    type = it.type,
+                    genre = it.genre,
+                )
+            }
+        }.getOrDefault(emptyList())
+
+        override suspend fun songVersions(): List<String> = runCatching {
+            val game = com.kira.kiba.core.model.GameType.MAIMAI
+            AppDataBase.getInstance().songDao().getDistinctFrom()
+                .filter { it.isNotBlank() }
+                .sortedWith { a, b ->
+                    // 新版本在前（版本时间轴分值；未知版本沉底）
+                    com.kira.kiba.core.model.SongVersionOrder.rank(game, b)
+                        .compareTo(com.kira.kiba.core.model.SongVersionOrder.rank(game, a))
+                }
+        }.getOrDefault(emptyList())
     }
 
     /** KibaApplication.onCreate 装配；完整服务仅经 onHostReady 注入官方签名插件。 */
