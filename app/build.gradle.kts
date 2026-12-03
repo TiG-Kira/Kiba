@@ -64,8 +64,8 @@ android {
         // miuix 0.9.5-rc02 各模块（blur/ui/glass/material/icons/preference）要求 minSdk >= 33
         minSdk = 33
         targetSdk = 37
-        versionCode = 161
-        versionName = "3.8.3"
+        versionCode = 162
+        versionName = "3.8.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

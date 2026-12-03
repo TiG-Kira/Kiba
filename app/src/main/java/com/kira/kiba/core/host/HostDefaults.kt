@@ -1,6 +1,7 @@
 package com.kira.kiba.core.host
 
 import android.content.Context
+import android.os.Build
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.GameType
@@ -121,6 +122,54 @@ object HostDefaults {
         override fun rawScoreSourceKey(game: GameType): String? = runCatching {
             SpUtil.getScoreSource(game).key
         }.getOrNull()
+
+        // ==================== 执行进度通知（Android LiveUpdate 通知） ====================
+
+        override fun notificationsGranted(context: Context): Boolean =
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+
+        override fun requestNotificationPermission(context: Context, onResult: (Boolean) -> Unit) {
+            val requester = AppExtensions.notificationPermissionRequester
+            if (requester == null) {
+                // 宿主 UI 未注册（页面不在前台等）：立即回调当前授予态
+                onResult(notificationsGranted(context))
+                return
+            }
+            requester(onResult)
+        }
+
+        override fun beginProgress(context: Context, title: String, text: String) {
+            runCatching {
+                if (notificationsGranted(context)) {
+                    ExtProgressService.start(context, title, text)
+                    // FGS 首帧通知由服务 onCreate 后发；这里紧随一帧真实文本覆盖占位
+                    ExtProgressService.update(context, title, text, 0, 0)
+                } else {
+                    // 权限缺失：不拉 FGS（startForeground 必抛），降级普通通知
+                    ExtProgressService.update(context, title, text, 0, 0)
+                }
+            }
+        }
+
+        override fun notifyProgress(
+            context: Context,
+            title: String,
+            text: String,
+            progress: Int,
+            max: Int,
+        ) {
+            runCatching { ExtProgressService.update(context, title, text, progress, max) }
+        }
+
+        override fun endProgress(context: Context) {
+            runCatching { ExtProgressService.stop(context) }
+        }
 
         override suspend fun songsFrom(from: String): List<AppExtensions.ExtSong> = runCatching {
             AppDataBase.getInstance().songDao().getSongsByFrom(from).map {

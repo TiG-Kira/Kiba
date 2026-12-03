@@ -293,6 +293,41 @@ object AppExtensions {
         /** 当前常规成绩源的持久化 key（扩展源切换前记录用）；null 表示不可用。 */
         fun rawScoreSourceKey(game: GameType): String? = null
 
+        // ==================== 执行进度通知（Android LiveUpdate 通知） ====================
+        //
+        // 插件长任务（批量执行等）的进度通知与后台保活：宿主拉起 specialUse 前台服务
+        // 承载常驻进度通知（进程优先级抬升，页面返回 / 退后台执行不中断）。
+        // Android 13+ 通知是运行时权限，由宿主负责请求；权限缺失时宿主降级为
+        // 普通通知（IMPORTANCE_LOW 静默），执行本身不受影响。
+        // 全部带默认实现——旧版宿主 no-op / 回调 true（跨 dex 二进制兼容铁律）。
+
+        /** 通知权限是否已授予（Android 13+ 运行时权限；SDK < 33 恒 true）。 */
+        fun notificationsGranted(context: Context): Boolean = true
+
+        /**
+         * 请求通知权限（宿主弹系统运行时权限对话框；SDK < 33 立即回调 true）。
+         * 回调可能在任意线程发出（false = 未授予 / 旧版宿主）。
+         */
+        fun requestNotificationPermission(context: Context, onResult: (Boolean) -> Unit) {
+            onResult(true)
+        }
+
+        /** 执行开始：拉起前台服务承载常驻进度通知（后台执行保活）。 */
+        fun beginProgress(context: Context, title: String, text: String) {}
+
+        /** 更新进度通知（服务未在跑时降级为普通通知）。 */
+        fun notifyProgress(
+            context: Context,
+            title: String,
+            text: String,
+            progress: Int,
+            max: Int,
+        ) {
+        }
+
+        /** 执行收尾：撤除前台服务与通知。 */
+        fun endProgress(context: Context) {}
+
         /** 宿主级轻提示。 */
         fun toast(context: Context, message: String) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -346,6 +381,17 @@ object AppExtensions {
     /** 宿主级对话框（插件在非 UI 场景请求弹窗，如刷新失败引导）。 */
     @Volatile
     var hostDialog: ((title: String, message: String) -> Unit)? = null
+
+    /**
+     * 通知权限请求器（宿主 UI 注册：持有 Activity 与权限 launcher）。
+     * @param onResult 是否授予（可能在任意线程回调）。未注册时立即回调 false。
+     */
+    @Volatile
+    var notificationPermissionRequester: ((onResult: (Boolean) -> Unit) -> Unit)? = null
+
+    /** 进行中的权限请求回调（宿主 launcher 收到结果后回填；请求器 lambda 写入）。 */
+    @Volatile
+    var pendingNotificationPermitResult: ((Boolean) -> Unit)? = null
 
     // ==================== 插件注册表 ====================
 

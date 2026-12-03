@@ -810,6 +810,14 @@ fun KibaMainScreen() {
 
     // ── 本地扩展宿主装配：扩展页导航 + 宿主级对话框（无扩展注册时两者从不被触发）──
     var extHostDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // 通知权限请求器：插件长任务（批量执行等）启动前经宿主发起 Android 13+
+    // POST_NOTIFICATIONS 运行时权限请求。回调在非主线程转发回 launcher。
+    val extNotifPermitLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        com.kira.kiba.core.host.AppExtensions.pendingNotificationPermitResult?.invoke(granted)
+        com.kira.kiba.core.host.AppExtensions.pendingNotificationPermitResult = null
+    }
     DisposableEffect(Unit) {
         com.kira.kiba.core.host.AppExtensions.pageOpener = { id, title ->
             pushPage(KibaSubPage.ExtPage(id, title))
@@ -818,9 +826,15 @@ fun KibaMainScreen() {
             android.util.Log.d("KibaExt", "hostDialog: $title / $message")
             extHostDialog = title to message
         }
+        com.kira.kiba.core.host.AppExtensions.notificationPermissionRequester = { onResult ->
+            com.kira.kiba.core.host.AppExtensions.pendingNotificationPermitResult = onResult
+            extNotifPermitLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         onDispose {
             com.kira.kiba.core.host.AppExtensions.pageOpener = null
             com.kira.kiba.core.host.AppExtensions.hostDialog = null
+            com.kira.kiba.core.host.AppExtensions.notificationPermissionRequester = null
+            com.kira.kiba.core.host.AppExtensions.pendingNotificationPermitResult = null
         }
     }
     LaunchedEffect(Unit) {

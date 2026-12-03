@@ -94,6 +94,19 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!--
+            扩展任务进度（LiveUpdate 通知）：插件长任务（批量执行等）的常驻进度通知
+            + 前台化后台执行保活。无官方 FGS 类型，按 VPN 同款社区惯例用 specialUse。
+        -->
+        <service
+            android:name=".core.host.ExtProgressService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="ext_task_batch_execution_progress" />
+        </service>
+
         <!-- 应用内更新：私有目录更新包的 FileProvider（updates/） -->
         <provider
             android:name="androidx.core.content.FileProvider"
