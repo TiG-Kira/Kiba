@@ -269,7 +269,10 @@ object PluginLoader {
 
     /** 官方签名校验（公钥未配置 / 无签名 / 验签失败 → false，一律按社区插件处理）。 */
     private fun verifyOfficial(root: File, manifest: Manifest): Boolean {
-        if (OFFICIAL_PLUGIN_PUBKEY_B64.isBlank() || manifest.signature.isBlank()) return false
+        if (OFFICIAL_PLUGIN_PUBKEY_B64.isBlank() || manifest.signature.isBlank()) {
+            android.util.Log.e("KibaPluginLoader", "verify: pubBlank=${OFFICIAL_PLUGIN_PUBKEY_B64.isBlank()} sigBlank=${manifest.signature.isBlank()} v=${manifest.version}")
+            return false
+        }
         return try {
             val dexSha = MessageDigest.getInstance("SHA-256").digest(File(root, "classes.dex").readBytes())
                 .joinToString("") { "%02x".format(it) }
@@ -279,8 +282,11 @@ object PluginLoader {
             val sig = Signature.getInstance("SHA256withECDSA")
             sig.initVerify(pub)
             sig.update(canonical.toByteArray(Charsets.UTF_8))
-            sig.verify(Base64.decode(manifest.signature, Base64.DEFAULT))
-        } catch (_: Exception) {
+            val ok = sig.verify(Base64.decode(manifest.signature, Base64.DEFAULT))
+            android.util.Log.e("KibaPluginLoader", "verify: v=${manifest.version} canonical=$canonical ok=$ok")
+            ok
+        } catch (e: Exception) {
+            android.util.Log.e("KibaPluginLoader", "verify exception v=${manifest.version}", e)
             false
         }
     }
