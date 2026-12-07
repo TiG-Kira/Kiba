@@ -5,6 +5,7 @@ import com.kira.kiba.core.db.entity.ChartEntity
 import com.kira.kiba.core.db.entity.RecordEntity
 import com.kira.kiba.core.db.entity.SongDataEntity
 import com.kira.kiba.core.model.DifficultyType
+import com.kira.kiba.core.model.VersionReleaseGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -191,8 +192,12 @@ object PlateProgress {
         ),
         // ── 新版本：牌子名公布后把「—」替换为正式代号即可 ──
         PlateVersionDef(
-            "—", "舞萌DX 2026",
+            "彩", "舞萌DX 2026",
             setOf("maimai dx circle", "maimai でらっくす circle", "舞萌dx 2026"), dx = true,
+        ),
+        PlateVersionDef(
+            "—", "舞萌DX 2027",
+            setOf("舞萌dx 2027"), dx = true,
         ),
     )
 
@@ -249,7 +254,9 @@ object PlateProgress {
                     )
                 }
                 // ── 各版本组：倒序遍历配置表（新版本在前），行号即 sortRank ──
+                // 未上线版本（运营日前的「舞萌DX 2027」等）不生成组
                 VERSION_DEFS.asReversed().forEachIndexed { i, def ->
+                    if (!VersionReleaseGate.isVersionVisible(def.name)) return@forEachIndexed
                     val froms = def.from.filter { it in present }.toSet()
                     if (froms.isNotEmpty()) {
                         add(

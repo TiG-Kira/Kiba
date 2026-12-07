@@ -300,6 +300,20 @@ object SpUtil {
 
     // ================= SONG INFO =================
 
+    /** Best50 页「Best15 新口径」公告卡：已关闭的**阶段**（0=未关闭，1=即将调整，2=已调整）。 */
+    private const val KEY_B15_NOTICE_DISMISSED_PHASE = "b15_notice_dismissed_phase"
+
+    /**
+     * 公告卡按阶段关闭：「即将调整」阶段关掉的，切到「已调整」阶段后会重新出现
+     * （需再次关闭），避免用户只看到过一半口径说明。阶段常量与 UI 侧约定一致。
+     */
+    fun getB15NoticeDismissedPhase(): Int =
+        userInfoPrefs.getInt(KEY_B15_NOTICE_DISMISSED_PHASE, 0)
+
+    fun setB15NoticeDismissedPhase(phase: Int) {
+        userInfoPrefs.edit { putInt(KEY_B15_NOTICE_DISMISSED_PHASE, phase) }
+    }
+
     /** 当前游戏类型（舞萌 / 中二节奏），曲目页顶部分段开关的唯一真相来源。 */
     private const val KEY_GAME_TYPE = "game_type"
 

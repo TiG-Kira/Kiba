@@ -82,6 +82,8 @@ object SongVersionOrder {
         "maimai dx circle",
         "maimai でらっくす circle",
         "舞萌dx 2026",
+        // ── 未上线版本：正式运营前不显示（屏蔽口径见 [VersionReleaseGate]，与此表解耦）──
+        "舞萌dx 2027",
     )
 
     /** 中二节奏：`CHUNITHM` 初代 → 现在。国服年度版（中二节奏 2024…）与日版副标题并排。 */

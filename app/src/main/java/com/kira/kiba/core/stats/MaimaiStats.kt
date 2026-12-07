@@ -2,6 +2,7 @@ package com.kira.kiba.core.stats
 
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.model.DifficultyType
+import com.kira.kiba.core.model.VersionReleaseGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,6 +47,8 @@ object MaimaiStats {
             val records = db.recordDao().getAllRecordList().filter { it.songId > 0 }
             val bySong = records.groupBy { it.songId }
             songs.groupBy { it.from }
+                // 未上线版本（运营日前的「舞萌DX 2027」）不进版本进度
+                .filterKeys { VersionReleaseGate.isVersionVisible(it) }
                 .map { (version, list) ->
                     val ids = list.map { it.id }.toSet()
                     val songRecords = ids.mapNotNull { bySong[it] }

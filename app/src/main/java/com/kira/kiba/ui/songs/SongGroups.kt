@@ -6,6 +6,7 @@ import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.GameType
 import com.kira.kiba.core.model.SongGroupMode
 import com.kira.kiba.core.model.SongVersionOrder
+import com.kira.kiba.core.model.VersionReleaseGate
 
 /**
  * 曲目列表的一个归类分组。
@@ -43,6 +44,8 @@ fun buildSongGroups(
     if (mode == SongGroupMode.VERSION) {
         return songs
             .groupBy { it.songData.from.ifBlank { UNKNOWN_VERSION } }
+            // 未上线版本（如运营日前的「舞萌DX 2027」）不生成分组入口
+            .filterKeys { VersionReleaseGate.isVersionVisible(it) }
             .map { (key, list) ->
                 SongGroupEntry(
                     key = key,
@@ -88,6 +91,8 @@ fun buildChuniSongGroups(
     if (mode != SongGroupMode.VERSION) return emptyList()
     return songs
         .groupBy { it.song.from.ifBlank { UNKNOWN_VERSION } }
+        // 未上线版本不生成分组入口（与舞萌侧同一道闸）
+        .filterKeys { VersionReleaseGate.isVersionVisible(it) }
         .map { (key, list) ->
             SongGroupEntry(
                 key = key,

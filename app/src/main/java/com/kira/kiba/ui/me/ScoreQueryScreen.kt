@@ -50,6 +50,7 @@ import com.kira.kiba.core.db.entity.SongDataEntity
 import com.kira.kiba.core.db.entity.SongWithChartsEntity
 import com.kira.kiba.ui.common.ListSnapshotCache
 import com.kira.kiba.core.model.DifficultyType
+import com.kira.kiba.core.model.VersionReleaseGate
 import com.kira.kiba.ui.common.ComboBadge
 import com.kira.kiba.ui.common.CoverFrame
 import com.kira.kiba.ui.common.DifficultyChip
@@ -204,7 +205,9 @@ fun ScoreQueryScreen(
         }
     }
     val versions by produceState<List<String>>(emptyList(), songsById) {
-        value = songsById.values.map { it.from }.filter { it.isNotBlank() }.distinct().sorted()
+        value = songsById.values.map { it.from }.filter { it.isNotBlank() }
+            // 未上线版本（运营日前的「舞萌DX 2027」）不出现在版本筛选器
+            .filter { VersionReleaseGate.isVersionVisible(it) }.distinct().sorted()
     }
     val levels by produceState<List<String>>(emptyList(), fullRecords) {
         value = fullRecords.map { it.level }.filter { it.isNotBlank() }.distinct()
