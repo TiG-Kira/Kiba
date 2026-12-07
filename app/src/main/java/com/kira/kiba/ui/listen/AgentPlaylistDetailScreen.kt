@@ -59,7 +59,8 @@ import java.io.File
  * 但保留每首歌的推荐理由，并能整单播放 / 删除整张 / 重新设计封面（走 Agent 的封面模板）。
  *
  * 大封面顶栏由 MainScreen 的 CollectionTopBarSlot 提供（同歌曲详情页的封面顶栏），
- * 本页只负责内容：封面卡 + 推荐语 + 曲目列表。
+ * 本页只负责内容：封面卡 + 总导览卡片（编辑导语）+ 曲目列表
+ * （曲名 + 曲师 + 完整推荐理由）。
  */
 @Composable
 fun AgentPlaylistDetailScreen(
@@ -156,14 +157,6 @@ fun AgentPlaylistDetailScreen(
                                     style = MiuixTheme.textStyles.footnote2,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
-                                if (current.summary.isNotBlank()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = current.summary,
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
                             }
                         }
                         Row(
@@ -190,6 +183,38 @@ fun AgentPlaylistDetailScreen(
                     }
                 }
 
+                // ── 总导览卡片：App Store「专栏推荐」式编辑导语，完整交代
+                //    歌单整体特色 / 选曲思路 / 用户导向；旧版存档（一句话 summary）
+                //    也原样完整展示，没有导语的歌单提示「暂无导语」──
+                item(key = "guide") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "导语",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                                if (current.mood.isNotBlank()) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = current.mood,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = current.summary.ifBlank { "暂无导语" },
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+
                 item(key = "songs_title") { SectionTitle("曲目（${current.ids.size}）") }
 
                 if (current.ids.isEmpty()) {
@@ -203,7 +228,11 @@ fun AgentPlaylistDetailScreen(
                         if (song != null) {
                             ListenSongRow(
                                 song = song,
-                                subtitle = current.reasons.getOrNull(index)?.takeIf { it.isNotBlank() },
+                                // 曲名下方同时显示曲师；数据缺失时回落流派
+                                subtitle = song.songData.artist.takeIf { it.isNotBlank() && it != "-" }
+                                    ?: song.songData.genre,
+                                // 推荐理由完整展示（多行换行，不做单行省略）
+                                description = current.reasons.getOrNull(index)?.takeIf { it.isNotBlank() },
                                 onClick = { SongPlaybackController.play(context, song.toTrack()) },
                                 onDetail = { onOpenSong(songId) },
                             )

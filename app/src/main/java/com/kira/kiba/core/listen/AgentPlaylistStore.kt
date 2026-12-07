@@ -37,13 +37,15 @@ object AgentPlaylistStore {
         val id: String,
         /** 列表与详情页展示的歌单名（封面主标题，可能被截断）。 */
         val name: String,
-        /** 整段推荐语。 */
+        /** 歌单总导语（3.x 起为编辑导语；旧版为一句推荐语，展示侧原样兼容）。 */
         val summary: String = "",
         val ids: List<Int> = emptyList(),
         /** 每首歌的推荐理由（与 [ids] 同序，可能更短）。 */
         val reasons: List<String> = emptyList(),
         /** 封面 PNG 路径（空 = 没有封面，UI 回落首曲封面）。 */
         val coverPath: String = "",
+        /** 封面色调关键词（模型给的 mood；详情页导览卡副标签，旧存档缺省为空）。 */
+        val mood: String = "",
         /** 模板标识（预留：以后换模板时区分）。 */
         val template: String = PlaylistCover.TEMPLATE,
         val createdAt: Long = 0L,
@@ -86,6 +88,7 @@ object AgentPlaylistStore {
             ids = ids,
             reasons = obj.arrayOf("reasons").mapNotNull { it.asStringOrNull() },
             coverPath = obj.stringOrEmpty("coverPath"),
+            mood = obj.stringOrEmpty("mood"),
             template = obj.stringOrEmpty("template").ifBlank { PlaylistCover.TEMPLATE },
             createdAt = obj.longOrZero("createdAt"),
         )

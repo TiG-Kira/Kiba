@@ -770,7 +770,7 @@ private fun RecommendColumns(
     }
 }
 
-/** 推荐区紧凑卡：封面 44dp + 单行歌名 + 流派；整卡点播放，右侧小 ⓘ 进详情。 */
+/** 推荐区紧凑卡：封面 44dp + 单行歌名 + 曲师；整卡点播放，右侧小 ⓘ 进详情。 */
 @Composable
 private fun RecommendMiniCard(
     song: SongWithChartsEntity,
@@ -804,7 +804,9 @@ private fun RecommendMiniCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = song.songData.genre,
+                    // 副标题：曲师（数据缺失时回落流派，避免出现空行）
+                    text = song.songData.artist.takeIf { it.isNotBlank() && it != "-" }
+                        ?: song.songData.genre,
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
@@ -920,6 +922,9 @@ private fun AgentPlaylistEntry(
  *
  * 整行点击 = 播放（需求口径：「正常点击即播放歌曲」）；尾部按钮区默认「详情」跳曲目详情，
  * 歌单内可传入「移除 + 详情」组合。
+ *
+ * @param subtitle 副标题（单行）；缺省 = 「曲师 · 流派」
+ * @param description 补充说明（**完整展示、不截断**），如 Agent 歌单的逐曲推荐理由
  */
 @Composable
 fun ListenSongRow(
@@ -927,6 +932,7 @@ fun ListenSongRow(
     onClick: () -> Unit,
     onDetail: () -> Unit,
     subtitle: String? = null,
+    description: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Card(
@@ -969,6 +975,15 @@ fun ListenSongRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (description != null) {
+                    Spacer(Modifier.height(3.dp))
+                    // 推荐理由等补充说明：完整换行展示，不做单行省略
+                    Text(
+                        text = description,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
             if (trailing != null) {
                 trailing()

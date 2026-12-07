@@ -41,7 +41,7 @@ object AgentPlaylist {
         @SerializedName("ids") val ids: List<Int>,
         /** 每首歌的一句推荐理由（index 对齐 ids；可能少于 ids）。 */
         @SerializedName("reasons") val reasons: List<String> = emptyList(),
-        /** 歌单整段推荐语。 */
+        /** 歌单总导语（3.x 起为 2~4 句的编辑导语；旧版存档为一句推荐语，展示侧原样兼容）。 */
         @SerializedName("summary") val summary: String = "",
         /** 歌单名（封面主标题）。 */
         @SerializedName("name") val name: String = "",
@@ -277,7 +277,11 @@ object AgentPlaylist {
             append("3. 每首给不超过 20 字的中文推荐理由；理由必须描述**这首曲子本身**：" )
             append("结合它的标题 / 曲师 / 流派 / 节奏 / 气质来写，严禁把某首歌的介绍词张冠李戴到另一首不相关的歌上；")
             append("输出前逐条复核 reasons 与 picks 一一对应（reasons[i] 说的是 picks[i] 那首），对不上的宁可重写；\n")
-            append("4. 严格输出 JSON：{\"summary\":\"歌单一句话\",")
+            append("4. summary 是写给听者的**歌单总导语**（类似 App Store 专栏推荐的编辑导语）：")
+            append("2~4 句、150 字以内，完整交代三件事——歌单的整体特色与气质、选曲思路")
+            append("（这批曲子和玩家画像 / 明确要求的契合点在哪）、以及用户导向（适合在什么心情 / 场景下听），")
+            append("不要只写一句话敷衍；\n")
+            append("5. 严格输出 JSON：{\"summary\":\"歌单总导语\",")
             append("\"cover\":{\"title\":\"封面主标题\",\"subtitle\":\"封面副标题\",\"mood\":\"情绪词\",\"tags\":[\"短标签\"]},")
             append("\"reasons\":[\"理由1\",\"理由2\",...],\"picks\":[1,2,...]}，")
             append("picks 是候选序号（从 1 开始），reasons 与 picks 一一对应；不要输出 JSON 以外内容。\n")
@@ -332,7 +336,7 @@ object AgentPlaylist {
                         }))
                     }
                 },
-                maxTokens = 1200,
+                maxTokens = 1600,
             ).getOrThrow()
             lastRaw = result.text
             val parsed = parse(result.text, candidates)
@@ -375,6 +379,7 @@ object AgentPlaylist {
                     ids = withCover.ids,
                     reasons = withCover.reasons,
                     coverPath = withCover.coverPath,
+                    mood = withCover.mood,
                     createdAt = generatedAt,
                 ),
             )
