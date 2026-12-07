@@ -186,11 +186,16 @@ fun SongDetailTopBarSlot(
     // 「按钮还偏白、状态栏图标已经变黑」的脱节。
     val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val themeDefaultLightBars = !themeIsDark
+    // 播放列表面板打开时（仅音乐播放页的顶栏控件）：强制暗色模式——
+    // 白字 / 白图标 / 状态栏白图标。面板态顶栏是玻璃 band（封面已隐、面板偏暗），
+    // 暗色控件最稳；顶栏**按钮的材质**仍按用户设定走（见下方 backdrop / bandBackdrop 拆分）。
+    val controlColor = if (programCollapsed) Color.White else onCoverColor
+    val slotLightBars = if (programCollapsed) false else lightStatusBars
     val activity = remember { (context as? ContextWrapper).findActivity() }
-    LaunchedEffect(activity, lightStatusBars) {
+    LaunchedEffect(activity, slotLightBars) {
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
-        controller.isAppearanceLightStatusBars = lightStatusBars
+        controller.isAppearanceLightStatusBars = slotLightBars
     }
     DisposableEffect(activity) {
         onDispose {
@@ -263,19 +268,30 @@ fun SongDetailTopBarSlot(
             title = titleOverride ?: current?.title ?: "",
             largeTitle = titleOverride ?: current?.title ?: "",
             subtitle = subtitleOverride ?: current?.artist ?: "",
-            titleColor = onCoverColor,
-            largeTitleColor = onCoverColor,
-            subtitleColor = onCoverColor.copy(alpha = 0.72f),
-            backdrop = if (liquidSkin) null else LocalGlassTopAppBarBackdrop.current,
+            titleColor = controlColor,
+            largeTitleColor = controlColor,
+            subtitleColor = controlColor.copy(alpha = 0.72f),
+            // 按钮材质链：完全按用户设定（真·高级材质关闭时为 null → 裸图标；
+            // 液态玻璃下 liquidSkin 时为 null → 液态按钮走 LocalInLiquidTopBar）。
+            backdrop = if (liquidSkin || !LocalAdvancedMaterialEnabled.current) {
+                null
+            } else {
+                LocalGlassTopAppBarBackdrop.current
+            },
+            // band 材质链：播放列表面板打开时**强制柔光玻璃+**——无视真·高级材质开关
+            // 与设备评分（KibaMainScreen 已对 SongPlayer 页无条件提供取景层），
+            // 即使液态皮肤在（面板态 soft band 画在液态皮肤之上接管底板）。
+            // 面板关闭时 null → band 与按钮共用 backdrop，行为与改动前完全一致。
+            bandBackdrop = if (programCollapsed) LocalGlassTopAppBarBackdrop.current else null,
                 progressiveBlur = !liquidSkin,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
             scrollBehavior = scrollBehavior,
-            bandBrush = if (liquidSkin) {
+            bandBrush = if (liquidSkin && !programCollapsed) {
                 Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
             } else {
                 GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
             },
-            navigationIcon = { KibaBackAction(onClick = onBack, tint = onCoverColor) },
+            navigationIcon = { KibaBackAction(onClick = onBack, tint = controlColor) },
             actions = {
                 if (showFavorite) {
                     KibaActionButton(onClick = {
@@ -287,20 +303,20 @@ fun SongDetailTopBarSlot(
                         Icon(
                             if (favor) MiuixIcons.Unstar else MiuixIcons.Starred,
                             contentDescription = if (favor) "取消收藏" else "收藏",
-                            tint = onCoverColor,
+                            tint = controlColor,
                         )
                     }
                 }
                 // 复制歌名到剪贴板
                 CopyTitleAction(
                     title = titleOverride ?: current?.title ?: "",
-                    tint = onCoverColor,
+                    tint = controlColor,
                 )
                 // 分享歌曲详情图（生成后可选保存相册 / 分享给好友）
                 ShareImageAction(
                     fileName = ShareService.defaultName("song_$songId"),
                     build = { ShareService.buildSongPng(context, songId) },
-                    tint = onCoverColor,
+                    tint = controlColor,
                 )
             },
             onCollapsedHeightPx = { liquidSkinCollapsedPx = it },

@@ -306,6 +306,8 @@ fun GlassTopAppBar(
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
+    /** 仅驱动底板 band 模糊的独立取景层（不影响按钮材质），见主重载同名参数。 */
+    bandBackdrop: Backdrop? = null,
     largeTitle: String = title,
     subtitle: String = "",
     /** 折叠态小标题下方那行副标题；默认跟随 [subtitle]，传空串让折叠态不带副标题。 */
@@ -354,6 +356,7 @@ fun GlassTopAppBar(
         isContentScrolled = isContentScrolled,
         modifier = modifier,
         backdrop = backdrop,
+        bandBackdrop = bandBackdrop,
         largeTitle = largeTitle,
         subtitle = subtitle,
         smallSubtitle = smallSubtitle,
@@ -413,6 +416,14 @@ fun GlassTopAppBar(
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
+    /**
+     * 仅驱动底板 band（模糊 / 渐进模糊）的独立取景层，**不**参与按钮材质链。
+     *
+     * Kiba 扩展：播放列表面板打开时顶栏 band 强制柔光玻璃+（无视真·高级材质开关与
+     * 设备评分），但顶栏按钮仍按用户设定的材质渲染——按钮走 [backdrop]，band 走本参数。
+     * null 时与官方行为一致：band 与按钮共用 [backdrop]。
+     */
+    bandBackdrop: Backdrop? = null,
     largeTitle: String = title,
     subtitle: String = "",
     /** 折叠态小标题下方那行副标题；默认跟随 [subtitle]，传空串让折叠态不带副标题。 */
@@ -536,10 +547,13 @@ fun GlassTopAppBar(
     val maskProgress: State<Float> = coverSyncProgress ?: transitionMask
     val materialProgress: State<Float> = coverSyncProgress ?: transitionMaterial
     val buttonBackdrop = backdrop?.takeIf { isRuntimeShaderSupported() }
+    // band 独立取景层（仅底板）：真·高级材质关闭时也可由调用方强制给 band 上玻璃，
+    // 按钮材质不受影响（播放列表面板强制柔光玻璃+ 的实现路径）。
+    val bandOnlyBackdrop = bandBackdrop?.takeIf { isRuntimeShaderSupported() }
     // 真·高级材质开启（backdrop 存在且支持运行时着色器）时自动套用超级柔光标准值：
     // 模糊 20.dp、底板整体向上平移 24.dp。显式传入的 bandBlurRadius / 调高的全局默认值
     // 会覆盖 20.dp（coerceAtLeast 只兜底，不压低）。
-    val advancedGlass = backdrop != null && isRuntimeShaderSupported()
+    val advancedGlass = (backdrop != null || bandOnlyBackdrop != null) && isRuntimeShaderSupported()
     val requestedBandBlur = if (bandBlurRadius > 0.dp) {
         bandBlurRadius
     } else if (advancedGlass) {
@@ -553,7 +567,9 @@ fun GlassTopAppBar(
         0.dp
     }
     val bandBlurPx = with(LocalDensity.current) { requestedBandBlur.toPx() }
-    val bandBlurBackdrop = backdrop?.takeIf { bandBlurPx > 0f && isRuntimeShaderSupported() }
+    // band 的模糊采样源：优先独立的 bandBackdrop，缺省回落到与按钮共用的 backdrop
+    val bandBackdropSource = bandOnlyBackdrop ?: backdrop
+    val bandBlurBackdrop = bandBackdropSource?.takeIf { bandBlurPx > 0f && isRuntimeShaderSupported() }
     val overhangPx = with(LocalDensity.current) { bandOverhang.toPx() }
     val scrimOffsetPx = with(LocalDensity.current) { requestedScrimOffset.toPx() }
     // Nothing has scrolled under the bar yet, so there is nothing for the glass to show: the pills
@@ -573,11 +589,11 @@ fun GlassTopAppBar(
     // 官方 0.9.5 语义的渐进模糊带：按钮从「渲染后的 band 场景」取样，
     // 需要把 band Box 注册成 progressiveBackdrop 的内容层（见下方 Band Layer）。
     var bandCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val useProgressiveBand = progressiveBlur && backdrop != null && isRuntimeShaderSupported()
+    val useProgressiveBand = progressiveBlur && bandBackdropSource != null && isRuntimeShaderSupported()
     val progressiveBackdrop = if (useProgressiveBand) {
         rememberLayerBackdrop {
             val coordinates = bandCoordinates?.takeIf { it.isAttached }
-            with(backdrop!!) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
+            with(bandBackdropSource!!) { drawBackdrop(this@rememberLayerBackdrop, coordinates) }
             drawContent()
         }
     } else {
@@ -622,7 +638,7 @@ fun GlassTopAppBar(
                         this.alpha = maskProgress.value.coerceIn(0f, 1f)
                     }
                     .progressiveTextureBlur(
-                        backdrop = backdrop!!,
+                        backdrop = bandBackdropSource!!,
                         shape = RectangleShape,
                         gradient = TopBarProgressiveGradient,
                         blurRadius = 80f,
@@ -680,6 +696,28 @@ fun GlassTopAppBar(
                         },
                 )
             }
+        }
+        // ── 柔光玻璃+（真·高级材质）专属：屏幕最上缘的主题色渐隐蒙版 ──
+        // 在既有玻璃 band 效果之上，向屏幕上缘再叠一点「渐变为主题底色」的轻蒙版：
+        // 滚到顶栏下的内容在状态栏一带微微沉进页面底色，给页面一点渐隐感（刻意只加一点）。
+        // 仅在玻璃链路可用时生效；材质关闭（bandBrush 纯色路径）不加，观感与改动前一致。
+        if (advancedGlass) {
+            val topFadeColor = MiuixTheme.colorScheme.surface
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to topFadeColor.copy(alpha = 0.40f),
+                                    0.30f to topFadeColor.copy(alpha = 0.12f),
+                                    1.00f to Color.Transparent,
+                                ),
+                            ),
+                        )
+                    },
+            )
         }
         CompositionLocalProvider(
             LocalGlassTopAppBarContext provides GlassTopAppBarContext(

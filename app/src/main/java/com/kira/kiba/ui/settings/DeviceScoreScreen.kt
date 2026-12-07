@@ -53,8 +53,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 之前评分把「分数 + 档位 + 六项明细 + 重新评分」全塞进一行 preference 的副标题里，
  * 三行小字挤在卡片行高内，既看不清也不好点。现在：
  * - 设置页那一行只留「点击了解设备性能」；
- * - 本页展示总分 / 档位、逐项得分条、重新评分按钮、以及**被禁用的功能清单**
- *   （低于 55 分禁用真·高级材质、低于 15 分禁用全部装饰性动画）。
+ * - 本页展示总分 / 档位、逐项得分条、重新评分按钮、以及**被评分限制的功能清单**：
+ *   ≥55 分解锁真·高级材质（55–74 标准档 / ≥75 完整档带色散）、>40 分启用高级页面转场
+ *   （卡片展开 / 播放页上拉）、≥15 分启用装饰性动画。
  */
 @Composable
 fun DeviceScoreScreen(
@@ -158,6 +159,33 @@ fun DeviceScoreScreen(
                             } else {
                                 "未解锁：玻璃材质链路（模糊 + 多次着色器采样）在低分设备上会明显掉帧，" +
                                     "统一回落标准 miuix 质感"
+                            },
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        // 渲染档位：同一套玻璃材质在高分机上跑完整档（色散开、降采样最小），
+                        // 达标机上跑标准档（适度降采样）——开销收敛但观感一致。
+                        FeatureGateRow(
+                            title = "材质渲染档位",
+                            threshold = "≥ 75 分完整档 / ${DeviceGrade.PASS_SCORE}–74 分标准档",
+                            enabled = score.total >= 75,
+                            detail = if (score.total >= 75) {
+                                "完整档：最小降采样 + 色散（液态玻璃边缘彩虹纹）开启"
+                            } else if (score.total >= DeviceGrade.PASS_SCORE) {
+                                "标准档：适度降采样、色散关闭，观感一致、渲染开销更低"
+                            } else {
+                                "未达材质门槛：不适用"
+                            },
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        // 高级页面转场：评分 > 40 分（严格大于）才启用卡片展开 / 播放页上拉
+                        FeatureGateRow(
+                            title = "高级页面转场",
+                            threshold = "> ${KibaMotion.ADVANCED_ANIMATION_FLOOR_SCORE} 分",
+                            enabled = score.total > KibaMotion.ADVANCED_ANIMATION_FLOOR_SCORE,
+                            detail = if (score.total > KibaMotion.ADVANCED_ANIMATION_FLOOR_SCORE) {
+                                "已开启：曲目卡片几何展开 / 收缩、音乐播放页整页上拉与下沉"
+                            } else {
+                                "已关闭：卡片展开与播放页上拉等几何转场回落普通位移 + 淡切"
                             },
                         )
                         Spacer(Modifier.height(10.dp))

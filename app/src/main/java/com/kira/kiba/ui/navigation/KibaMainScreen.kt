@@ -55,6 +55,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.asImageBitmap
@@ -67,7 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawBehind
 import com.kira.kiba.core.data.ChuniRecordSync
 import com.kira.kiba.core.data.ChuniSongSync
 import com.kira.kiba.core.data.SongDataSync
@@ -152,8 +155,13 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
@@ -1179,11 +1187,17 @@ fun KibaMainScreen() {
         { topPage, sb, sabState, switchInteractive, glassBackdrop ->
               val sub = topPage as? KibaSubPage
               val topTab = topPage as? KibaTab
-              val plainTopBarExempt = sub is KibaSubPage.About
               CompositionLocalProvider(
+                  // 顶栏取景层：真·高级材质开启时提供；关于页不再豁免（顶栏同步应用主题）。
+                  // 音乐播放页**无条件**提供——播放列表面板打开时顶栏 band 强制柔光玻璃+
+                  // （无视材质开关与评分）；按钮材质由 SongDetailTopBarSlot 按
+                  // LocalAdvancedMaterialEnabled 分流，仍走用户设定，不受此供给影响。
                   LocalGlassTopAppBarBackdrop provides
-                      if (plainTopBarExempt) null
-                      else if (LocalAdvancedMaterialEnabled.current) glassBackdrop else null,
+                      if (LocalAdvancedMaterialEnabled.current || sub is KibaSubPage.SongPlayer) {
+                          glassBackdrop
+                      } else {
+                          null
+                      },
               ) {
                   if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview) {
                       // 空占位：外层 padding 顶距归零，谱面预览页满屏自管顶栏
@@ -1420,6 +1434,60 @@ fun KibaMainScreen() {
     // ── 底栏统一渲染入口（主 Scaffold 与预测性返回预览层共用）──
     // tab = 当前高亮的 Tab（预览层传返回目标），sub = 二级页（null 即 Tab 级底栏）。
     // 切 Tab 回调仍写外层 selectedTab：预览层不接受触摸，不会误触发。
+    /**
+     * 底栏底部遮罩：盖在页面内容与底栏胶囊之间的整块底栏区域。
+     *
+     * - 渐隐（所有材质）：内容向屏幕底缘逐渐沉入主题底色（[MiuixTheme.colorScheme.surface]
+     *   即页面背景色），底缘处接近实色；
+     * - 渐进模糊（[progressive] = 真·高级材质开启）：在渐隐之上叠加纹理渐进模糊，
+     *   越靠近屏幕底缘越模糊（[ProgressiveBlur.Bottom]），给悬浮胶囊下的内容一点
+     *   「沉入磨砂」的纵深感。运行时不支持着色器的设备自动只保留渐隐。
+     */
+    @Composable
+    fun BottomBarEdgeMask(
+        backdrop: Backdrop?,
+        progressive: Boolean,
+        modifier: Modifier = Modifier,
+    ) {
+        val fadeColor = MiuixTheme.colorScheme.surface
+        val blurActive = progressive && backdrop != null && isRuntimeShaderSupported()
+        val blurColors = if (blurActive) {
+            BlurDefaults.blurColors(
+                blendColors = listOf(BlendColorEntry(fadeColor.copy(alpha = 0.2f))),
+            )
+        } else {
+            null
+        }
+        Box(
+            modifier = modifier
+                .then(
+                    if (blurActive) {
+                        Modifier.progressiveTextureBlur(
+                            backdrop = backdrop!!,
+                            shape = RectangleShape,
+                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.3f),
+                            blurRadius = 80f,
+                            colors = blurColors!!,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.00f to Color.Transparent,
+                                0.35f to fadeColor.copy(alpha = 0.30f),
+                                0.70f to fadeColor.copy(alpha = 0.62f),
+                                1.00f to fadeColor.copy(alpha = 0.92f),
+                            ),
+                        ),
+                    )
+                },
+        )
+    }
+
     val pageBottomBar: @Composable (KibaTab, KibaSubPage?) -> Unit = { tab, sub ->
               if (sub == null) {
                   val playerState = rememberPlayerBarSnapshot()
@@ -1462,6 +1530,17 @@ fun KibaMainScreen() {
                           resetTopBar()
                       }
                   }
+                  Box(modifier = Modifier.fillMaxWidth()) {
+                      // ── 底栏底部遮罩（屏幕下缘起）：盖在页面内容与底栏胶囊之间 ──
+                      // 所有材质：内容向屏幕底缘逐渐沉入主题底色（渐隐遮罩 = 页面背景色）；
+                      // 真·高级材质（液态玻璃 / 柔光玻璃+）再叠加渐进模糊——越靠近底缘越模糊。
+                      // 画在 bottomBar 槽内（取景层子树之外），采样页面内容不会成环；
+                      // 高度 = 底栏整块区域（matchParentSize），不改变 Scaffold 测量。
+                      BottomBarEdgeMask(
+                          backdrop = glassNavBackdrop,
+                          progressive = advancedMaterial,
+                          modifier = Modifier.matchParentSize(),
+                      )
                   Column(
                       modifier = Modifier
                           .fillMaxWidth()
@@ -1514,6 +1593,7 @@ fun KibaMainScreen() {
                               selectedColor = tabAccentColor(tab, darkTheme),
                           )
                       }
+                  }
                   }
               } else if (sub.showsNowPlayingBar()) {
                   // 畅听系子页面（歌单 / Agent 歌单 / 收藏 / 下载）没有底部导航栏：
@@ -1725,7 +1805,7 @@ fun KibaMainScreen() {
           topBar = {
               // 顶栏玻璃模糊仅在「真·高级材质」开启时生效；关闭时提供 null，
               // GlassTopAppBar 自动回落为传统纯色默认样式（无模糊、无玻璃描边）。
-              // 豁免页：关于页一律普通顶栏。谱面预览页不在这里给顶栏——
+              // 关于页不再豁免（与其他页面同一套顶栏材质）。谱面预览页不在这里给顶栏——
               // 它自带 miuix 普通 SmallTopAppBar（页内实色 + 自吃 padding），外层不叠。
               // 顶栏转场（自然下沉）：**仅**曲目详情/播放页（含中二详情）进出时
               // 新顶栏从屏幕上方滑落 + 淡入，旧顶栏向上滑出——其余转场（切 Tab、
