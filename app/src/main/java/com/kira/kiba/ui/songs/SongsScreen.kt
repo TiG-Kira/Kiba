@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,9 +102,11 @@ import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.SongCardMenuHost
 import com.kira.kiba.ui.common.rememberSongCardMenuState
 import com.kira.kiba.ui.navigation.PageTransitionSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -288,15 +291,22 @@ fun SongsScreen(
     }
     val grouping = groupMode in availableGroupModes &&
         groupMode != SongGroupMode.NONE && query.isBlank()
-    // gameType 必须进 remember 键：切游戏后 sortedSongs / groupMode / grouping 都可能
+    // gameType 必须进键：切游戏后 sortedSongs / groupMode / grouping 都可能
     // 原样不变（按版本归类对两游戏同时生效），缺了它分组会停留在上一个游戏的计算结果
     // ——舞萌切中二后 chuniGroups 还是「当时 gameType=MAIMAI 算出的空表」，列表一片空白。
-    val groups = remember(sortedSongs, groupMode, grouping, gameType) {
-        if (grouping && gameType == GameType.MAIMAI) buildSongGroups(sortedSongs, groupMode) else emptyList()
+    // 分组构建（全曲库 groupBy + 版本时间轴排序，上千首歌）走 Default 线程：
+    // Room 列表落地时序不定，同步在组合里算会偶发把切页卡出可感知的顿挫。
+    // 首帧短暂空分组可接受（数据本身也是异步到达的），计算完成后自动刷新。
+    val groups by produceState<List<SongGroupEntry>>(emptyList(), sortedSongs, groupMode, grouping, gameType) {
+        value = if (grouping && gameType == GameType.MAIMAI) {
+            withContext(Dispatchers.Default) { buildSongGroups(sortedSongs, groupMode) }
+        } else {
+            emptyList()
+        }
     }
-    val chuniGroups = remember(sortedChuniSongs, groupMode, grouping, gameType) {
-        if (grouping && gameType == GameType.CHUNITHM) {
-            buildChuniSongGroups(sortedChuniSongs, groupMode)
+    val chuniGroups by produceState<List<SongGroupEntry>>(emptyList(), sortedChuniSongs, groupMode, grouping, gameType) {
+        value = if (grouping && gameType == GameType.CHUNITHM) {
+            withContext(Dispatchers.Default) { buildChuniSongGroups(sortedChuniSongs, groupMode) }
         } else {
             emptyList()
         }

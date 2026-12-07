@@ -1,6 +1,7 @@
 package com.kira.kiba.core.model
 
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 版本上线门控 —— **未上线版本统一屏蔽**的独立功能模块。
@@ -43,13 +44,45 @@ object VersionReleaseGate {
         "舞萌dx 2027" to LocalDate.of(2026, 12, 16),
     )
 
+    /** 当天日期快照：缓存值 + 失效时间点（本地明天零点的毫秒时间戳）。 */
+    private class DaySnapshot(val date: LocalDate, val validUntilMs: Long)
+
+    @Volatile
+    private var daySnapshot: DaySnapshot? = null
+
+    private val dayLock = Any()
+
+    /**
+     * 今天的日期（带当天缓存）。
+     *
+     * 判定可能被批量调用（曲目页分组、版本进度等一次过几十个版本名），
+     * 且调用方多半在组合/主线程上——[LocalDate.now] 每次都要走时区解析，
+     * 偶发抖动没必要付。缓存以「本地明天零点」为失效点：进程内一天只解析
+     * 一次日期与 ZoneId，跨天自动刷新，不驻留过期值。
+     */
+    private fun today(): LocalDate {
+        val now = System.currentTimeMillis()
+        daySnapshot?.takeIf { now < it.validUntilMs }?.let { return it.date }
+        synchronized(dayLock) {
+            val nowMs = System.currentTimeMillis()
+            daySnapshot?.takeIf { nowMs < it.validUntilMs }?.let { return it.date }
+            val date = LocalDate.now()
+            daySnapshot = DaySnapshot(
+                date = date,
+                validUntilMs = date.plusDays(1)
+                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            )
+            return date
+        }
+    }
+
     /**
      * 版本当前是否允许展示。
      *
      * @param version 版本名（原始大小写均可，内部统一归一化）
-     * @param today 今天的日期（默认系统日期；测试可注入固定日期）
+     * @param today 今天的日期（默认取当天缓存；测试可注入固定日期）
      */
-    fun isVersionVisible(version: String, today: LocalDate = LocalDate.now()): Boolean {
+    fun isVersionVisible(version: String, today: LocalDate = today()): Boolean {
         val until = HIDDEN_UNTIL[version.trim().lowercase()] ?: return true
         return !today.isBefore(until)
     }

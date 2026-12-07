@@ -118,12 +118,15 @@ fun KibaGlassDialog(
         // 排版走 miuix DialogContentLayout（与 OverlayDialog 同一套标题/说明规范），
         // 自带弹层宿主（renderInRootScaffold），不再套 MiuixPopupUtils.DialogLayout。
         // Scrim 强度对齐旧 GlassOverlayDefaults：亮 0.30 / 暗 0.60（黑）。
+        // **enableWindowDim 必须为 true**：miuix DialogContentLayout 只在 true 时绘制
+        // 全屏 scrim（false 时 dimColor 直接被归零成透明，形同虚设）——之前传 false
+        // 导致「柔光玻璃+ 弹窗出现时后方不变暗」。
         val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
         GlassDialog(
             show = show,
             onDismissRequest = dismiss,
             backdrop = backdrop!!,
-            enableWindowDim = false,
+            enableWindowDim = true,
             title = title,
             summary = summary,
             // 与 miuix 对话框同源的圆角（不是 glass 默认的 28dp，也不再写死 32dp）
