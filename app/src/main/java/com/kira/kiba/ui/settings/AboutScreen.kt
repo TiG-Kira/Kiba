@@ -138,6 +138,16 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // 垫底：与其他页面一致的 miuix 主题底色（不参与任何交互 / 不遮挡内容）。
+        // 关于页原本只有「渐变背景 + 透明 Scaffold 容器」，柔光玻璃+ 的取景层
+        // 采样时会透到透明区域，造成模糊渲染异常；垫上这层实色后取景链路
+        // 与其他页面一致。视觉上它被上层渐变背景覆盖（渐隐后露出的也是同一
+        // 主题底色），因此不影响页面本身的任何效果。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.background),
+        )
         // 动态变色背景：滚过头部后淡出；暗色下自带 alpha，不再额外压暗
         AboutGradientBackground(
             animationTime = aboutTime,
