@@ -143,10 +143,12 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
         // 采样时会透到透明区域，造成模糊渲染异常；垫上这层实色后取景链路
         // 与其他页面一致。视觉上它被上层渐变背景覆盖（渐隐后露出的也是同一
         // 主题底色），因此不影响页面本身的任何效果。
+        // 取色对齐主屏内容区（KibaMainScreen）的 colorScheme.surface，
+        // 而非 colorScheme.background（那是卡片组件色）。
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MiuixTheme.colorScheme.background),
+                .background(MiuixTheme.colorScheme.surface),
         )
         // 动态变色背景：滚过头部后淡出；暗色下自带 alpha，不再额外压暗
         AboutGradientBackground(
