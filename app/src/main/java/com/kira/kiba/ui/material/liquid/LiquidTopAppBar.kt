@@ -336,14 +336,15 @@ fun LiquidTopBarSkin(
                     },
                 ),
         )
-        // ── 屏幕最上缘渐隐蒙版（恒显，不随玻璃淡入淡出）──
-        // v3.9.0 上下缘对齐（口径：顶栏对齐底栏）：底栏 BottomBarEdgeMask 渐隐 stops
-        // （0.00 透明 / 0.35→0.30 / 0.70→0.62 / 1.00→0.92）的**完全镜像**——
-        // 上缘处沉入强度与底缘一致（0.92），往下逐级减淡、band 底边回到透明。
-        // 与柔光玻璃+ 顶栏上缘蒙版同参，两种真·高级材质的上下缘过渡完全一致。
+        // ── 屏幕最上缘渐隐蒙版（仅折叠态显示：与玻璃底版出现的条件相同）──
+        // v3.9.1：alpha 跟随 glassAlpha()——展开态顶栏无玻璃 band，蒙版同步隐藏；
+        // 折叠态玻璃出现时蒙版随之上来。stops 为底栏 BottomBarEdgeMask 渐隐
+        // （0.00 透明 / 0.35→0.30 / 0.70→0.62 / 1.00→0.92）的完全镜像——
+        // 上缘沉入强度与底缘一致，与柔光玻璃+ 顶栏上缘蒙版同参。
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .graphicsLayer { alpha = glassAlpha() }
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(

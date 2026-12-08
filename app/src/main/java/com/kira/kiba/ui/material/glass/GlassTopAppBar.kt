@@ -637,7 +637,9 @@ fun GlassTopAppBar(
                     .onGloballyPositioned { bandCoordinates = it }
                     .layerBackdrop(progressiveBackdrop)
                     .graphicsLayer {
-                        this.alpha = maskProgress.value.coerceIn(0f, 1f)
+                        // v3.9.1：band 各层与按钮底板同一时机（materialProgress，
+                        // GlassMotion.topBarButtonFloat 过渡），不再用更快的 mask tween
+                        this.alpha = materialProgress.value.coerceIn(0f, 1f)
                     }
                     .progressiveTextureBlur(
                         backdrop = bandBackdropSource!!,
@@ -652,13 +654,13 @@ fun GlassTopAppBar(
                     },
             )
         } else {
-            // 底层：渐变底板（可淡 / 可关）。随滚动 maskProgress 渐显；scaleY + overhang 略外扩，
+            // 底层：渐变底板（可淡 / 可关）。与按钮底板同进度渐显；scaleY + overhang 略外扩，
             // translationY(-scrimOffsetPx) 把整块白雾整体上移，让它落在状态栏一带、不再压到内容区。
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        this.alpha = maskProgress.value
+                        this.alpha = materialProgress.value
                         transformOrigin = TransformOrigin(0.5f, 0f)
                         scaleY = if (size.height > 0f) (size.height + overhangPx) / size.height else 1f
                         translationY = -scrimOffsetPx
@@ -673,7 +675,7 @@ fun GlassTopAppBar(
                         .matchParentSize()
                         .graphicsLayer {
                             compositingStrategy = CompositingStrategy.Offscreen
-                            this.alpha = maskProgress.value
+                            this.alpha = materialProgress.value
                         }
                         .drawBackdrop(
                             backdrop = bandBlurBackdrop,
@@ -701,13 +703,17 @@ fun GlassTopAppBar(
         }
         // ── 柔光玻璃+（真·高级材质）专属：屏幕最上缘的主题色渐隐蒙版 ──
         // 在既有玻璃 band 效果之上，向屏幕上缘再叠一点「渐变为主题底色」的轻蒙版：
-        // 滚到顶栏下的内容在状态栏一带微微沉进页面底色，给页面一点渐隐感（刻意只加一点）。
-        // 仅在玻璃链路可用时生效；材质关闭（bandBrush 纯色路径）不加，观感与改动前一致。
+        // 滚到顶栏下的内容在状态栏一带微微沉进页面底色。与按钮底板同一时机
+        // （materialProgress）显示——band 底版、渐进模糊、渐隐三者同步。
+        // 仅在玻璃链路可用时生效；材质关闭（bandBrush 纯色路径）不加。
         if (advancedGlass) {
             val topFadeColor = MiuixTheme.colorScheme.surface
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    .graphicsLayer {
+                        this.alpha = materialProgress.value.coerceIn(0f, 1f)
+                    }
                     .drawBehind {
                         drawRect(
                             brush = Brush.verticalGradient(
