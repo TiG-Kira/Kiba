@@ -63,16 +63,16 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Alarm
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Music
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Playlist
-import top.yukonga.miuix.kmp.icon.extended.Redo
+import com.kira.kiba.ui.icon.Alarm
+import com.kira.kiba.ui.icon.ChevronBackward
+import com.kira.kiba.ui.icon.ChevronForward
+import com.kira.kiba.ui.icon.Download
+import com.kira.kiba.ui.icon.Music
+import com.kira.kiba.ui.icon.Ok
+import com.kira.kiba.ui.icon.Pause
+import com.kira.kiba.ui.icon.Play
+import com.kira.kiba.ui.icon.Playlist
+import com.kira.kiba.ui.icon.Redo
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kira.kiba.ui.theme.KibaMotion
 

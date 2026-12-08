@@ -53,7 +53,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Music
+import com.kira.kiba.ui.icon.Music
 import com.kira.kiba.ui.common.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 

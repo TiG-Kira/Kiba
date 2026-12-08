@@ -35,8 +35,8 @@ import com.kira.kiba.ui.songplayer.PlayerBarSnapshot
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
+import com.kira.kiba.ui.icon.Pause
+import com.kira.kiba.ui.icon.Play
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 液态玻璃播放底栏高度（比柔光玻璃+ 的 58dp 更厚一档，胶囊形体才对称）。 */

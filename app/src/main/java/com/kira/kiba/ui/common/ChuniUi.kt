@@ -26,7 +26,7 @@ import com.kira.kiba.core.model.ChuniDiffType
 import com.kira.kiba.core.utils.CoverHits
 import com.kira.kiba.core.utils.CoverSources
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
+import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.icon.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text

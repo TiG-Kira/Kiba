@@ -32,8 +32,8 @@ import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
+import com.kira.kiba.ui.icon.Pause
+import com.kira.kiba.ui.icon.Play
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.unit.Dp
 

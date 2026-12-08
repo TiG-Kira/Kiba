@@ -64,8 +64,8 @@ android {
         // miuix 0.9.5-rc03 各模块（blur/ui/glass/material/icons/preference）要求 minSdk >= 33
         minSdk = 33
         targetSdk = 37
-        versionCode = 186
-        versionName = "4.0.8"
+        versionCode = 187
+        versionName = "4.0.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -310,7 +310,9 @@ dependencies {
     val miuixVersion = "0.9.5-rc03"
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:$miuixVersion")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.5-rc02")
+    // 图标体系：rc03 起官方拆到 miuix-icons-symbol（VariableSymbol），旧的 miuix-icons
+    // （icon.extended，ImageVector 形态）在 rc03 停更且引用已删除的权重对象类。
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-glass-android:$miuixVersion")
     implementation("top.yukonga.miuix.kmp:miuix-material-android:$miuixVersion")

@@ -172,7 +172,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import com.kira.kiba.ui.material.liquid.LiquidNavigationItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
+import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.icon.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Color
