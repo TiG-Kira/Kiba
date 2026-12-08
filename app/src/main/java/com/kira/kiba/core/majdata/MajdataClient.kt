@@ -297,6 +297,22 @@ object MajdataClient {
         Unit
     }
 
+    /**
+     * 仅清本机会话 Cookie（不通知服务端）。
+     *
+     * 用途：处理服务端会话残留导致的「already logged in」类顽固问题——旧 Cookie 在
+     * 服务端仍被认作已登录，重新登录被拒。此处把 SP 持久化串与进程内列表一并清空，
+     * 下次请求即以未登录身份重新走登录流程；不调 Logout 接口（旧会话本身可能已坏）。
+     */
+    fun clearSession() {
+        synchronized(memoryCookies) {
+            memoryCookies.clear()
+            persistedCookie = ""
+        }
+        SpUtil.setMajdataCookie("")
+        _isLoggedIn.value = false
+    }
+
     // ── 内部 ──
 
     private fun get(url: String): String {

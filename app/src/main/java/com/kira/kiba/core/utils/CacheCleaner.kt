@@ -146,6 +146,44 @@ object CacheCleaner {
         return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
 
+    /**
+     * 清除网络类缓存（设置页「数据 → 清除网络缓存」入口）：
+     *
+     * - WebView 全部 Cookie（majdata 网页预览 / Agent 浏览 / QR 导入共用全局 CookieManager）；
+     * - WebView 缓存（HTTP 缓存 + DOM Storage / WebStorage）；
+     * - majdata API 会话 Cookie（OkHttp CookieJar 的 SP 持久化串 + 进程内列表）。
+     *
+     * 用途：解决 majdata 提示「already logged in」类顽固问题——旧会话 Cookie 在服务端
+     * 仍被视为已登录、重新登录被拒；清空后重新走完整登录流程。
+     *
+     * 注意：CookieManager / WebStorage / WebView 操作必须在主线程调用。
+     * 不会清除 Coil 图片缓存（那是 [clearImageCache] 的职责）。
+     */
+    suspend fun clearNetworkCache(context: Context): Unit = withContext(Dispatchers.Main) {
+        runCatching {
+            android.webkit.CookieManager.getInstance().apply {
+                removeAllCookies(null)
+                removeSessionCookies(null)
+                flush()
+            }
+        }
+        runCatching {
+            android.webkit.WebStorage.getInstance().deleteAllData()
+        }
+        // WebView HTTP 缓存：clearCache 是实例方法，借一次性离屏 WebView 清全应用缓存后立即销毁
+        runCatching {
+            val wv = android.webkit.WebView(context)
+            wv.clearCache(true)
+            wv.destroy()
+        }
+        // majdata OkHttp 会话：本机 Cookie 清空（不调服务端 Logout——旧会话本身可能已坏）
+        withContext(Dispatchers.IO) {
+            runCatching { com.kira.kiba.core.majdata.MajdataClient.clearSession() }
+        }
+        Log.i(TAG, "network cache cleared (webview cookies/storage/cache + majdata session)")
+        Unit
+    }
+
     /** 删除目录下修改时间早于 [maxAgeMs] 的文件（不递归子目录，这些目录都是扁平的）。 */
     private fun prune(dir: File, maxAgeMs: Long): Long {
         if (!dir.exists() || !dir.isDirectory) return 0L

@@ -112,6 +112,11 @@ fun SettingsScreen(
     var clearingCovers by remember { mutableStateOf(false) }
     var showCoverClearConfirm by remember { mutableStateOf(false) }
 
+    // ── 网络缓存手动清理（majdata 会话 + WebView 全部 Cookie/缓存）──
+    var netCacheMsg by remember { mutableStateOf<String?>(null) }
+    var clearingNet by remember { mutableStateOf(false) }
+    var showNetClearConfirm by remember { mutableStateOf(false) }
+
     // ── 插件安装结果（设置页尾部统一弹窗提示成功 / 失败）──
     var installResult by remember { mutableStateOf<String?>(null) }
     var installOk by remember { mutableStateOf(false) }
@@ -457,6 +462,23 @@ fun SettingsScreen(
                     },
                     enabled = !clearingCovers,
                 )
+                ArrowPreference(
+                    title = "清除网络缓存",
+                    summary = when {
+                        clearingNet -> "正在清除…"
+                        netCacheMsg != null -> netCacheMsg
+                        else -> "清除 majdata 会话与内置浏览器（WebView）的全部 Cookie 和缓存；" +
+                            "用于解决 majdata 提示 already logged in 等顽固登录问题，清除后需重新登录 majdata"
+                    },
+                    startAction = { PrefIcon(MiuixIcons.Clear, com.kira.kiba.ui.common.KibaIconTint.RED) },
+                    onClick = {
+                        if (!clearingNet) {
+                            netCacheMsg = null
+                            showNetClearConfirm = true
+                        }
+                    },
+                    enabled = !clearingNet,
+                )
                 }
             }
 
@@ -650,6 +672,42 @@ fun SettingsScreen(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
                     Text(text = "清理")
+                }
+            }
+        }
+    }
+
+    if (showNetClearConfirm) {
+        KibaGlassDialog(
+            show = true,
+            title = "清除网络缓存",
+            summary = "将清除 majdata 的登录会话，以及内置浏览器（WebView）的全部 Cookie、" +
+                "网页缓存与 DOM 存储。majdata 网页预览、Agent 浏览、扫码导入等的登录态会一并退出，" +
+                "清除后需重新登录 majdata；不影响歌曲封面等离线缓存。" +
+                "建议仅在遇到 already logged in 等顽固登录问题时使用。",
+            onDismissRequest = { showNetClearConfirm = false },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(text = "取消", onClick = { showNetClearConfirm = false })
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = {
+                        showNetClearConfirm = false
+                        clearingNet = true
+                        scope.launch {
+                            CacheCleaner.clearNetworkCache(context)
+                            withContext(Dispatchers.Main) {
+                                clearingNet = false
+                                netCacheMsg = "已清除网络缓存（majdata 与网页登录态已退出，需重新登录）"
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(text = "清除")
                 }
             }
         }
