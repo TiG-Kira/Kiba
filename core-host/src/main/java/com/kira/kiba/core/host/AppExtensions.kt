@@ -506,7 +506,7 @@ object AppExtensions {
     /** 启动时从 SP 恢复宿主侧禁用集（KibaApplication 在 loadInstalled 前调用）。 */
     fun restoreDisabledIds(context: Context) {
         disabledIds = context.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)
-            .getStringSet(SP_DISABLED, emptySet())?.toSet() ?: emptySet()
+            .getStringSet(SP_KEY_DISABLED, emptySet())?.toSet() ?: emptySet()
     }
 
     private fun persistDisabled() {
