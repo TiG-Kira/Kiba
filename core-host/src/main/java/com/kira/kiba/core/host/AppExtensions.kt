@@ -45,6 +45,21 @@ object AppExtensions {
      */
     val LocalExtPageTopClearance = staticCompositionLocalOf { Dp.Unspecified }
 
+    /**
+     * 插件页请求宿主顶栏可见性（插件写 / 宿主读，双向契约）。
+     *
+     * - 默认 true：宿主渲染可折叠 KibaTopBar，插件页按 [LocalExtPageTopClearance] 留白；
+     * - false：全屏沉浸页（如游玩 Canvas）请求宿主为 ExtPage 置空顶栏、页面满屏自管，
+     *   避免「透明展开态顶栏 + 不折叠内容」导致的内容穿透。
+     *
+     * core-host 走双亲委派由宿主提供，插件写 / 宿主读的是同一个 State 实例，写入触发
+     * 宿主重组；宿主在 ExtPage 销毁时复位为 true，避免残留到下一个插件页。
+     *
+     * 跨 dex 兼容：旧宿主（< 3.9.6）无此字段，插件必须经反射访问并降级（见插件侧
+     * HostTopBarContract）——禁止直接静态引用本字段，否则旧宿主 NoSuchFieldError。
+     */
+    val extPageTopBarVisible = androidx.compose.runtime.mutableStateOf(true)
+
     // ==================== 数据传输对象（宿主 ↔ 插件 的中性 DTO） ====================
 
     /** 成绩条目（与本地 Room record 表字段一一对应，便于宿主直接落库）。 */

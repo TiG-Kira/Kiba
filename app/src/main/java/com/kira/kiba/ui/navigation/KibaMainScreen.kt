@@ -1090,7 +1090,12 @@ fun KibaMainScreen() {
                     // 页面关闭注册：插件经 pageCloser 请求返回上一页（宿主 popPage）
                     androidx.compose.runtime.DisposableEffect(Unit) {
                         com.kira.kiba.core.host.AppExtensions.pageCloser = { popPage() }
-                        onDispose { com.kira.kiba.core.host.AppExtensions.pageCloser = null }
+                        onDispose {
+                            com.kira.kiba.core.host.AppExtensions.pageCloser = null
+                            // 顶栏可见性复位：游戏页曾置 false，离页后恢复默认，避免
+                            // 残留到下一个插件页 / 其它二级页导致顶栏被误置空。
+                            com.kira.kiba.core.host.AppExtensions.extPageTopBarVisible.value = true
+                        }
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxSize())
@@ -1216,13 +1221,16 @@ fun KibaMainScreen() {
                           null
                       },
               ) {
+                  // ExtPage 顶栏可见性由插件按 route 写入（core-host 双亲委派共享同一 State）：
+                  // 游玩页请求全屏沉浸 → false → 置空顶栏；其余页 true → 走正常可折叠顶栏。
+                  // 谱面预览两页自带 miuix SmallTopAppBar，恒置空（与历史一致）。
+                  val extTopBarHidden = sub is KibaSubPage.ExtPage &&
+                      !com.kira.kiba.core.host.AppExtensions.extPageTopBarVisible.value
                   if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview ||
-                      sub is KibaSubPage.ExtPage
+                      extTopBarHidden
                   ) {
                       // 空占位：外层 padding 顶距归零，页面满屏自管顶栏
-                      // （谱面预览两页自带 miuix SmallTopAppBar；插件 ExtPage 内容
-                      // 自绘固定顶栏 / 游戏页全屏沉浸——外层再给大标题顶栏就是两层
-                      // 标题叠加且永不折叠、切页残留，AVD 实证。与 ChartPreview 同款）
+                      // （谱面预览两页自带 miuix SmallTopAppBar；插件游玩页全屏沉浸）。
                       Spacer(Modifier.height(0.dp))
                   } else if (sub == null) {
                       // 账户页顶栏是同一套 miuix 顶栏的「换脸」版：昵称 / 副标题 / 右上角头像 /
