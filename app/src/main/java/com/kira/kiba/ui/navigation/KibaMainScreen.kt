@@ -1216,10 +1216,13 @@ fun KibaMainScreen() {
                           null
                       },
               ) {
-                  if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview) {
-                      // 空占位：外层 padding 顶距归零，谱面预览页满屏自管顶栏
-                      // （两页都自带 miuix 普通 SmallTopAppBar——外层再给大标题顶栏
-                      // 就是两层标题叠加，AVD 实证）
+                  if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview ||
+                      sub is KibaSubPage.ExtPage
+                  ) {
+                      // 空占位：外层 padding 顶距归零，页面满屏自管顶栏
+                      // （谱面预览两页自带 miuix SmallTopAppBar；插件 ExtPage 内容
+                      // 自绘固定顶栏 / 游戏页全屏沉浸——外层再给大标题顶栏就是两层
+                      // 标题叠加且永不折叠、切页残留，AVD 实证。与 ChartPreview 同款）
                       Spacer(Modifier.height(0.dp))
                   } else if (sub == null) {
                       // 账户页顶栏是同一套 miuix 顶栏的「换脸」版：昵称 / 副标题 / 右上角头像 /

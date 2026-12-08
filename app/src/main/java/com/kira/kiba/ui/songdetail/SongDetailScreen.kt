@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.ChartEntity
 import com.kira.kiba.core.db.entity.RecordEntity
@@ -158,6 +159,13 @@ fun SongDetailScreen(
                         InfoRow("BPM", "${currentSong.bpm}")
                         InfoRow("流派", currentSong.genre)
                         InfoRow("版本", currentSong.from)
+                        val isLocked by produceState(
+                            initialValue = false,
+                            key1 = currentSong.id,
+                        ) {
+                            value = DxRatingInfo.isLocked(context, currentSong.id)
+                        }
+                        InfoRow("需解锁", if (isLocked) "是（来自 DXRating）" else "否")
                     }
                 }
             }

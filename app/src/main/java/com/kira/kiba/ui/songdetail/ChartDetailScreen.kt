@@ -1,5 +1,6 @@
 package com.kira.kiba.ui.songdetail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,11 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -25,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import kotlinx.coroutines.flow.flowOf
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.ChartEntity
 import com.kira.kiba.core.db.entity.ChartStatsEntity
@@ -48,6 +54,7 @@ import com.kira.kiba.ui.common.SyncBadge
 import com.kira.kiba.ui.common.difficultyColor
 import com.kira.kiba.ui.common.difficultyLabel
 import com.kira.kiba.ui.common.pageContentPadding
+import com.kira.kiba.ui.material.KibaGlassBottomSheet
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -80,6 +87,8 @@ fun ChartDetailScreen(
         { _, _, _, _, _ -> },
 ) {
     val db = remember { AppDataBase.getInstance() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showMore by remember { mutableStateOf(false) }
 
     val song by produceState<SongDataEntity?>(initialValue = null) {
         value = runCatching { db.songDao().getAllSongsList().firstOrNull { it.id == songId } }
@@ -125,6 +134,15 @@ fun ChartDetailScreen(
                 item { EmptyStateCard(text = "谱面加载中…") }
             }
             return@Scaffold
+        }
+
+        // dxrating 谱面配置 tag（Composable 作用域，LazyColumn content builder 外）
+        val chartInfo by produceState(
+            initialValue = DxRatingInfo.ChartInfo(false, emptyList(), null),
+            key1 = currentChart.songId,
+            key2 = currentChart.difficultyType,
+        ) {
+            value = DxRatingInfo.chartInfo(context, currentChart.songId, currentChart.difficultyType)
         }
 
         LazyColumn(
@@ -188,19 +206,48 @@ fun ChartDetailScreen(
             item(key = "notes_title") { SectionTitle("谱面构成") }
             item(key = "notes") { NotesCard(chart = currentChart) }
 
-            // ── 失分表（Tap/Hold/Slide/Touch）──
-            item(key = "loss_title") { SectionTitle("判定失分表（Perfect / Great / Good / Miss）") }
-            item(key = "loss") { LossTableCard(chart = currentChart) }
-
-            // ── BREAK 专用表 ──
-            if (currentChart.notesBreak > 0) {
-                item(key = "break_title") { SectionTitle("BREAK 判定表") }
-                item(key = "break") { BreakLossCard(chart = currentChart) }
+            // ── dxrating 谱面配置 tag ──
+            if (chartInfo.tags.isNotEmpty()) {
+                item(key = "dx_tag_title") { SectionTitle("谱面配置（DXRating）") }
+                item(key = "dx_tag") { DxTagCard(tags = chartInfo.tags, url = chartInfo.chartUrl) }
             }
 
-            // ── 单曲 Rating 档位 ──
-            item(key = "rating_title") { SectionTitle("单曲 Rating（定数 × 完成度 × 乘数）") }
-            item(key = "rating") { RatingTableCard(chart = currentChart) }
+            // ── 更多信息（抽屉：失分表 / BREAK / 单曲 Rating）──
+            item(key = "more") {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = "更多信息",
+                        summary = "判定失分表 · BREAK 判定表 · 单曲 Rating 档位",
+                        startAction = { PrefIcon(MiuixIcons.Info, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
+                        onClick = { showMore = true },
+                    )
+                }
+            }
+        }
+
+        // ── 更多信息抽屉（柔光玻璃+ / 液态玻璃：玻璃抽屉；否则原生抽屉）──
+        KibaGlassBottomSheet(
+            show = showMore,
+            title = "更多信息",
+            onDismissRequest = { showMore = false },
+        ) { _ ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                SectionTitle("判定失分表（Perfect / Great / Good / Miss）")
+                LossTableCard(chart = currentChart)
+                if (currentChart.notesBreak > 0) {
+                    SectionTitle("BREAK 判定表")
+                    BreakLossCard(chart = currentChart)
+                }
+                SectionTitle("单曲 Rating（定数 × 完成度 × 乘数）")
+                RatingTableCard(chart = currentChart)
+                Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }
@@ -638,6 +685,56 @@ private fun LossRowLine(label: String, value: String, hint: String) {
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.End,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * dxrating 谱面配置 tag 卡片：每个 tag 一枚胶囊，整卡可点击跳 dxrating 谱面页查看详情。
+ * tag 来自 dxrating 社区标注（错位 / 散打 / 诈称谱…），描述谱面包含的配置/难度/评价。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DxTagCard(tags: List<String>, url: String?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            if (url != null) com.kira.kiba.core.utils.BrowserJump.openUrl(context, url)
+        },
+        enabled = url != null,
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                tags.forEach { tag ->
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                            )
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = tag,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            if (url != null) {
+                VGap(8.dp)
+                Text(
+                    text = "数据来源 DXRating · 点击查看谱面详情",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
