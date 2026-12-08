@@ -238,6 +238,23 @@ object MajdataClient {
      * - 浏览器 FormData 实际是 multipart/form-data，这里对齐（urlencoded 服务端也收）。
      */
     suspend fun login(username: String, password: String): Unit = withContext(Dispatchers.IO) {
+        val result = runCatching { doLogin(username, password) }
+        // 服务端残留旧会话时返回 ok + "already logged in"：清 cookie 重登录一次
+        val stale = result.exceptionOrNull()?.let { it as? MajException }
+            ?.takeIf { it.code == 0 || it.code == -1 }
+            ?.message?.contains("already logged in", ignoreCase = true) ?: false
+        if (stale) {
+            Log.i(TAG, "login: server session stale (already logged in), clearing cookies and retrying")
+            synchronized(memoryCookies) { memoryCookies.clear() }
+            persistedCookie = ""
+            SpUtil.setMajdataCookie("")
+            doLogin(username, password)
+        } else {
+            result.getOrThrow()
+        }
+    }
+
+    private suspend fun doLogin(username: String, password: String) = withContext(Dispatchers.IO) {
         val md5 = java.security.MessageDigest.getInstance("MD5")
             .digest(password.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -255,6 +272,12 @@ object MajdataClient {
         if (!resp.isSuccessful || bizCode != 0) {
             val msg = parsed?.get("message")?.jsonPrimitive?.contentOrNull ?: "HTTP $code"
             throw MajException(bizCode, msg)
+        }
+        // ok 但带 "already logged in"（本地无凭据却撞上服务端旧会话）也按 stale 处理
+        if ((parsed?.get("message")?.jsonPrimitive?.contentOrNull ?: "")
+                .contains("already logged in", ignoreCase = true)
+        ) {
+            throw MajException(0, "already logged in")
         }
         SpUtil.setMajdataUsername(username)
         SpUtil.setMajdataPassword(password)

@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -285,47 +286,77 @@ fun LiquidTopBarSkin(
     val glassHeight = collapsedHeight +
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
+    // 上缘渐隐蒙版色 = 主题页面底色（与柔光玻璃+ 顶栏上缘蒙版、底部 BottomBarEdgeMask 同源）
+    val fadeColor = MiuixTheme.colorScheme.surface
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(glassHeight)
-            // 上溢只发生在**绘制**上，布局尺寸一个像素都不变：
-            // - 报告给父级的高度 = 拿到的约束高度（原样），所以不会重排、不会让底边上移；
-            // - 实际测量玻璃为 `h + bleed`，再 `place(0, -bleed)` → 绘制范围 [−bleed, h]。
-            // 底边精确停在 h（= 2.4.2 的行为），顶角的圆弧落到屏幕外被窗口裁掉。
-            //
-            // 2.4.3~2.4.7 全是这里翻的车：那些版本用 requiredHeight / 报告 `h + bleed`，
-            // 布局尺寸变高，可见底边跟着上移，顶栏按钮就有一半露在玻璃外。
-            .layout { measurable, constraints ->
-                val width = constraints.maxWidth
-                val bleedPx = glassBleed.roundToPx()
-                val height = if (constraints.hasBoundedHeight) {
-                    constraints.maxHeight
-                } else {
-                    glassHeight.roundToPx()
+            .height(glassHeight),
+    ) {
+        // ── 玻璃皮肤层（随折叠淡入）──
+        // 上溢只发生在**绘制**上，布局尺寸一个像素都不变：
+        // - 报告给父级的高度 = 拿到的约束高度（原样），所以不会重排、不会让底边上移；
+        // - 实际测量玻璃为 `h + bleed`，再 `place(0, -bleed)` → 绘制范围 [−bleed, h]。
+        // 底边精确停在 h（= 2.4.2 的行为），顶角的圆弧落到屏幕外被窗口裁掉。
+        //
+        // 2.4.3~2.4.7 全是这里翻的车：那些版本用 requiredHeight / 报告 `h + bleed`，
+        // 布局尺寸变高，可见底边跟着上移，顶栏按钮就有一半露在玻璃外。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(glassHeight)
+                .layout { measurable, constraints ->
+                    val width = constraints.maxWidth
+                    val bleedPx = glassBleed.roundToPx()
+                    val height = if (constraints.hasBoundedHeight) {
+                        constraints.maxHeight
+                    } else {
+                        glassHeight.roundToPx()
+                    }
+                    val placeable = measurable.measure(Constraints.fixed(width, height + bleedPx))
+                    layout(width, height) { placeable.place(0, -bleedPx) }
                 }
-                val placeable = measurable.measure(Constraints.fixed(width, height + bleedPx))
-                layout(width, height) { placeable.place(0, -bleedPx) }
-            }
-            .graphicsLayer {
-                // 折叠到 1/3 时玻璃已经完全成形，避免半透明玻璃糊在标题后面
-                alpha = glassAlpha()
-            }
-            .then(
-                if (backdrop != null) {
-                    Modifier.drawBackdrop(
-                        backdrop = backdrop,
-                        shape = glassShape,
-                        effects = glassEffects,
-                        highlight = null,
-                        shadow = glassShadow,
-                        onDrawSurface = glassSurface,
+                .graphicsLayer {
+                    // 折叠到 1/3 时玻璃已经完全成形，避免半透明玻璃糊在标题后面
+                    alpha = glassAlpha()
+                }
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = glassShape,
+                            effects = glassEffects,
+                            highlight = null,
+                            shadow = glassShadow,
+                            onDrawSurface = glassSurface,
+                        )
+                    } else {
+                        Modifier.background(MiuixTheme.colorScheme.surface)
+                    },
+                ),
+        )
+        // ── 屏幕最上缘渐隐蒙版（恒显，不随玻璃淡入淡出）──
+        // v3.9.0 上下缘对齐：与柔光玻璃+ 顶栏（GlassTopAppBar advancedGlass 上缘蒙版）
+        // **同一组 stops**（0.00→0.40 / 0.30→0.12 / 1.00→透明），也与底部
+        // BottomBarEdgeMask（镜像 stops）对齐——两种真·高级材质的上下缘过渡完全一致。
+        // 柔光玻璃+ 侧该蒙版就是恒显的（不随 band 淡入淡出），这里保持同一口径。
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.00f to fadeColor.copy(alpha = 0.40f),
+                                0.30f to fadeColor.copy(alpha = 0.12f),
+                                1.00f to Color.Transparent,
+                            ),
+                        ),
                     )
-                } else {
-                    Modifier.background(MiuixTheme.colorScheme.surface)
                 },
-            ),
-    )
+        )
+    }
 }
 
 /**

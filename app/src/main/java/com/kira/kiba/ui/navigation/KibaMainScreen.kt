@@ -1443,10 +1443,14 @@ fun KibaMainScreen() {
      * 底栏底部遮罩：盖在页面内容与底栏胶囊之间的整块底栏区域。
      *
      * - 渐隐（所有材质）：内容向屏幕底缘逐渐沉入主题底色（[MiuixTheme.colorScheme.surface]
-     *   即页面背景色），底缘处接近实色；
-     * - 渐进模糊（[progressive] = 真·高级材质开启）：在渐隐之上叠加纹理渐进模糊，
-     *   越靠近屏幕底缘越模糊（[ProgressiveBlur.Bottom]），给悬浮胶囊下的内容一点
-     *   「沉入磨砂」的纵深感。运行时不支持着色器的设备自动只保留渐隐。
+     *   即页面背景色）。渐变 stops 与顶栏（GlassTopAppBar advancedGlass 上缘蒙版）
+     *   **完全镜像对齐**：顶栏 0.00→0.40 / 0.30→0.12 / 1.00→透明，
+     *   这里 0.00→透明 / 0.70→0.12 / 1.00→0.40——同一组过渡曲线的镜像，
+     *   上下缘观感完全一致（v3.9.0 对齐要求）；
+     * - 渐进模糊（[progressive] = 真·高级材质开启，柔光玻璃+ 与液态玻璃都生效）：
+     *   在渐隐之上叠加纹理渐进模糊，越靠近屏幕底缘越模糊（[ProgressiveBlur.Bottom]），
+     *   curve 与顶栏 band（TopBarProgressiveGradient，0.25）同值，blurRadius 同为 80f。
+     *   运行时不支持着色器的设备自动只保留渐隐。
      */
     @Composable
     fun BottomBarEdgeMask(
@@ -1470,7 +1474,9 @@ fun KibaMainScreen() {
                         Modifier.progressiveTextureBlur(
                             backdrop = backdrop!!,
                             shape = RectangleShape,
-                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.3f),
+                            // curve 与顶栏 band（TopBarProgressiveGradient = Top.copy(curve = 0.25f)）
+                            // 完全同值：上下缘的模糊过渡曲线镜像一致
+                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
                             blurRadius = 80f,
                             colors = blurColors!!,
                         )
@@ -1481,11 +1487,12 @@ fun KibaMainScreen() {
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(
+                            // 顶栏上缘蒙版（0.00→0.40 / 0.30→0.12 / 1.00→透明）的**镜像**：
+                            // 透明→0.12→0.40，底缘处的沉入强度与顶缘完全一致
                             colorStops = arrayOf(
                                 0.00f to Color.Transparent,
-                                0.35f to fadeColor.copy(alpha = 0.30f),
-                                0.70f to fadeColor.copy(alpha = 0.62f),
-                                1.00f to fadeColor.copy(alpha = 0.92f),
+                                0.70f to fadeColor.copy(alpha = 0.12f),
+                                1.00f to fadeColor.copy(alpha = 0.40f),
                             ),
                         ),
                     )
@@ -1537,8 +1544,9 @@ fun KibaMainScreen() {
                   }
                   Box(modifier = Modifier.fillMaxWidth()) {
                       // ── 底栏底部遮罩（屏幕下缘起）：盖在页面内容与底栏胶囊之间 ──
-                      // 所有材质：内容向屏幕底缘逐渐沉入主题底色（渐隐遮罩 = 页面背景色）；
-                      // 真·高级材质（液态玻璃 / 柔光玻璃+）再叠加渐进模糊——越靠近底缘越模糊。
+                      // 所有材质：内容向屏幕底缘渐隐进主题底色；真·高级材质（液态 / 柔光）
+                      // 叠加渐进模糊。v3.9.0：渐隐 stops 与渐进模糊 curve 均与顶栏
+                      // 上缘蒙版（柔光+）/ 皮肤蒙版（液态）完全镜像对齐。
                       // 画在 bottomBar 槽内（取景层子树之外），采样页面内容不会成环；
                       // 高度 = 底栏整块区域（matchParentSize），不改变 Scaffold 测量。
                       BottomBarEdgeMask(
