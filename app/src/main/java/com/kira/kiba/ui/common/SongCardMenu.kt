@@ -174,15 +174,13 @@ fun SongCardMenuHost(
             )
         }
     }
-    if (glassControlsActive() && anchorRect() != Rect.Zero) {
-        KibaSongCardGlassMenu(
-            show = menu.visible,
-            onDismissRequest = { menu.visible = false },
-            anchorRect = anchorRect(),
-            actions = actions,
-        )
-    } else {
-        OverlayListPopup(
+    // 4.0.10：歌卡长按菜单恒走 miuix Overlay 系。
+    // GlassPopup 是 `BoxScope` 扩展、在**调用点原地布局**（`with(host){}` 只换
+    // receiver，不换组合位置），而长按发生在 LazyColumn 项里 → 父约束高度是
+    // 无界的 Int.MAX_VALUE → GlassPopupSurface 的 `layout(maxWidth, maxHeight)`
+    // 直接抛 IllegalStateException: Size(1116 x 2147483647) is out of range。
+    // 要做玻璃菜单必须把菜单状态提升到页面根 BoxScope 再渲染，另案处理。
+    OverlayListPopup(
             show = menu.visible,
             onDismissRequest = { menu.visible = false },
             popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
@@ -209,7 +207,6 @@ fun SongCardMenuHost(
                 }
             }
         }
-    }
 
     // ── 加入歌单弹层：与曲目页同款（列出歌单点选加入）──
     LaunchedEffect(menu.showAddPlaylist) {

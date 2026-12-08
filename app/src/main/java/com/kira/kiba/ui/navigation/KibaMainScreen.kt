@@ -1971,18 +1971,22 @@ fun KibaMainScreen() {
               LocalSystemNavBarBottom provides systemNavBarsHeight,
               LocalNowPlayingBarInset provides nowPlayingInset,
           ) {
-              Box(
-                  modifier = Modifier
-                      .fillMaxSize()
-                      // 内容注册到取景层：顶栏/底栏透过它折射页面内容
-                      .layerBackdrop(glassNavBackdrop)
-                      // 液态玻璃另注册一条 kyant 取景链（两套 Backdrop 类型不通用）。
-                      // 只在 LIQUID 时挂载，SOFT 不做二次录制，滚动开销与改动前一致。
-                      .then(if (isLiquid) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
-              ) {
-                  // 玻璃弹层宿主（KibaGlassMenus）：GlassPopup 系原地渲染，自带全窗口
-                  // 消失层与窗口坐标定位，必须挂在铺满窗口的 BoxScope 里。
+              // 玻璃弹层宿主必须与内容取景层是**兄弟**（同一个 Box 的两个子节点）：
+              // GlassPopup 系原地渲染并采样内容层，若宿主挂在被 layerBackdrop 录制的
+              // 子树里就是「祖先取样」——把祖先 RenderNode 画进自己的子树，
+              // RenderNode 成环，RenderThread 的 prepareTreeImpl 无限递归 → 原生 SIGSEGV
+              // （4.0.9 长按歌曲卡片闪退即此）。故宿主放外层，内容层留内层。
+              Box(modifier = Modifier.fillMaxSize()) {
                   CompositionLocalProvider(LocalKibaGlassPopupHost provides this) {
+                      Box(
+                          modifier = Modifier
+                              .fillMaxSize()
+                              // 内容注册到取景层：顶栏/底栏透过它折射页面内容
+                              .layerBackdrop(glassNavBackdrop)
+                              // 液态玻璃另注册一条 kyant 取景链（两套 Backdrop 类型不通用）。
+                              // 只在 LIQUID 时挂载，SOFT 不做二次录制，滚动开销与改动前一致。
+                              .then(if (isLiquid) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
+                      ) {
                   val sub = subStack.lastOrNull()
                   // 页面切换动画：
                   // - 主页五个 Tab 之间：非线性横向推屏（按 index 判定方向，左侧页向左滑出 +
@@ -2103,7 +2107,8 @@ fun KibaMainScreen() {
                   // 后台谱面播放的控制入口在系统媒体通知（ChartPlaybackService），
                   // 应用内不再挂常驻控制条。
                   }
-              }
+                      } // 内层：内容取景层 Box
+                  } // 外层：玻璃弹层宿主 Box
           }
       }
     }
