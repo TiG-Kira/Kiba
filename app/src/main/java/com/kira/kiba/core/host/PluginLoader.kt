@@ -88,7 +88,7 @@ object PluginLoader {
         for (name in names) {
             for ((id, cl) in pluginLoaders) {
                 val defined = runCatching {
-                    cl.loadClass(name)?.let { it.classLoader === cl }
+                    cl.loadClass(name).let { it.classLoader === cl }
                 }.getOrDefault(false)
                 if (defined) return id
             }

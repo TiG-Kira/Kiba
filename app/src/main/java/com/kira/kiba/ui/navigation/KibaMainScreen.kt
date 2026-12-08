@@ -99,6 +99,7 @@ import com.kira.kiba.ui.majdata.MajdataChartPreviewScreen
 import com.kira.kiba.ui.majdata.MajdataChartTopBarSlot
 import com.kira.kiba.ui.majdata.MajdataLoginScreen
 import com.kira.kiba.ui.majdata.MajdataScreen
+import com.kira.kiba.ui.majdata.MajdataUserProfileScreen
 import com.kira.kiba.ui.me.LxnsLoginScreen
 import com.kira.kiba.ui.me.EasyMaiAccountScreen
 import com.kira.kiba.ui.me.MeScreen
