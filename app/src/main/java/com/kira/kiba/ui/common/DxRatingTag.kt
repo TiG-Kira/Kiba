@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +133,7 @@ fun DxRatingTag(
                 bitmap = badge,
                 contentDescription = "DX Rating",
                 contentScale = ContentScale.FillBounds,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.matchParentSize(),
             )
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {

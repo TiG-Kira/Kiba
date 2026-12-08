@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.kira.kiba.core.account.DivingFishAccount
@@ -276,8 +277,21 @@ fun MeScreen(
                                 else -> onOpenLogin()
                             }
                         },
-                        badge = if (account.bound) {
-                            { DxRatingTag(rating = account.rating, width = 96.dp) }
+                        // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
+                        // 贴图源生 176×40，176dp 宽即 1:1 原生尺寸，窄屏降一档防溢出
+                        // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
+                        // 贴图源生 176×40，176dp 宽即 1:1 原生尺寸，窄屏降一档防溢出
+                        tag = if (account.bound) {
+                            {
+                                DxRatingTag(
+                                    rating = account.rating,
+                                    width = if (LocalConfiguration.current.screenWidthDp < 360) {
+                                        150.dp
+                                    } else {
+                                        176.dp
+                                    },
+                                )
+                            }
                         } else {
                             null
                         },
@@ -674,7 +688,8 @@ private fun RatingHeroCard(
     statValue2: String,
     ctaText: String,
     onCta: () -> Unit,
-    badge: (@Composable () -> Unit)? = null,
+    // 主视觉位：非空时顶替大数字的位置（舞萌 DX 用官方评分贴纸，中二不用）
+    tag: (@Composable () -> Unit)? = null,
 ) {
     val dimmed = value == "—"
     Box(
@@ -700,29 +715,34 @@ private fun RatingHeroCard(
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = value,
-                    // 未登录时的占位短横用小一号字阶：40sp 的破折号在视觉上就是一根黑杠
-                    style = if (dimmed) {
-                        KibaType.display.copy(fontSize = 30.sp, lineHeight = 34.sp)
-                    } else {
-                        KibaType.display
-                    },
-                    color = if (dimmed) {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
-                    } else {
-                        MiuixTheme.colorScheme.onSurface
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Rating",
-                    style = KibaType.caption,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(bottom = 7.dp),
-                )
+                if (tag != null) {
+                    // 官方评分贴纸直接站大数字的位置：贴图底部与文字基线平齐，
+                    // 不再显示裸数字（眉标 DX RATING 已说明这一栏是什么）
+                    tag()
+                } else {
+                    Text(
+                        text = value,
+                        // 未登录时的占位短横用小一号字阶：40sp 的破折号在视觉上就是一根黑杠
+                        style = if (dimmed) {
+                            KibaType.display.copy(fontSize = 30.sp, lineHeight = 34.sp)
+                        } else {
+                            KibaType.display
+                        },
+                        color = if (dimmed) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
+                        } else {
+                            MiuixTheme.colorScheme.onSurface
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Rating",
+                        style = KibaType.caption,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(bottom = 7.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
-                badge?.invoke()
             }
             Spacer(Modifier.height(4.dp))
             Text(
