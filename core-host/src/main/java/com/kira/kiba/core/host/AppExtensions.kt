@@ -104,8 +104,45 @@ object AppExtensions {
         val name: String,
         val version: String,
         val summary: String,
-        /** 官方签名插件 = true（由宿主安装时验签结果覆盖，插件自行填的值会被忽略）。 */
+        /** 官方签名插件 = true（由宿主安装时的签名校验决定，插件自行填的值会被忽略）。 */
         val trusted: Boolean = false,
+    )
+
+    /**
+     * 谱面详情页的来源分类（宿主页面分类的中性枚举，不含具体功能语义）。
+     * OFFICIAL = 本地曲库谱面（songId / levelIndex 有效）；
+     * MAJDATA = Majdata 自制谱（chartKey 有效，songId / levelIndex 无意义）。
+     */
+    enum class ExtChartOrigin { OFFICIAL, MAJDATA }
+
+    /**
+     * 谱面详情页动作按钮（展示类挂接点的条目 DTO，如第三方游玩器入口）。
+     */
+    data class ExtChartAction(
+        val id: String,
+        val title: String,
+    )
+
+    /**
+     * 谱面详情页上下文快照（点击动作按钮时传给插件的中性 DTO）。
+     * 字段按来源分类取值：OFFICIAL 填 songId / levelIndex，MAJDATA 填 chartKey。
+     */
+    data class ExtChartDetail(
+        val origin: ExtChartOrigin,
+        /** OFFICIAL：本地曲库歌曲 id；MAJDATA：-1。 */
+        val songId: Int,
+        /** OFFICIAL：难度序号（0=MASTER, 1=EXP …以宿主曲库为准）；MAJDATA：-1。 */
+        val levelIndex: Int,
+        /** 外部源谱面标识（MAJDATA：chartId）；OFFICIAL 为空串。 */
+        val chartKey: String,
+        /** 展示用：曲名。 */
+        val title: String,
+        /** 展示用：曲师 / 投稿者。 */
+        val artist: String,
+        /** 展示用：等级标签（如 "13+"；无则空串）。 */
+        val level: String,
+        /** 展示用：谱面定数（无则 0.0）。 */
+        val ds: Double,
     )
 
     interface Provider {
@@ -178,6 +215,20 @@ object AppExtensions {
          * 宿主渲染空占位。返回的 composable 由插件全屏自管（含顶栏返回行为）。
          */
         fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? = null
+
+        /**
+         * 谱面详情页动作按钮（展示类挂接点，全部插件可参与）。
+         * 宿主在谱面详情页（来源 = [origin]）渲染插件注册的按钮条目。
+         * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
+         */
+        fun chartDetailActions(origin: ExtChartOrigin): List<ExtChartAction> = emptyList()
+
+        /**
+         * 谱面详情页动作按钮点击（广播给全部插件，由插件自行判断 id 归属）。
+         * [detail] 为当前谱面上下文快照；插件据此自行接管后续流程。
+         * 带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        fun onChartDetailAction(actionId: String, detail: ExtChartDetail) {}
 
         /**
          * 插件间通信桥：其他插件向本插件发起的一次同步动作请求。
@@ -510,6 +561,17 @@ object AppExtensions {
 
     fun onToolboxEntry(game: GameType, id: String) {
         entries.forEach { e -> runCatching { e.provider.onToolboxEntry(game, id) } }
+    }
+
+    /** 谱面详情页动作按钮聚合（展示类挂接点，全部插件可参与）。 */
+    fun chartDetailActions(origin: ExtChartOrigin): List<ExtChartAction> =
+        entries.fold(emptyList()) { acc, e ->
+            acc + (runCatching { e.provider.chartDetailActions(origin) }.getOrDefault(emptyList()))
+        }
+
+    /** 谱面详情页动作按钮点击（广播给全部插件，由插件自行判断 id 归属）。 */
+    fun onChartDetailAction(actionId: String, detail: ExtChartDetail) {
+        entries.forEach { e -> runCatching { e.provider.onChartDetailAction(actionId, detail) } }
     }
 
     fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? {

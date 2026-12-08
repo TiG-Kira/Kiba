@@ -218,11 +218,24 @@ object MajdataClient {
 
     fun currentUsername(): String = SpUtil.getMajdataUsername()
 
-    /** 登录：成功把凭据与 cookie 落 SP；失败抛 [MajException]（message 透传服务端文案）。 */
+    /**
+     * 登录：成功把凭据与 cookie 落 SP；失败抛 [MajException]（message 透传服务端文案）。
+     *
+     * 协议（2026-12-08 前端 AuthModal chunk 实证，旧版登录 bug 的根因）：
+     * - **密码先做 MD5 再提交**（前端 `i.set("password", H.md5(...))`）——发明文会
+     *   与服务端存的 MD5 摘要不匹配，永远返回 60003「Username or password is incorrect」；
+     * - 必须带 `rememberMe` 字段（前端始终 set，未勾选即 "false"）；
+     * - 浏览器 FormData 实际是 multipart/form-data，这里对齐（urlencoded 服务端也收）。
+     */
     suspend fun login(username: String, password: String): Unit = withContext(Dispatchers.IO) {
-        val form = FormBody.Builder()
-            .add("username", username)
-            .add("password", password)
+        val md5 = java.security.MessageDigest.getInstance("MD5")
+            .digest(password.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val form = okhttp3.MultipartBody.Builder()
+            .setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("username", username)
+            .addFormDataPart("password", md5)
+            .addFormDataPart("rememberMe", "false")
             .build()
         val resp = post("$BASE/account/Login", form)
         val code = resp.code

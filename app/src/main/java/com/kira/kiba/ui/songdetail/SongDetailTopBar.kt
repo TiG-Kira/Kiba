@@ -94,6 +94,8 @@ fun SongDetailTopBarSlot(
     externalCovers: List<String> = emptyList(),
     /** false = 隐藏收藏 star（外部曲源无本地收藏语义）。 */
     showFavorite: Boolean = true,
+    /** false = 隐藏分享按钮（外部曲源没有本地详情图生成语义）。 */
+    showShare: Boolean = true,
     /**
      * 程序化折叠（面板显示时强制收窄到收缩态，封面渐隐）。
      *
@@ -313,11 +315,13 @@ fun SongDetailTopBarSlot(
                     tint = controlColor,
                 )
                 // 分享歌曲详情图（生成后可选保存相册 / 分享给好友）
-                ShareImageAction(
-                    fileName = ShareService.defaultName("song_$songId"),
-                    build = { ShareService.buildSongPng(context, songId) },
-                    tint = controlColor,
-                )
+                if (showShare) {
+                    ShareImageAction(
+                        fileName = ShareService.defaultName("song_$songId"),
+                        build = { ShareService.buildSongPng(context, songId) },
+                        tint = controlColor,
+                    )
+                }
             },
             onCollapsedHeightPx = { liquidSkinCollapsedPx = it },
             background = {

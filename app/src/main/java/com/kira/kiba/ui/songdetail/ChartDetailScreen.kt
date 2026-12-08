@@ -36,6 +36,10 @@ import com.kira.kiba.core.stats.statsLevelIndex
 import com.kira.kiba.ui.common.DifficultyChip
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.HGap
+import com.kira.kiba.core.host.AppExtensions
+import com.kira.kiba.core.host.AppExtensions.ExtChartDetail
+import com.kira.kiba.core.host.AppExtensions.ExtChartOrigin
+import com.kira.kiba.ui.common.ChartDetailExtActions
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.VGap
 import com.kira.kiba.ui.common.RankBadge
@@ -152,6 +156,24 @@ fun ChartDetailScreen(
                             )
                         },
                     )
+                }
+            }
+
+            // ── 插件动作区（谱面预览之后；无插件注册动作时不渲染）──
+            if (AppExtensions.chartDetailActions(ExtChartOrigin.OFFICIAL).isNotEmpty()) {
+                item(key = "ext_actions") {
+                    ChartDetailExtActions(origin = ExtChartOrigin.OFFICIAL) {
+                        ExtChartDetail(
+                            origin = ExtChartOrigin.OFFICIAL,
+                            songId = songId,
+                            levelIndex = difficultyOrdinal,
+                            chartKey = "",
+                            title = song?.title ?: "",
+                            artist = song?.artist ?: "",
+                            level = currentChart.level,
+                            ds = currentChart.ds,
+                        )
+                    }
                 }
             }
 
