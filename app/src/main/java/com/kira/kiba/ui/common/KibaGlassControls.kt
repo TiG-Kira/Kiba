@@ -65,38 +65,13 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 internal fun pageGlassBackdrop(): top.yukonga.miuix.kmp.blur.Backdrop? =
     if (LocalAdvancedMaterialEnabled.current) LocalGlassDialogBackdrop.current else null
 
-/** 探针结果缓存：进程级，一次探测全局生效。 */
-private val glassShaderProbe: Boolean by lazy {
-    runCatching {
-        if (android.os.Build.VERSION.SDK_INT < 33) return@lazy false
-        // 与 miuix-glass glassEffect 同款的 AGSL 数组初始化器构造。部分设备的
-        // SkSL 编译器（模拟器 SwiftShader、老版本 Skia）不支持数组初始化器，
-        // 构造期直接抛 IllegalArgumentException——探测失败就禁用玻璃控件。
-        android.graphics.RuntimeShader(
-            """
-            half4 main(float2 p) {
-                const float2 kProbe[2] = float2[2](float2(0.0), float2(1.0));
-                return half4(kProbe[0].x, kProbe[1].y, 0.0, 1.0);
-            }
-            """.trimIndent(),
-        )
-        true
-    }.getOrDefault(false)
-}
-
 /**
- * AGSL 数组初始化器能力探针：miuix-glass 的玻璃 shader 依赖它，
- * 不支持的设备上任何玻璃表面都会在绘制期崩溃，必须整体禁用。
- */
-fun glassShaderCapable(): Boolean = glassShaderProbe
-
-/**
- * 玻璃分支总闸门：与 Termux Ultra HyperGlass 口径一致——只用「材质开 + 取景层
- * 可用 + miuix 自带 shader 能力判断」，**不套自建 AGSL 数组初始化器探针**。
+ * 玻璃分支总闸门：只用「材质开 + 取景层可用 + miuix 自带 shader 能力判断」。
  *
- * 自建探针 [glassShaderCapable] 曾在真机上误判（构造期抛异常但 miuix-glass 的
- * shader 实际能跑），把 Dialog / 菜单 / 控件的玻璃分支整条拦成回落态——用户实测
- * 「开了柔光玻璃+仍是默认」。TU 用同版本 miuix-glass 零探针即可正常运行。
+ * 曾经自建过 AGSL 数组初始化器探针来防崩溃，属于多余动作：真机上会误判，把
+ * Dialog / 菜单 / 控件的玻璃分支整条拦成回落态。crash（`float2[25]` 数组初始化器
+ * 不被 Runtime SkSL 接受）是 miuix-glass **0.9.5-rc02 的 shader 缺陷**，rc03 起官方
+ * 已改成逐行 `tapLayer` 累加——升级依赖即可，不需要任何自建探针。
  */
 @Composable
 internal fun glassControlsActive(): Boolean =
