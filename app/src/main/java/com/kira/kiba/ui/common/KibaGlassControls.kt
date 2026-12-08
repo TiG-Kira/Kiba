@@ -106,37 +106,14 @@ fun KibaButton(
     onClick: () -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
-    if (glassControlsActive()) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier
-                .heightIn(min = ButtonDefaults.MinHeight)
-                .kibaPressScale(interaction)
-                .kibaGlassPanel(ButtonDefaults.CornerRadius)
-                .clip(RoundedCornerShape(ButtonDefaults.CornerRadius))
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.primary) {
-                    content()
-                }
-            }
-        }
-    } else {
-        Button(
-            onClick = onClick,
-            modifier = modifier,
-            enabled = enabled,
-            colors = colors,
-            content = content,
-        )
-    }
+    // 4.0.10：内容流内的按钮恒用 miuix Button。
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        content = content,
+    )
 }
 
 /**
@@ -149,32 +126,8 @@ fun KibaTextButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    if (glassControlsActive()) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier
-                .heightIn(min = 36.dp)
-                .kibaPressScale(interaction)
-                .kibaGlassPanel(18.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                )
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                color = MiuixTheme.colorScheme.primary,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            )
-        }
-    } else {
-        TextButton(text = text, modifier = modifier, enabled = enabled, onClick = onClick)
-    }
+    // 4.0.10：内容流内的文字按钮恒用 miuix TextButton。
+    TextButton(text = text, modifier = modifier, enabled = enabled, onClick = onClick)
 }
 
 /**
@@ -195,39 +148,19 @@ fun KibaTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
-    if (glassControlsActive()) {
-        Box(modifier.kibaGlassPanel(TextFieldDefaults.CornerRadius)) {
-            TextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = label,
-                useLabelAsPlaceholder = useLabelAsPlaceholder,
-                enabled = enabled,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                keyboardOptions = keyboardOptions,
-                visualTransformation = visualTransformation,
-                colors = TextFieldDefaults.textFieldColors(
-                    backgroundColor = Color.Transparent,
-                    borderColor = Color.Transparent,
-                ),
-            )
-        }
-    } else {
-        TextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = modifier,
-            label = label,
-            useLabelAsPlaceholder = useLabelAsPlaceholder,
-            enabled = enabled,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            keyboardOptions = keyboardOptions,
-            visualTransformation = visualTransformation,
-        )
-    }
+    // 4.0.10：内容流内的输入框恒用 miuix TextField。
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = label,
+        useLabelAsPlaceholder = useLabelAsPlaceholder,
+        enabled = enabled,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+    )
 }
 
 /**

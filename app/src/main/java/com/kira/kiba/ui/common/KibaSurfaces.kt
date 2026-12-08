@@ -103,37 +103,7 @@ fun KibaPanel(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (glassControlsActive()) {
-        // 玻璃面板：页面取景层采样（glassPanel），按压反馈用 kibaPressScale 补
-        // （miuix Card 的 Sink 只在 Card 里生效）。
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .then(
-                    if (onClick != null) {
-                        Modifier.kibaPressScale(interaction)
-                    } else {
-                        Modifier
-                    },
-                )
-                .kibaGlassPanel(KibaDimens.radiusCard)
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            Column { content() }
-        }
-        return
-    }
+    // 分组容器恒用 miuix Card（4.0.10 用户定案）：所有页面卡片不参与玻璃化。
     if (onClick != null) {
         Card(
             modifier = modifier.fillMaxWidth(),

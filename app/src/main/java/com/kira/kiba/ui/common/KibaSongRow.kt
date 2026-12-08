@@ -116,11 +116,8 @@ fun KibaSongRow(
             }
         }
     }
-    if (glassControlsActive()) {
-        Box(modifier = baseModifier.kibaGlassPanel(KibaDimens.radiusCard)) { rowContent() }
-    } else {
-        Card(modifier = baseModifier, cornerRadius = KibaDimens.radiusCard) { rowContent() }
-    }
+    // 卡片恒用 miuix Card（4.0.10 用户定案）：曲目行不参与玻璃化。
+    Card(modifier = baseModifier, cornerRadius = KibaDimens.radiusCard) { rowContent() }
 }
 
 /**
