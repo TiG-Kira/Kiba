@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,8 @@ fun MajdataScreen(
     onOpenChart: (chartId: String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    var loggedIn by remember { mutableStateOf(MajdataClient.isLoggedIn()) }
+    // 登录态走 MajdataClient 单一事实源（StateFlow）：登录二级页返回后立即生效
+    val loggedIn by MajdataClient.isLoggedInFlow.collectAsState()
     // 浏览状态
     var sortIndex by remember { mutableIntStateOf(0) }
     var searchText by remember { mutableStateOf("") }
@@ -240,10 +242,7 @@ fun MajdataScreen(
                     TextButton(
                         text = "退出 Majdata 登录",
                         onClick = {
-                            scope.launch {
-                                MajdataClient.logout()
-                                loggedIn = false
-                            }
+                            scope.launch { MajdataClient.logout() }
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )

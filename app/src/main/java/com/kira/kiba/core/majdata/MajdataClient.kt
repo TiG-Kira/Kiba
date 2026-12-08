@@ -3,6 +3,8 @@ package com.kira.kiba.core.majdata
 import android.util.Log
 import com.kira.kiba.core.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -216,6 +218,14 @@ object MajdataClient {
 
     fun isLoggedIn(): Boolean = SpUtil.getMajdataUsername().isNotBlank()
 
+    /**
+     * 登录态单一事实源：login / logout 时更新，UI collectAsState 观察。
+     * （修复：旧版 UI 用 remember 读一次 isLoggedIn，登录二级页返回后
+     * 状态不刷新，出现「已登录但界面显示未登录 / 再按提示 already logged in」。）
+     */
+    private val _isLoggedIn = MutableStateFlow(isLoggedIn())
+    val isLoggedInFlow: StateFlow<Boolean> = _isLoggedIn
+
     fun currentUsername(): String = SpUtil.getMajdataUsername()
 
     /**
@@ -248,6 +258,7 @@ object MajdataClient {
         }
         SpUtil.setMajdataUsername(username)
         SpUtil.setMajdataPassword(password)
+        _isLoggedIn.value = true
         Unit
     }
 
@@ -259,6 +270,7 @@ object MajdataClient {
         persistedCookie = ""
         SpUtil.clearMajdataCredentials()
         memoryCookies.clear()
+        _isLoggedIn.value = false
         Unit
     }
 
