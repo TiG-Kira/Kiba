@@ -1,5 +1,6 @@
 package com.kira.kiba.ui.songs
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -98,7 +99,11 @@ fun ChuniSongCard(
         )
 
         // ── 长按小菜单（共享宿主；中二无歌单 / 本地播放，只保留详情与复制两项）──
-        SongCardMenuHost(menu, includePlayAndPlaylist = false)
+        SongCardMenuHost(
+            menu,
+            includePlayAndPlaylist = false,
+            anchorRect = { cardCoords?.boundsInWindow() ?: Rect.Zero },
+        )
     }
 }
 

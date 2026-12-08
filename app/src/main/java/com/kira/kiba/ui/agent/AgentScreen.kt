@@ -1,5 +1,7 @@
 package com.kira.kiba.ui.agent
 
+import com.kira.kiba.ui.common.KibaCascadingMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -125,6 +127,7 @@ fun AgentScreen(
     onOpenSong: (songId: Int, game: String) -> Unit,
     showFunctionPopup: Boolean = false,
     onDismissFunctionPopup: () -> Unit = {},
+    functionPopupAnchor: GlassPopupAnchor? = null,
 ) {
     val context = LocalContext.current
     val agent = remember { KibaAgent(context) }
@@ -687,19 +690,31 @@ fun AgentScreen(
             // 位置仍落在 y = clearance（顶栏右侧按钮下方）；
             // OverlayCascadingListPopup 依赖 Scaffold 的 MiuixPopupHost，
             // 留在 content 内即可，renderInRootScaffold=true 负责坐标补偿。
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = clearance)
-                    .size(1.dp),
-            ) {
-                OverlayCascadingListPopup(
-                    show = showFunctionPopup,
-                    entries = functionEntries,
-                    onDismissRequest = onDismissFunctionPopup,
-                    collapseOnSelection = true,
-                )
+            // 回落分支沿用 1dp 锚点（OverlayCascadingListPopup 经根 Scaffold 弹层宿主渲染）；
+            // 玻璃分支走 KibaCascadingMenu（GlassIconDropdownMenu，内部即 GlassTransformPopup）。
+            // 玻璃弹层原地渲染、必须挂全屏宿主，绝不能放进这个 1dp 小锚点 Box。
+            if (functionPopupAnchor == null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = clearance)
+                        .size(1.dp),
+                ) {
+                    OverlayCascadingListPopup(
+                        show = showFunctionPopup,
+                        entries = functionEntries,
+                        onDismissRequest = onDismissFunctionPopup,
+                        collapseOnSelection = true,
+                    )
+                }
             }
+            KibaCascadingMenu(
+                show = showFunctionPopup,
+                onDismissRequest = onDismissFunctionPopup,
+                anchor = functionPopupAnchor,
+                entries = functionEntries,
+                collapseOnSelection = true,
+            )
         }
     }
 

@@ -1,5 +1,6 @@
 package com.kira.kiba.ui.songs
 
+import androidx.compose.ui.geometry.Rect
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -1039,7 +1040,7 @@ fun SongCard(
         )
 
         // ── 长按小菜单 + 加入歌单弹层（共享宿主统一渲染，见 SongCardMenuHost）──
-        SongCardMenuHost(menu)
+        SongCardMenuHost(menu, anchorRect = { cardCoords?.boundsInWindow() ?: Rect.Zero })
     }
 }
 

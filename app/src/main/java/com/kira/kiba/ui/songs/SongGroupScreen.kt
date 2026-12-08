@@ -1,5 +1,8 @@
 package com.kira.kiba.ui.songs
 
+import com.kira.kiba.ui.common.KibaMenuItem
+import com.kira.kiba.ui.common.KibaTopBarMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -91,6 +94,7 @@ fun SongGroupScreen(
     onChuniSongClick: (ChuniSongWithCharts) -> Unit = {},
     /** 顶栏「显示方式」按钮唤起的菜单开关（状态由 KibaMainScreen 持有）。 */
     showDisplayPicker: Boolean = false,
+    displayPickerAnchor: GlassPopupAnchor? = null,
     onDismissDisplayPicker: () -> Unit = {},
 ) {
     val gameType = remember { SpUtil.getGameType() }
@@ -174,61 +178,89 @@ fun SongGroupScreen(
                 }
             }
 
-            // ── 顶栏「显示方式」按钮的菜单锚点 ──
-            // 与 AgentScreen 的功能菜单同款接线：1dp 透明锚点钉在顶栏按钮正下方
-            // （TopEnd + 顶栏净高），OverlayListPopup 经根 Scaffold 弹层宿主渲染。
+            // ── 顶栏「显示方式」按钮的菜单 ──
+            // 玻璃分支（高级材质开）：KibaTopBarMenu（GlassTransformPopup）从顶栏按钮
+            // 形变展开，锚点由 KibaDisplayAction 的 modifier 上报；回落分支沿用 1dp
+            // 透明锚点（TopEnd + 顶栏净高），OverlayListPopup 经根 Scaffold 弹层宿主渲染。
             // 必须是 overlay，不能排进网格内容，否则会把列表整体推下去一条死带。
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = LocalTopBarClearance.current)
-                    .size(1.dp),
-            ) {
-                OverlayListPopup(
-                    show = showDisplayPicker,
-                    onDismissRequest = onDismissDisplayPicker,
-                    popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
+            val displayOptions = listOf(
+                KibaMenuItem(
+                    text = "按列表显示",
+                    icon = MiuixIcons.Sort,
+                    selected = viewMode == "list",
+                    onClick = {
+                        viewMode = "list"
+                        SpUtil.setSongGroupViewMode("list")
+                        onDismissDisplayPicker()
+                    },
+                ),
+                KibaMenuItem(
+                    text = "网格 · 3 列",
+                    icon = MiuixIcons.GridView,
+                    selected = viewMode == "grid" && gridColumns == 3,
+                    onClick = {
+                        viewMode = "grid"
+                        gridColumns = 3
+                        SpUtil.setSongGroupViewMode("grid")
+                        SpUtil.setSongGroupGridColumns(3)
+                        onDismissDisplayPicker()
+                    },
+                ),
+                KibaMenuItem(
+                    text = "网格 · 4 列",
+                    icon = MiuixIcons.GridView,
+                    selected = viewMode == "grid" && gridColumns == 4,
+                    onClick = {
+                        viewMode = "grid"
+                        gridColumns = 4
+                        SpUtil.setSongGroupViewMode("grid")
+                        SpUtil.setSongGroupGridColumns(4)
+                        onDismissDisplayPicker()
+                    },
+                ),
+            )
+            if (displayPickerAnchor == null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = LocalTopBarClearance.current)
+                        .size(1.dp),
                 ) {
-                    val options = listOf(
-                        Triple("list", 0, "按列表显示"),
-                        Triple("grid", 3, "网格 · 3 列"),
-                        Triple("grid", 4, "网格 · 4 列"),
-                    )
-                    ListPopupColumn {
-                        options.forEachIndexed { index, (mode_, columns, label) ->
-                            val isSelected = viewMode == mode_ &&
-                                (mode_ == "list" || gridColumns == columns)
-                            DropdownImpl(
-                                item = DropdownItem(
-                                    text = label,
-                                    icon = { m ->
-                                        Icon(
-                                            imageVector = if (mode_ == "grid") {
-                                                MiuixIcons.GridView
-                                            } else {
-                                                MiuixIcons.Sort
-                                            },
-                                            contentDescription = null,
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            modifier = m,
-                                        )
-                                    },
-                                ),
-                                optionSize = options.size,
-                                isSelected = isSelected,
-                                index = index,
-                                onSelectedIndexChange = {
-                                    viewMode = mode_
-                                    if (mode_ == "grid") gridColumns = columns
-                                    SpUtil.setSongGroupViewMode(mode_)
-                                    SpUtil.setSongGroupGridColumns(gridColumns)
-                                    onDismissDisplayPicker()
-                                },
-                            )
+                    OverlayListPopup(
+                        show = showDisplayPicker,
+                        onDismissRequest = onDismissDisplayPicker,
+                        popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
+                    ) {
+                        ListPopupColumn {
+                            displayOptions.forEachIndexed { index, option ->
+                                DropdownImpl(
+                                    item = DropdownItem(
+                                        text = option.text,
+                                        icon = { m ->
+                                            Icon(
+                                                imageVector = option.icon ?: MiuixIcons.Sort,
+                                                contentDescription = null,
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                modifier = m,
+                                            )
+                                        },
+                                    ),
+                                    optionSize = displayOptions.size,
+                                    isSelected = option.selected,
+                                    index = index,
+                                    onSelectedIndexChange = { option.onClick() },
+                                )
+                            }
                         }
                     }
                 }
             }
+            KibaTopBarMenu(
+                show = showDisplayPicker,
+                onDismissRequest = onDismissDisplayPicker,
+                anchor = displayPickerAnchor,
+                items = displayOptions,
+            )
         }
     }
 }

@@ -1,5 +1,9 @@
 package com.kira.kiba.ui.me
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import com.kira.kiba.ui.common.rememberGlassMenuAnchorRect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -539,6 +543,7 @@ private fun PlateItemRow(
 ) {
     // 长按菜单（与曲目页 SongCard 同款：详情 / 复制歌名 / 播放 / 加入歌单）
     val menu = rememberSongCardMenuState()
+    val menuAnchor = rememberGlassMenuAnchorRect()
     val interaction = remember { MutableInteractionSource() }
     val done = item.isDone(plate)
     // 弹层宿主必须与卡片同处一个布局节点：miuix ListPopupLayout 拿其内部隐形
@@ -548,6 +553,7 @@ private fun PlateItemRow(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { menuAnchor.rect = it.boundsInWindow() }
                 .kibaPressScale(interaction)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -602,7 +608,7 @@ private fun PlateItemRow(
                 }
             }
         }
-        SongCardMenuHost(menu)
+        SongCardMenuHost(menu, anchorRect = { menuAnchor.rect })
     }
 }
 
@@ -617,6 +623,7 @@ private fun PlateGridCell(
     // 网格格子是自拼 clickable（不是 miuix Card），按压反馈靠 kibaPressScale 补；
     // 长按菜单与列表行同款（SongCardMenuHost）
     val menu = rememberSongCardMenuState()
+    val menuAnchor = rememberGlassMenuAnchorRect()
     val interaction = remember { MutableInteractionSource() }
     // 弹层宿主必须与卡片同处一个布局节点：miuix ListPopupLayout 拿其内部隐形
     // Spacer 的「父布局节点」当 anchor，平铺在 item 里时父节点会上溯到 LazyColumn，
@@ -626,6 +633,7 @@ private fun PlateGridCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .onGloballyPositioned { menuAnchor.rect = it.boundsInWindow() }
                 .kibaPressScale(interaction)
                 .clip(RoundedCornerShape(10.dp))
                 .combinedClickable(
@@ -671,7 +679,7 @@ private fun PlateGridCell(
                 }
             }
         }
-        SongCardMenuHost(menu)
+        SongCardMenuHost(menu, anchorRect = { menuAnchor.rect })
     }
 }
 

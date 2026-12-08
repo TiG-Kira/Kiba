@@ -1,5 +1,9 @@
 package com.kira.kiba.ui.me
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import com.kira.kiba.ui.common.rememberGlassMenuAnchorRect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -519,6 +523,7 @@ private fun Best50TileCard(
     // 长按菜单（与曲目页 SongCard 同款：详情 / 复制歌名 / 播放 / 加入歌单）
     val menu = rememberSongCardMenuState()
     val interaction = remember { MutableInteractionSource() }
+    val menuAnchor = rememberGlassMenuAnchorRect()
     // 弹层宿主必须与卡片同处一个布局节点：miuix ListPopupLayout 拿其内部隐形
     // Spacer 的「父布局节点」当 anchor，平铺在 item 里时父节点会上溯到 LazyColumn，
     // 菜单就不贴卡且左缘对齐 —— 包一层 Box 让父节点 = 卡片矩形（与曲目页同款）
@@ -526,6 +531,7 @@ private fun Best50TileCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { menuAnchor.rect = it.boundsInWindow() }
                 .kibaPressScale(interaction)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -547,7 +553,7 @@ private fun Best50TileCard(
                 )
             }
         }
-        SongCardMenuHost(menu)
+        SongCardMenuHost(menu, anchorRect = { menuAnchor.rect })
     }
 }
 

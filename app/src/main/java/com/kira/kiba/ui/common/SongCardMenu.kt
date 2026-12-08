@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,16 +85,21 @@ class SongCardMenuState {
 fun rememberSongCardMenuState(): SongCardMenuState = remember { SongCardMenuState() }
 
 /**
- * 歌曲长按菜单宿主：渲染 miuix [OverlayListPopup] 小菜单 + 「加入歌单」弹层。
+ * 歌曲长按菜单宿主：玻璃分支走 GlassPopup，回落渲染 miuix [OverlayListPopup] 小菜单
+ * + 「加入歌单」弹层。
  *
  * 四项操作（与曲目页 SongCard 同款）：
  * 显示歌曲详情 / 复制歌曲名 / 播放歌曲 / 加入歌单；
  * [includePlayAndPlaylist] = false 时只保留前两项（中二节奏无本地播放与歌单）。
+ *
+ * @param anchorRect 卡片矩形（窗口坐标 boundsInWindow）；玻璃分支用它当 GlassPopup
+ *   锚点。未提供或玻璃分支未激活时回落 miuix OverlayListPopup（配色保留彩色图标）。
  */
 @Composable
 fun SongCardMenuHost(
     menu: SongCardMenuState,
     includePlayAndPlaylist: Boolean = true,
+    anchorRect: () -> Rect = { Rect.Zero },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -122,75 +129,84 @@ fun SongCardMenuHost(
         }
     }
 
-    // ── 长按小菜单（miuix OverlayListPopup）──
-    OverlayListPopup(
-        show = menu.visible,
-        onDismissRequest = { menu.visible = false },
-        popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
-    ) {
-        val actions = buildList {
-            add(
-                SongCardMenuAction(
-                    text = "显示歌曲详情",
-                    icon = MiuixIcons.Info,
-                    tint = KibaIconTint.BLUE,
-                ) {
-                    menu.visible = false
-                    menu.openDetail?.invoke()
-                }
-            )
-            add(
-                SongCardMenuAction(
-                    text = "复制歌曲名",
-                    icon = MiuixIcons.Copy,
-                    tint = KibaIconTint.CYAN,
-                ) {
-                    menu.visible = false
-                    copyTitle()
-                }
-            )
-            if (includePlayAndPlaylist) {
-                add(
-                    SongCardMenuAction(
-                        text = "播放歌曲",
-                        icon = MiuixIcons.Play,
-                        tint = KibaIconTint.GREEN,
-                    ) {
-                        menu.visible = false
-                        playSong()
-                    }
-                )
-                add(
-                    SongCardMenuAction(
-                        text = "加入歌单",
-                        icon = MiuixIcons.Add,
-                        tint = KibaIconTint.PINK,
-                    ) {
-                        menu.visible = false
-                        menu.showAddPlaylist = true
-                    }
-                )
+    // ── 长按小菜单：玻璃分支走 GlassPopup（经根全屏宿主渲染），回落 miuix OverlayListPopup ──
+    val actions = buildList {
+        add(
+            SongCardMenuAction(
+                text = "显示歌曲详情",
+                icon = MiuixIcons.Info,
+                tint = KibaIconTint.BLUE,
+            ) {
+                menu.visible = false
+                menu.openDetail?.invoke()
             }
+        )
+        add(
+            SongCardMenuAction(
+                text = "复制歌曲名",
+                icon = MiuixIcons.Copy,
+                tint = KibaIconTint.CYAN,
+            ) {
+                menu.visible = false
+                copyTitle()
+            }
+        )
+        if (includePlayAndPlaylist) {
+            add(
+                SongCardMenuAction(
+                    text = "播放歌曲",
+                    icon = MiuixIcons.Play,
+                    tint = KibaIconTint.GREEN,
+                ) {
+                    menu.visible = false
+                    playSong()
+                }
+            )
+            add(
+                SongCardMenuAction(
+                    text = "加入歌单",
+                    icon = MiuixIcons.Add,
+                    tint = KibaIconTint.PINK,
+                ) {
+                    menu.visible = false
+                    menu.showAddPlaylist = true
+                }
+            )
         }
-        ListPopupColumn {
-            actions.forEachIndexed { index, action ->
-                DropdownImpl(
-                    item = DropdownItem(
-                        text = action.text,
-                        icon = { m ->
-                            Icon(
-                                imageVector = action.icon,
-                                contentDescription = null,
-                                tint = kibaIconTint(action.tint),
-                                modifier = m,
-                            )
-                        },
-                    ),
-                    optionSize = actions.size,
-                    isSelected = false,
-                    index = index,
-                    onSelectedIndexChange = { action.onClick() },
-                )
+    }
+    if (glassControlsActive() && anchorRect() != Rect.Zero) {
+        KibaSongCardGlassMenu(
+            show = menu.visible,
+            onDismissRequest = { menu.visible = false },
+            anchorRect = anchorRect(),
+            actions = actions,
+        )
+    } else {
+        OverlayListPopup(
+            show = menu.visible,
+            onDismissRequest = { menu.visible = false },
+            popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
+        ) {
+            ListPopupColumn {
+                actions.forEachIndexed { index, action ->
+                    DropdownImpl(
+                        item = DropdownItem(
+                            text = action.text,
+                            icon = { m ->
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    tint = kibaIconTint(action.tint),
+                                    modifier = m,
+                                )
+                            },
+                        ),
+                        optionSize = actions.size,
+                        isSelected = false,
+                        index = index,
+                        onSelectedIndexChange = { action.onClick() },
+                    )
+                }
             }
         }
     }

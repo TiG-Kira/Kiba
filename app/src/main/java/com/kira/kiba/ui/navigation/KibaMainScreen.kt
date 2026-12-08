@@ -1,5 +1,8 @@
 package com.kira.kiba.ui.navigation
 
+import com.kira.kiba.ui.common.LocalKibaGlassPopupHost
+import com.kira.kiba.ui.common.kibaGlassMenuAnchor
+import com.kira.kiba.ui.common.rememberGlassMenuAnchor
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -870,6 +873,10 @@ fun KibaMainScreen() {
     // Kiba 页顶栏「功能」按钮 → 技能级联弹层（与曲目页 Sort 按钮同一套接线：
     // 顶栏只负责触发，弹层本体留在 AgentScreen 的 Scaffold content 内取 MiuixPopupHost）
     var agentShowFunctionPopup by remember { mutableStateOf(false) }
+    // 玻璃菜单锚点（4.0.4）：高级材质下顶栏按钮菜单走 GlassTransformPopup，
+    // 锚点挂在对应按钮上上报矩形；关闭时为 null，菜单走 miuix Overlay 系回落。
+    val agentFunctionAnchor = rememberGlassMenuAnchor()
+    val songGroupDisplayAnchor = rememberGlassMenuAnchor()
     // 曲库同步状态：曲目页顶栏刷新按钮用（同步中禁点；有新版直接立即更新）
     val songSyncState by SongDataSync.state.collectAsState()
     val songUpdateAvailable by SongDataSync.updateAvailable.collectAsState()
@@ -1057,6 +1064,7 @@ fun KibaMainScreen() {
                 },
                 showDisplayPicker = if (isPreview) false else songGroupShowDisplayPicker,
                 onDismissDisplayPicker = { songGroupShowDisplayPicker = false },
+                displayPickerAnchor = songGroupDisplayAnchor,
             )
             is KibaSubPage.DxConverter -> DxConverterScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.MachineUpdate -> MachineUpdateScreen(scrollBehavior = scrollBehavior)
@@ -1141,6 +1149,7 @@ fun KibaMainScreen() {
                 scrollBehavior = scrollBehavior,
                 showFunctionPopup = if (isPreview) false else agentShowFunctionPopup,
                 onDismissFunctionPopup = { agentShowFunctionPopup = false },
+                functionPopupAnchor = agentFunctionAnchor,
                 onOpenSong = { songId, game ->
                     pushPage(
                         if (game == KibaAgent.GAME_CHUNITHM) {
@@ -1298,7 +1307,9 @@ fun KibaMainScreen() {
                                       KibaSortAction { songsShowGroupPicker = true }
                                       KibaSearchAction { songsSearchTrigger++ }
                                   }
-                                  KibaTab.Agent -> KibaFunctionAction {
+                                  KibaTab.Agent -> KibaFunctionAction(
+                                      modifier = Modifier.kibaGlassMenuAnchor(agentFunctionAnchor),
+                                  ) {
                                       // 技能菜单入口与曲目页的排序 / 搜索按钮同处顶栏动作区
                                       agentShowFunctionPopup = true
                                   }
@@ -1436,7 +1447,9 @@ fun KibaMainScreen() {
                               }
                               if (sub is KibaSubPage.SongGroup) {
                                   // 分组子页「显示方式」菜单入口（列表 / 网格 3·4 列）
-                                  KibaDisplayAction { songGroupShowDisplayPicker = true }
+                                  KibaDisplayAction(
+                                      modifier = Modifier.kibaGlassMenuAnchor(songGroupDisplayAnchor),
+                                  ) { songGroupShowDisplayPicker = true }
                               }
                               if (sub is KibaSubPage.ChartDetail) {
                                   // 分享谱面详情图（保存相册 / 分享给好友）
@@ -1967,6 +1980,9 @@ fun KibaMainScreen() {
                       // 只在 LIQUID 时挂载，SOFT 不做二次录制，滚动开销与改动前一致。
                       .then(if (isLiquid) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
               ) {
+                  // 玻璃弹层宿主（KibaGlassMenus）：GlassPopup 系原地渲染，自带全窗口
+                  // 消失层与窗口坐标定位，必须挂在铺满窗口的 BoxScope 里。
+                  CompositionLocalProvider(LocalKibaGlassPopupHost provides this) {
                   val sub = subStack.lastOrNull()
                   // 页面切换动画：
                   // - 主页五个 Tab 之间：非线性横向推屏（按 index 判定方向，左侧页向左滑出 +
@@ -2086,6 +2102,7 @@ fun KibaMainScreen() {
 
                   // 后台谱面播放的控制入口在系统媒体通知（ChartPlaybackService），
                   // 应用内不再挂常驻控制条。
+                  }
               }
           }
       }

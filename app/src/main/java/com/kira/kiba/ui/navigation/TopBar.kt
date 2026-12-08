@@ -247,10 +247,14 @@ fun KibaSortAction(onClick: () -> Unit) {
     }
 }
 
-/** 顶栏「功能」按钮（glass 系，Kiba 对话页用；技能二级级联菜单入口）。 */
+/** 顶栏「功能」按钮（glass 系，Kiba 对话页用；技能二级级联菜单入口）。
+ *  [modifier] 供玻璃菜单锚点上报（Modifier.kibaGlassMenuAnchor）。 */
 @Composable
-fun KibaFunctionAction(onClick: () -> Unit) {
-    KibaActionButton(onClick = onClick) {
+fun KibaFunctionAction(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    KibaActionButton(onClick = onClick, modifier = modifier) {
         Icon(
             MiuixIcons.GridView,
             contentDescription = "功能",
@@ -259,10 +263,14 @@ fun KibaFunctionAction(onClick: () -> Unit) {
     }
 }
 
-/** 顶栏「显示方式」按钮（glass 系，曲目归类分组子页用：列表 / 网格切换菜单入口）。 */
+/** 顶栏「显示方式」按钮（glass 系，曲目归类分组子页用：列表 / 网格切换菜单入口）。
+ *  [modifier] 供玻璃菜单锚点上报（Modifier.kibaGlassMenuAnchor）。 */
 @Composable
-fun KibaDisplayAction(onClick: () -> Unit) {
-    KibaActionButton(onClick = onClick) {
+fun KibaDisplayAction(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    KibaActionButton(onClick = onClick, modifier = modifier) {
         Icon(
             MiuixIcons.GridView,
             contentDescription = "显示方式",
