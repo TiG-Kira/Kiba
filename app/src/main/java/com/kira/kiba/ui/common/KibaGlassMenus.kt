@@ -9,11 +9,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
@@ -21,9 +16,6 @@ import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
-import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 菜单类弹层的玻璃调度层（4.0.4）。
@@ -70,7 +62,14 @@ data class KibaMenuItem(
     val onClick: () -> Unit,
 )
 
-/** 顶栏按钮的级联技能菜单：玻璃分支走 GlassIconDropdownMenu（内部即 TransformPopup）。 */
+/**
+ * 顶栏按钮的级联技能菜单：玻璃分支走 GlassIconDropdownMenu（内部即 TransformPopup）。
+ *
+ * 回落内容由调用方以 [fallback] 提供（1dp 锚点 Box + OverlayCascadingListPopup）：
+ * 玻璃弹层要挂根全屏宿主、Overlay 弹层要挂页面内的小锚点，两者布局上下文不同，
+ * 只能由调用方就地组装。**决策必须收敛在本函数**——调用方不得自己再写一份
+ * `if (anchor == null) { Overlay... }`，否则 anchor 为空时两处同时渲染弹出两个菜单。
+ */
 @Composable
 fun KibaCascadingMenu(
     show: Boolean,
@@ -78,6 +77,7 @@ fun KibaCascadingMenu(
     anchor: GlassPopupAnchor?,
     entries: List<DropdownEntry>,
     collapseOnSelection: Boolean = true,
+    fallback: @Composable () -> Unit = {},
 ) {
     val host = LocalKibaGlassPopupHost.current
     if (anchor != null && host != null && glassControlsActive()) {
@@ -93,23 +93,21 @@ fun KibaCascadingMenu(
             )
         }
     } else {
-        // 回落：miuix 级联弹层（经根 Scaffold 弹层宿主渲染，由调用方的锚点 Box 定位）
-        OverlayCascadingListPopup(
-            show = show,
-            entries = entries,
-            onDismissRequest = onDismissRequest,
-            collapseOnSelection = collapseOnSelection,
-        )
+        fallback()
     }
 }
 
-/** 顶栏按钮的平铺菜单：玻璃分支走 GlassTransformPopup + GlassPopupItem。 */
+/**
+ * 顶栏按钮的平铺菜单：玻璃分支走 GlassTransformPopup + GlassPopupItem。
+ * 同 [KibaCascadingMenu]：回落由调用方以 [fallback] 提供，决策只在此处做一次。
+ */
 @Composable
 fun KibaTopBarMenu(
     show: Boolean,
     onDismissRequest: () -> Unit,
     anchor: GlassPopupAnchor?,
     items: List<KibaMenuItem>,
+    fallback: @Composable () -> Unit = {},
 ) {
     val host = LocalKibaGlassPopupHost.current
     if (anchor != null && host != null && glassControlsActive()) {
@@ -132,37 +130,7 @@ fun KibaTopBarMenu(
             }
         }
     } else {
-        // 回落：miuix OverlayListPopup + DropdownImpl（调用方的 1dp 锚点定位）
-        OverlayListPopup(
-            show = show,
-            onDismissRequest = onDismissRequest,
-            popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
-        ) {
-            ListPopupColumn {
-                items.forEachIndexed { index, item ->
-                    DropdownImpl(
-                        item = DropdownItem(
-                            text = item.text,
-                            selected = item.selected,
-                            icon = item.icon?.let { iv ->
-                                { m: Modifier ->
-                                    Icon(
-                                        imageVector = iv,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        modifier = m,
-                                    )
-                                }
-                            },
-                        ),
-                        optionSize = items.size,
-                        isSelected = item.selected,
-                        index = index,
-                        onSelectedIndexChange = { item.onClick() },
-                    )
-                }
-            }
-        }
+        fallback()
     }
 }
 

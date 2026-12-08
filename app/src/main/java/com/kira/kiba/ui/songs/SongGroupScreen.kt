@@ -219,47 +219,50 @@ fun SongGroupScreen(
                     },
                 ),
             )
-            if (displayPickerAnchor == null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = LocalTopBarClearance.current)
-                        .size(1.dp),
-                ) {
-                    OverlayListPopup(
-                        show = showDisplayPicker,
-                        onDismissRequest = onDismissDisplayPicker,
-                        popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
-                    ) {
-                        ListPopupColumn {
-                            displayOptions.forEachIndexed { index, option ->
-                                DropdownImpl(
-                                    item = DropdownItem(
-                                        text = option.text,
-                                        icon = { m ->
-                                            Icon(
-                                                imageVector = option.icon ?: MiuixIcons.Sort,
-                                                contentDescription = null,
-                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                modifier = m,
-                                            )
-                                        },
-                                    ),
-                                    optionSize = displayOptions.size,
-                                    isSelected = option.selected,
-                                    index = index,
-                                    onSelectedIndexChange = { option.onClick() },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            // 玻璃 / 回落的决策收敛在 KibaTopBarMenu 一处，这里只提供回落内容。
+            // 外面绝不能自己再写 if (anchor == null) 渲染 OverlayListPopup——两个分支
+            // 会同时弹出，屏幕叠两个「显示方式」菜单。
             KibaTopBarMenu(
                 show = showDisplayPicker,
                 onDismissRequest = onDismissDisplayPicker,
                 anchor = displayPickerAnchor,
                 items = displayOptions,
+                fallback = {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = LocalTopBarClearance.current)
+                            .size(1.dp),
+                    ) {
+                        OverlayListPopup(
+                            show = showDisplayPicker,
+                            onDismissRequest = onDismissDisplayPicker,
+                            popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
+                        ) {
+                            ListPopupColumn {
+                                displayOptions.forEachIndexed { index, option ->
+                                    DropdownImpl(
+                                        item = DropdownItem(
+                                            text = option.text,
+                                            icon = { m ->
+                                                Icon(
+                                                    imageVector = option.icon ?: MiuixIcons.Sort,
+                                                    contentDescription = null,
+                                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                    modifier = m,
+                                                )
+                                            },
+                                        ),
+                                        optionSize = displayOptions.size,
+                                        isSelected = option.selected,
+                                        index = index,
+                                        onSelectedIndexChange = { option.onClick() },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
             )
         }
     }

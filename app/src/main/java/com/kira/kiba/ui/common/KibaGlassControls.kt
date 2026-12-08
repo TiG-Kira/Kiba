@@ -35,6 +35,8 @@ import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.basic.DropdownItem
 
 /**
  * 页面级玻璃控件调度层（4.0.3）。
@@ -49,8 +51,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - 弹层（KibaGlassDialog / KibaGlassBottomSheet）内部控件维持 miuix 原样——弹层
  *   自身已是玻璃材质（用户口径：Dialog 不动）。miuix 的 GlassCard / GlassDialogButton
  *   是给玻璃表面**内部**分组用的半透明填充，不采样 backdrop，与页面级玻璃不是一回事。
- * - 偏好行（SwitchPreference / ArrowPreference / OverlaySpinnerPreference 等）没有
- *   页面级玻璃对应组件，维持原样。
+ * - 偏好行（SwitchPreference / ArrowPreference 等）维持原样；只有下拉选择行
+ *   [OverlaySpinnerPreference] 有玻璃对应组件（miuix-glass 的 GlassDropdownPreference），
+ *   见文件末尾的同名封装。
  *
  * 降级链：`LocalAdvancedMaterialEnabled` 为 false → 标准 miuix 组件；
  * 取景层缺失（预览层 / 转场快照）或运行时 shader 不支持 → 同样回落标准组件，
@@ -242,6 +245,59 @@ fun KibaTextField(
             maxLines = maxLines,
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
+        )
+    }
+}
+
+/**
+ * 下拉偏好行的玻璃调度（口径对齐 Termux Ultra 的 HyperGlass 同名封装）。
+ *
+ * miuix-glass 只提供 [GlassDropdownPreference]（items: List<String>），没有
+ * GlassSpinnerPreference；Kiba 的 18 处 OverlaySpinnerPreference 条目全是纯文本
+ * DropdownItem，因此这里做同名封装：高级材质开启（柔光玻璃+/液态玻璃）时转发
+ * GlassDropdownPreference（玻璃展开动画 + backdrop 折射），否则原样回落 miuix
+ * OverlaySpinnerPreference。
+ *
+ * 调用点只需把 import 从 `top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference`
+ * 换成 `com.kira.kiba.ui.common.OverlaySpinnerPreference`，使用方式不变。
+ *
+ * Kiba 的内容 Box 在两种材质下都注册了 miuix 取景层（KibaMainScreen 无条件
+ * `.layerBackdrop`），故 backdrop 直接传 [pageGlassBackdrop]，不需要像 Termux Ultra
+ * 在液态下传 null 兜底。
+ */
+@Composable
+fun OverlaySpinnerPreference(
+    items: List<DropdownItem>,
+    selectedIndex: Int,
+    title: String,
+    summary: String? = null,
+    modifier: Modifier = Modifier,
+    startAction: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    onSelectedIndexChange: (Int) -> Unit,
+) {
+    if (glassControlsActive()) {
+        GlassDropdownPreference(
+            items = items.map { it.text },
+            selectedIndex = selectedIndex,
+            title = title,
+            summary = summary,
+            modifier = modifier,
+            startAction = startAction,
+            enabled = enabled,
+            onSelectedIndexChange = onSelectedIndexChange,
+            backdrop = pageGlassBackdrop(),
+        )
+    } else {
+        top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference(
+            items = items,
+            selectedIndex = selectedIndex,
+            title = title,
+            summary = summary,
+            modifier = modifier,
+            startAction = startAction,
+            enabled = enabled,
+            onSelectedIndexChange = onSelectedIndexChange,
         )
     }
 }

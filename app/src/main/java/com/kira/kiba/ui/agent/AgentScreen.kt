@@ -690,30 +690,31 @@ fun AgentScreen(
             // 位置仍落在 y = clearance（顶栏右侧按钮下方）；
             // OverlayCascadingListPopup 依赖 Scaffold 的 MiuixPopupHost，
             // 留在 content 内即可，renderInRootScaffold=true 负责坐标补偿。
-            // 回落分支沿用 1dp 锚点（OverlayCascadingListPopup 经根 Scaffold 弹层宿主渲染）；
-            // 玻璃分支走 KibaCascadingMenu（GlassIconDropdownMenu，内部即 GlassTransformPopup）。
-            // 玻璃弹层原地渲染、必须挂全屏宿主，绝不能放进这个 1dp 小锚点 Box。
-            if (functionPopupAnchor == null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = clearance)
-                        .size(1.dp),
-                ) {
-                    OverlayCascadingListPopup(
-                        show = showFunctionPopup,
-                        entries = functionEntries,
-                        onDismissRequest = onDismissFunctionPopup,
-                        collapseOnSelection = true,
-                    )
-                }
-            }
+            // 玻璃 / 回落的决策收敛在 KibaCascadingMenu 一处：这里只提供回落内容
+            // （1dp 锚点 + OverlayCascadingListPopup）。绝不能在外面再写一份
+            // if (anchor == null) 渲染——否则两个分支同时弹出，屏幕叠两个菜单。
+            // 玻璃弹层原地渲染、必须挂根全屏宿主，绝不能放进这个 1dp 小锚点 Box。
             KibaCascadingMenu(
                 show = showFunctionPopup,
                 onDismissRequest = onDismissFunctionPopup,
                 anchor = functionPopupAnchor,
                 entries = functionEntries,
                 collapseOnSelection = true,
+                fallback = {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = clearance)
+                            .size(1.dp),
+                    ) {
+                        OverlayCascadingListPopup(
+                            show = showFunctionPopup,
+                            entries = functionEntries,
+                            onDismissRequest = onDismissFunctionPopup,
+                            collapseOnSelection = true,
+                        )
+                    }
+                },
             )
         }
     }
