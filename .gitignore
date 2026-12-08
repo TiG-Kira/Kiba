@@ -46,3 +46,6 @@ Thumbs.db
 
 # WorkBuddy
 .workbuddy/
+
+# 本地 UI 走查截图
+shots/

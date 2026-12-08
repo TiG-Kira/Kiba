@@ -12,6 +12,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.kira.kiba.ui.common.KibaPanel
+import com.kira.kiba.ui.common.KibaStatRow
+import com.kira.kiba.ui.common.KibaStatTile
+import com.kira.kiba.ui.theme.KibaShapes
+import com.kira.kiba.ui.theme.KibaType
+import com.kira.kiba.ui.theme.kibaHairlineColor
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -28,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
@@ -49,7 +63,6 @@ import com.kira.kiba.core.host.AppExtensions.ExtChartDetail
 import com.kira.kiba.core.host.AppExtensions.ExtChartOrigin
 import com.kira.kiba.ui.common.ChartDetailExtActions
 import com.kira.kiba.ui.common.SectionTitle
-import com.kira.kiba.ui.common.VGap
 import com.kira.kiba.ui.common.RankBadge
 import com.kira.kiba.ui.common.ComboBadge
 import com.kira.kiba.ui.common.SyncBadge
@@ -57,7 +70,6 @@ import com.kira.kiba.ui.common.difficultyColor
 import com.kira.kiba.ui.common.difficultyLabel
 import com.kira.kiba.ui.common.pageContentPadding
 import com.kira.kiba.ui.material.KibaGlassBottomSheet
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -164,10 +176,10 @@ fun ChartDetailScreen(
 
             // ── 落雪谱面预览入口（App 内 WebView，加载失败可回退浏览器）──
             item(key = "preview") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KibaPanel {
                     ArrowPreference(
-                        title = "谱面预览（落雪）",
-                        summary = "加载落雪官方谱面确认播放页，可随音乐查看每拍物量分布",
+                        title = "谱面预览",
+                        summary = "落雪官方谱面确认页，随音乐查看物量分布",
                         startAction = { PrefIcon(MiuixIcons.Play, com.kira.kiba.ui.common.KibaIconTint.GREEN) },
                         onClick = {
                             onOpenPreview(
@@ -219,10 +231,10 @@ fun ChartDetailScreen(
 
             // ── 更多信息（抽屉：失分表 / BREAK / 单曲 Rating）──
             item(key = "more") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KibaPanel {
                     ArrowPreference(
                         title = "更多信息",
-                        summary = "判定失分表 · BREAK 判定表 · 单曲 Rating 档位",
+                        summary = "判定失分表、BREAK 判定表、单曲 Rating 档位",
                         startAction = { PrefIcon(MiuixIcons.Info, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                         onClick = { showMore = true },
                     )
@@ -243,13 +255,13 @@ fun ChartDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                SectionTitle("判定失分表（Perfect / Great / Good / Miss）")
+                SectionTitle("判定失分表", trailing = "Perfect / Great / Good / Miss")
                 LossTableCard(chart = currentChart)
                 if (currentChart.notesBreak > 0) {
                     SectionTitle("BREAK 判定表")
                     BreakLossCard(chart = currentChart)
                 }
-                SectionTitle("单曲 Rating（定数 × 完成度 × 乘数）")
+                SectionTitle("单曲 Rating", trailing = "定数 × 完成度 × 乘数")
                 RatingTableCard(chart = currentChart)
                 Spacer(Modifier.height(24.dp))
             }
@@ -293,55 +305,109 @@ private fun PrefIcon(
 @Composable
 private fun ChartHeaderCard(chart: ChartEntity, song: SongDataEntity?, fitDiff: Double? = null) {
     val diffColor = difficultyColor(chart.difficultyType)
-    Card(modifier = (Modifier.fillMaxWidth())) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    // 难度色做底：本页的「身份」就是这一张谱面，颜色直接沿用游戏里的难度色，
+    // 不做二次设计（绿/黄/红/紫/白 = BASIC..Re:MASTER 的既有语义）。
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(KibaShapes.hero)
+            .background(
+                Brush.linearGradient(
+                    listOf(diffColor.copy(alpha = 0.20f), diffColor.copy(alpha = 0.03f)),
+                ),
+            )
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            // 左侧定数：整页唯一的"大数字"，字号比歌名大一档，视线先落在这里
+            Column(modifier = Modifier.width(96.dp)) {
+                Text(
+                    text = "定数",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = "${chart.ds}",
+                    style = KibaType.display.copy(fontSize = 36.sp, lineHeight = 40.sp),
+                    color = diffColor,
+                )
+                chart.oldDs?.let { old ->
+                    Text(
+                        text = when {
+                            old < chart.ds -> "原 $old ↑"
+                            old > chart.ds -> "原 $old ↓"
+                            else -> "原 $old"
+                        },
+                        style = KibaType.caption,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 DifficultyChip(
                     text = "${difficultyLabel(chart.difficultyType)} ${chart.level}",
                     color = diffColor,
                 )
-                HGap()
-                Text(
-                    text = "定数 ${chart.ds}",
-                    style = MiuixTheme.textStyles.title3,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.weight(1f))
-                chart.oldDs?.let { old ->
-                    val (arrow, color) = when {
-                        old < chart.ds -> "↑ 上调" to MiuixTheme.colorScheme.primary
-                        old > chart.ds -> "↓ 下调" to MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        else -> "· 持平" to MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    }
+                Spacer(Modifier.height(8.dp))
+                song?.let {
                     Text(
-                        text = "$arrow（原 $old）",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = color,
+                        text = it.title,
+                        style = KibaType.rowTitle.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = it.artist,
+                        style = KibaType.caption,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
             }
-            VGap(6.dp)
-            song?.let {
-                Text(
-                    text = "${it.title}　${it.artist}",
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                VGap(2.dp)
-            }
-            VGap(2.dp)
-            Text(
-                text = "相对难度：${RelativeDifficulty.display(chart.ds, fitDiff)}",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(kibaHairlineColor()),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            LabeledValue(
+                label = "相对难度",
+                value = RelativeDifficulty.display(chart.ds, fitDiff),
+                modifier = Modifier.weight(1f),
             )
-            VGap(2.dp)
-            Text(
-                text = "谱师：${chart.charter}",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            LabeledValue(
+                label = "谱师",
+                value = chart.charter.ifBlank { "—" },
+                modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+/** 主视觉底部的小字段：标签在上、值在下（值超宽省略）。 */
+@Composable
+private fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = KibaType.caption,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Text(
+            text = value,
+            style = KibaType.rowMeta,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -349,28 +415,102 @@ private fun ChartHeaderCard(chart: ChartEntity, song: SongDataEntity?, fitDiff: 
 @Composable
 private fun NotesCard(chart: ChartEntity) {
     val totalScore = totalScoreOf(chart)
-    val rows = buildList {
-        add(listOf("总", "${chart.notesTotal}"))
-        add(listOf("TAP", "${chart.notesTap}"))
-        add(listOf("HOLD", "${chart.notesHold}"))
-        add(listOf("SLIDE", "${chart.notesSlide}"))
-        if (chart.notesTouch > 0) add(listOf("TOUCH", "${chart.notesTouch}"))
-        add(listOf("BREAK", "${chart.notesBreak}"))
+    // note 构成用**堆叠条 + 图例**代替原来的两列表格：一屏就能看出这张谱是
+    // 触手多、滑条多还是 BREAK 多，比逐行读数字快得多。
+    val parts = buildList {
+        add(NotePart("TAP", chart.notesTap, NoteTapColor))
+        add(NotePart("HOLD", chart.notesHold, NoteHoldColor))
+        add(NotePart("SLIDE", chart.notesSlide, NoteSlideColor))
+        if (chart.notesTouch > 0) add(NotePart("TOUCH", chart.notesTouch, NoteTouchColor))
+        add(NotePart("BREAK", chart.notesBreak, NoteBreakColor))
     }
-    Card(modifier = (Modifier.fillMaxWidth())) {
+    val total = parts.sumOf { it.count }.coerceAtLeast(1)
+
+    KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
-            SimpleTable(
-                headers = listOf("Note 类型", "数量"),
-                weights = listOf(1f, 1f),
-                rows = rows,
-            )
-            VGap(8.dp)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = "${chart.notesTotal}",
+                    style = KibaType.statValue.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "个 note",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp)),
+            ) {
+                parts.forEach { part ->
+                    if (part.count > 0) {
+                        Box(
+                            modifier = Modifier
+                                .weight(part.count.toFloat())
+                                .fillMaxHeight()
+                                .background(part.color),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                parts.forEach { part ->
+                    NoteLegend(part)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "判定权重总分 $totalScore（TAP/TOUCH×1 + HOLD×2 + SLIDE×3 + BREAK×5）",
-                style = MiuixTheme.textStyles.footnote1,
+                style = KibaType.caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
+    }
+}
+
+private data class NotePart(val label: String, val count: Int, val color: Color)
+
+/** note 构成色（数据可视化用色，与游戏内难度色无关，避免和谱面身份色混淆）。 */
+private val NoteTapColor = Color(0xFF4C8DFF)
+private val NoteHoldColor = Color(0xFF3FBF7F)
+private val NoteSlideColor = Color(0xFFF2A93B)
+private val NoteTouchColor = Color(0xFFB27CF0)
+private val NoteBreakColor = Color(0xFFE8547E)
+
+/** 图例：色块 + 类型 + 数量。 */
+@Composable
+private fun NoteLegend(part: NotePart) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(part.color),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = part.label,
+            style = KibaType.caption,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = "${part.count}",
+            style = KibaType.caption,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -386,11 +526,11 @@ private fun LossTableCard(chart: ChartEntity) {
         LossRow("SLIDE", chart.notesSlide, 3.0, ts),
         LossRow("TOUCH", chart.notesTouch, 1.0, ts),
     )
-    Card(modifier = (Modifier.fillMaxWidth())) {
+    KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
             LossTableHeader()
             rows.forEach { row ->
-                VGap(6.dp)
+                Spacer(Modifier.height(7.dp))
                 LossTableRow(
                     label = row.label,
                     count = row.count,
@@ -400,10 +540,10 @@ private fun LossTableCard(chart: ChartEntity) {
                     miss = pct(row.weight / ts),
                 )
             }
-            VGap(8.dp)
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = "单位为达成率失分百分比；Perfect（50/100 落）无失分。",
-                style = MiuixTheme.textStyles.footnote2,
+                text = "单位：达成率失分百分比。Perfect（50/100 落）无失分。",
+                style = KibaType.caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
@@ -421,7 +561,7 @@ private fun BreakLossCard(chart: ChartEntity) {
     val ts = totalScoreOf(chart).toDouble()
     val nb = chart.notesBreak.toDouble()
     val fix = 0.01 / nb
-    Card(modifier = (Modifier.fillMaxWidth())) {
+    KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
             LossRowLine(
                 label = "50 落",
@@ -448,10 +588,10 @@ private fun BreakLossCard(chart: ChartEntity) {
                 value = pct(5.0 / ts + fix),
                 hint = "断 1 个 BREAK 的失分",
             )
-            VGap(6.dp)
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = "BREAK 每个满判定额外给 1% 达成加成（0.01/n），断掉则该加成与权重一并损失。",
-                style = MiuixTheme.textStyles.footnote2,
+                text = "BREAK 满判定额外给 1% 达成加成（0.01/n），断掉则加成与权重一并损失。",
+                style = KibaType.caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
@@ -472,17 +612,17 @@ private fun RatingTableCard(chart: ChartEntity) {
     val rows = tiers.map { (rank, achievement) ->
         listOf(rank, "${"%.1f".format(achievement)}%", "${SongRating.songRating(ds, achievement)}")
     }
-    Card(modifier = (Modifier.fillMaxWidth())) {
+    KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
             SimpleTable(
                 headers = listOf("档位", "达成率", "单曲 Rating"),
                 weights = listOf(1f, 1f, 1.2f),
                 rows = rows,
             )
-            VGap(8.dp)
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = "Rating = round(定数 × 完成度 × 乘数)，完成度封顶 100.5%（SSS+）。",
-                style = MiuixTheme.textStyles.footnote2,
+                style = KibaType.caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
@@ -492,45 +632,94 @@ private fun RatingTableCard(chart: ChartEntity) {
 @Composable
 private fun RecordCard(chart: ChartEntity, record: RecordEntity) {
     val diffColor = difficultyColor(chart.difficultyType)
-    Card(modifier = (Modifier.fillMaxWidth())) {
+    val maxDx = chart.notesTotal * 3
+    KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = "%.4f%%".format(record.achievements),
-                    style = MiuixTheme.textStyles.title1,
+                    style = KibaType.display.copy(fontSize = 34.sp, lineHeight = 38.sp),
                     color = diffColor,
                 )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "达成率",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(bottom = 5.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                // 评级 / 连击 / 同步：官方贴图，原样使用（尺寸按本行字高收一档）
+                RankBadge(rate = record.rate.ifBlank { SongRating.rankOf(record.achievements) }, height = 34.dp)
+                Spacer(Modifier.width(6.dp))
+                ComboBadge(fc = record.fc, height = 26.dp)
+                if (record.fs.isNotBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    SyncBadge(fs = record.fs, height = 26.dp)
+                }
             }
-            // 成绩的下一行：评级 / 连击 / 同步贴图 + 本曲 Rating
-            VGap(6.dp)
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RankBadge(rate = record.rate.ifBlank { SongRating.rankOf(record.achievements) })
-                HGap(6.dp)
-                ComboBadge(fc = record.fc)
-                if (record.fs.isNotBlank()) HGap(6.dp)
-                SyncBadge(fs = record.fs)
+                Text(
+                    text = "DX 分数",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "获得的本曲 Rating ${record.ra}",
-                    style = MiuixTheme.textStyles.subtitle,
-                    color = MiuixTheme.colorScheme.primary,
+                    text = "${record.dxScore} / $maxDx",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
             }
-            VGap(4.dp)
-            Text(
-                text = "单曲 Rating ${SongRating.songRating(chart.ds, record.achievements)}" +
-                    "　DX 分数 ${record.dxScore} / ${chart.notesTotal * 3}",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            Spacer(Modifier.height(6.dp))
+            MiniBar(
+                progress = if (maxDx > 0) record.dxScore.toFloat() / maxDx else 0f,
+                color = diffColor,
             )
+            Spacer(Modifier.height(14.dp))
+            KibaStatRow {
+                KibaStatTile(
+                    label = "单曲 Rating",
+                    value = "${SongRating.songRating(chart.ds, record.achievements)}",
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                KibaStatTile(
+                    label = "本曲 ra",
+                    value = "${record.ra}",
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    accent = diffColor,
+                )
+            }
         }
+    }
+}
+
+/** 细进度条：用于 DX 分数这类「占满比」展示。 */
+@Composable
+private fun MiniBar(progress: Float, color: Color) {
+    val p = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(color.copy(alpha = 0.16f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(p)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp))
+                .background(color),
+        )
     }
 }
 
 // ── 表格基础组件 ──
 
 /**
- * 轻量键值表格：表头（灰色 footnote）+ 数据行（正文色，按 weight 分列）。
+ * 轻量键值表格：表头（眉标色）+ 数据行（首列正文色，其余降一档），按 weight 分列。
  */
 @Composable
 private fun SimpleTable(
@@ -543,13 +732,13 @@ private fun SimpleTable(
             headers.forEachIndexed { i, h ->
                 Text(
                     text = h,
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = KibaType.caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.weight(weights[i]),
                 )
             }
         }
-        VGap(6.dp)
+        Spacer(Modifier.height(8.dp))
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -558,7 +747,7 @@ private fun SimpleTable(
                 row.forEachIndexed { i, cell ->
                     Text(
                         text = cell,
-                        style = MiuixTheme.textStyles.body2,
+                        style = KibaType.rowMeta,
                         color = if (i == 0) {
                             MiuixTheme.colorScheme.onSurface
                         } else {
@@ -568,7 +757,7 @@ private fun SimpleTable(
                     )
                 }
             }
-            VGap(5.dp)
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
@@ -588,38 +777,19 @@ private fun LossTableHeader() {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = "类型",
-            style = MiuixTheme.textStyles.footnote2,
+            style = KibaType.caption,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.width(52.dp),
         )
-        Text(
-            text = "Perfect",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End,
-        )
-        Text(
-            text = "Great",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End,
-        )
-        Text(
-            text = "Good",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End,
-        )
-        Text(
-            text = "Miss",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End,
-        )
+        listOf("Perfect", "Great", "Good", "Miss").forEach { head ->
+            Text(
+                text = head,
+                style = KibaType.caption,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.End,
+            )
+        }
     }
 }
 
@@ -636,13 +806,13 @@ private fun LossTableRow(
         Column(modifier = Modifier.width(52.dp)) {
             Text(
                 text = label,
-                style = MiuixTheme.textStyles.body2,
+                style = KibaType.rowMeta.copy(fontWeight = FontWeight.Medium),
                 color = MiuixTheme.colorScheme.onSurface,
             )
             if (count > 0) {
                 Text(
                     text = "×$count",
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = KibaType.caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -658,7 +828,7 @@ private fun LossTableRow(
 private fun RowScope.CellText(value: String, color: androidx.compose.ui.graphics.Color) {
     Text(
         text = value,
-        style = MiuixTheme.textStyles.footnote1,
+        style = KibaType.caption.copy(fontFeatureSettings = "tnum"),
         color = color,
         modifier = Modifier.weight(1f),
         textAlign = TextAlign.End,
@@ -668,26 +838,28 @@ private fun RowScope.CellText(value: String, color: androidx.compose.ui.graphics
 @Composable
 private fun LossRowLine(label: String, value: String, hint: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2,
+            style = KibaType.rowMeta.copy(fontWeight = FontWeight.Medium),
             color = MiuixTheme.colorScheme.onSurface,
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = value,
-                style = MiuixTheme.textStyles.subtitle,
+                style = KibaType.rowMeta.copy(fontFeatureSettings = "tnum"),
                 color = MiuixTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End,
             )
             if (hint.isNotBlank()) {
                 Text(
                     text = hint,
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = KibaType.caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     textAlign = TextAlign.End,
                 )
@@ -704,9 +876,8 @@ private fun LossRowLine(label: String, value: String, hint: String) {
 @Composable
 private fun DxTagCard(tags: List<String>, url: String?) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        // miuix Card 的 onClick 重载无 enabled 参数：url 为空时传 null 即整卡不可点击
+    KibaPanel(
+        // url 为空时整卡不可点击
         onClick = url?.let { u -> { com.kira.kiba.core.utils.BrowserJump.openUrl(context, u) } },
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -718,25 +889,23 @@ private fun DxTagCard(tags: List<String>, url: String?) {
                 tags.forEach { tag ->
                     Box(
                         modifier = Modifier
-                            .background(
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-                            )
+                            .clip(KibaShapes.chip)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
                             .padding(horizontal = 9.dp, vertical = 3.dp),
                     ) {
                         Text(
                             text = tag,
-                            style = MiuixTheme.textStyles.footnote2,
+                            style = KibaType.caption,
                             color = MiuixTheme.colorScheme.primary,
                         )
                     }
                 }
             }
             if (url != null) {
-                VGap(8.dp)
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "数据来源 DXRating · 点击查看谱面详情",
-                    style = MiuixTheme.textStyles.footnote2,
+                    style = KibaType.caption,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }

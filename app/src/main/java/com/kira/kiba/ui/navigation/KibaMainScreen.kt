@@ -228,7 +228,7 @@ val LocalSystemNavBarBottom = staticCompositionLocalOf<Dp> { 0.dp }
 val LocalNowPlayingBarInset = staticCompositionLocalOf<Dp> { 0.dp }
 
 enum class KibaTab(val title: String) {
-    Songs("曲目"),
+    Songs("曲库"),
     // 2.6.0：「听」更名为「畅听」（这页已经是歌单 / 推荐 / 下载 / Agent 歌单的完整听歌中枢）
     Listen("畅听"),
     Agent("Kiba"),

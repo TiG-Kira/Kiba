@@ -87,6 +87,11 @@ import com.kira.kiba.ui.common.CoverFrame
 import com.kira.kiba.ui.common.DifficultyChip
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.KibaIconTint
+import com.kira.kiba.ui.common.KibaPanel
+import com.kira.kiba.ui.common.KibaSongRow
+import com.kira.kiba.ui.common.difficultyShortLabel
+import com.kira.kiba.ui.theme.KibaDimens
+import com.kira.kiba.ui.theme.KibaType
 import com.kira.kiba.ui.common.ListSnapshotCache
 import com.kira.kiba.ui.common.collectAsStateCached
 import com.kira.kiba.ui.common.copyTextToClipboard
@@ -408,6 +413,7 @@ fun SongsScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = pageContentPadding(bottomExtra = songsBottomExtra),
+            // 4.0：列表主体是卡片行，行间 8dp 缝隙；与顶栏/底栏的留白走 contentPadding。
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // 刷新进度卡（置顶）：按各自状态独立渲染。
@@ -439,7 +445,7 @@ fun SongsScreen(
                     TextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = "搜索歌曲 / 别名 / ID",
+                        label = "搜索歌名 / 别名 / ID",
                         useLabelAsPlaceholder = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -456,10 +462,11 @@ fun SongsScreen(
                 if (songs.isEmpty()) {
                     item(key = "state") {
                         EmptyStateCard(
+                            icon = MiuixIcons.Music,
                             text = when {
-                                syncing -> "正在同步曲库数据…"
-                                query.isNotBlank() -> "没有找到「$query」相关的歌曲\n可换个关键词，或更新曲库后再试"
-                                else -> "曲库还是空的\n更新曲库数据后即可浏览全部歌曲"
+                                syncing -> "正在同步曲库"
+                                query.isNotBlank() -> "没有匹配「$query」的曲目"
+                                else -> "曲库为空。更新曲库后可浏览全部曲目"
                             },
                             action = if (syncing) {
                                 null
@@ -476,7 +483,7 @@ fun SongsScreen(
                                             )
                                         },
                                     ) {
-                                        Text(text = "立即更新曲库")
+                                        Text(text = "更新曲库")
                                     }
                                 }
                             },
@@ -494,6 +501,14 @@ fun SongsScreen(
                         )
                     }
                 } else {
+                    if (sortedSongs.isNotEmpty()) {
+                        item(key = "list_summary") {
+                            ListSummaryRow(
+                                count = sortedSongs.size,
+                                trailing = sortMode.label.substringBefore("（"),
+                            )
+                        }
+                    }
                     items(items = sortedSongs, key = { it.songData.id }) { song ->
                         SongCard(song = song, onClick = { onSongClick(song) })
                     }
@@ -503,10 +518,11 @@ fun SongsScreen(
                 if (chuniNormalSongs.isEmpty() && chuniWeSongs.isEmpty()) {
                     item(key = "chuni_state") {
                         EmptyStateCard(
+                            icon = MiuixIcons.Music,
                             text = when {
-                                chuniSyncing -> "正在同步中二节奏曲库…"
-                                query.isNotBlank() -> "没有找到「$query」相关的中二节奏歌曲"
-                                else -> "中二节奏曲库还是空的\n同步后即可浏览全部歌曲"
+                                chuniSyncing -> "正在同步中二节奏曲库"
+                                query.isNotBlank() -> "没有匹配「$query」的中二曲目"
+                                else -> "中二节奏曲库为空。同步后可浏览全部曲目"
                             },
                             action = if (chuniSyncing) {
                                 null
@@ -518,7 +534,7 @@ fun SongsScreen(
                                             KibaState.refreshAllSongData(context, showProgress = true)
                                         },
                                     ) {
-                                        Text(text = "同步中二节奏曲库")
+                                        Text(text = "同步曲库")
                                     }
                                 }
                             },
@@ -534,12 +550,18 @@ fun SongsScreen(
                         )
                     }
                 } else {
+                    item(key = "list_summary") {
+                        ListSummaryRow(
+                            count = chuniNormalSongs.size + chuniWeSongs.size,
+                            trailing = sortMode.label.substringBefore("（"),
+                        )
+                    }
                     items(items = chuniNormalSongs, key = { it.song.id }) { song ->
                         ChuniSongCard(song = song, onClick = { onChuniSongClick(song) })
                     }
                     if (chuniWeSongs.isNotEmpty()) {
                         item(key = "we_title") {
-                            SectionTitle("World's End（${chuniWeSongs.size}）")
+                            SectionTitle("World's End", trailing = "${chuniWeSongs.size} 首")
                         }
                         items(items = chuniWeSongs, key = { it.song.id }) { song ->
                             ChuniSongCard(song = song, onClick = { onChuniSongClick(song) })
@@ -556,7 +578,7 @@ fun SongsScreen(
         KibaGlassDialog(
             show = true,
             title = "排序与归类",
-            summary = "排序对舞萌 / 中二节奏同时生效；按版本归类时分组从新版本排到旧版本",
+            summary = "排序对两个游戏同时生效。按版本归类时，分组由新到旧排列。",
             onDismissRequest = onDismissGroupPicker,
         ) {
             Column(
@@ -566,7 +588,7 @@ fun SongsScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "排序方式（两游戏通用）",
+                    text = "排序",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.primary,
                 )
@@ -587,11 +609,7 @@ fun SongsScreen(
 
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (gameType == GameType.CHUNITHM) {
-                        "归类方式（中二节奏：按版本）"
-                    } else {
-                        "归类方式（舞萌：版本 / 谱师 / 曲师）"
-                    },
+                    text = if (gameType == GameType.CHUNITHM) "归类 · 按版本" else "归类 · 版本 / 谱师 / 曲师",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.primary,
                 )
@@ -616,7 +634,8 @@ fun SongsScreen(
 /**
  * 归类分组入口卡（两个游戏共用）：版本名 / 谱师名 + 曲目数 + 右箭头。
  *
- * 抽出来是因为舞萌与中二两条渲染分支长得一模一样，之前各抄一份容易改一边忘一边。
+ * 4.0 起不再套 BasicComponent：分组名是主信息、曲目数降为行尾附注，
+ * 右边一支细箭头提示「可进入」——比「标题 + 副标题两行」更省高度。
  */
 @Composable
 private fun SongGroupCard(
@@ -624,21 +643,60 @@ private fun SongGroupCard(
     count: Int,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick,
-        pressFeedbackType = PressFeedbackType.Sink,
+    KibaPanel(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 10.dp, top = 13.dp, bottom = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = name,
+                style = KibaType.rowTitle,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "$count 首",
+                style = KibaType.caption,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                MiuixIcons.ChevronForward,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 列表概览行：左「共 N 首」、右「当前排序」。
+ *
+ * 排序状态原来只在弹层里可见，改完排序回到列表没有任何回执；这一行把它常驻在列表顶部，
+ * 既是计数也是当前视图状态的说明。
+ */
+@Composable
+private fun ListSummaryRow(count: Int, trailing: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicComponent(
-            title = name,
-            summary = "$count 首",
-            endActions = {
-                Icon(
-                    MiuixIcons.ChevronForward,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            },
+        Text(
+            text = "$count 首",
+            style = KibaType.caption,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = trailing,
+            style = KibaType.caption,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
         )
     }
 }
@@ -914,10 +972,11 @@ private fun SyncProgressBar(progress: Float?) {
 }
 
 /**
- * 歌曲卡片：封面 + 标题（SD/DX 贴图跟在标题后，放不下自动换到下一行）+ 副标题（曲师 · 分类）+ 各难度等级。
+ * 歌曲行（4.0）：封面 + 歌名（SD/DX 贴图跟在标题后）+ 曲师 · 流派 + 各难度等级。
  *
- * 标题行的换行策略：FlowRow 承载「歌名 + SD/DX 贴图」，歌名占满一行或剩余空间放不下贴图时，
- * 贴图自动落到标题下一行；贴图与歌名垂直居中对齐。
+ * 排布从「一卡一首」改为**扁平行 + 发丝线**（见 [KibaSongRow]），一屏多放两三首；
+ * 封面流派描边、SD/DX 贴图、难度等级徽章全部沿用原素材，只压缩了徽章里的难度名
+ * （MASTER → MAS，颜色不变，舞萌玩家按色认档）。
  *
  * 交互：单击进歌曲详情；**长按弹出 miuix 小菜单**（[OverlayListPopup]，非 dialog）——
  * 显示歌曲详情 / 复制歌曲名 / 播放歌曲 / 加入歌单。
@@ -930,7 +989,7 @@ fun SongCard(
     modifier: Modifier = Modifier,
 ) {
     val menu = rememberSongCardMenuState()
-    // 展开式转场来源：记住卡片自身的窗口矩形，点击时上报给 pushPage 消费（高级动画闸门另控）
+    // 展开式转场来源：记住行自身的窗口矩形，点击时上报给 pushPage 消费（高级动画闸门另控）
     var cardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val openDetail = {
         cardCoords?.let { PageTransitionSource.offer(it.boundsInWindow()) }
@@ -938,80 +997,46 @@ fun SongCard(
     }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // 按压缩放 + 单击 / 长按共用一个 interactionSource（miuix Card 的 onClick
-        // 只有单击语义，长按必须自带 combinedClickable；Sink 反馈用 kibaPressScale 补）
-        val interaction = remember { MutableInteractionSource() }
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { cardCoords = it }
-                .kibaPressScale(interaction)
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = openDetail,
-                    onLongClick = {
-                        menu.show(song.songData.id, song.songData.title) { openDetail() }
-                    },
-                ),
-        ) {
-            BasicComponent(
-                startAction = {
-                    CoverFrame(
-                        songId = song.songData.id,
-                        imageUrl = song.songData.imageUrl,
-                        genre = song.songData.genre,
-                        size = 64.dp,
-                    )
-                },
-                bottomAction = {
-                    // 各难度等级，放在副标题下方；FlowRow 保证放不下时自动换行
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        song.charts.sortedBy { it.difficultyType.ordinal }.forEach { chart ->
-                            DifficultyChip(
-                                text = "${difficultyLabel(chart.difficultyType)} ${chart.level}",
-                                color = difficultyColor(chart.difficultyType),
-                            )
-                        }
-                    }
-                },
-            ) {
-                // ── 标题行：歌名 + SD/DX 贴图（样式对齐 miuix BasicComponent 默认 title）──
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = song.songData.title,
-                        fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onBackground,
-                    )
-                    ChartTypeChip(
-                        type = song.songData.type,
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
-                }
-                // 副标题：曲师 · 分类（样式对齐 miuix BasicComponent 默认 summary）
-                Text(
-                    text = buildString {
-                        // 曲师 = 歌曲艺术家（artist），不是谱师（charter）；直接展示名字不加前缀
-                        val artist = song.songData.artist.takeIf { it.isNotBlank() && it != "-" }
-                        if (artist != null) {
-                            append(artist)
-                            append(" · ")
-                        }
-                        append(song.songData.genre)
-                    },
-                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        KibaSongRow(
+            cover = {
+                CoverFrame(
+                    songId = song.songData.id,
+                    imageUrl = song.songData.imageUrl,
+                    genre = song.songData.genre,
+                    size = KibaDimens.coverRow,
                 )
-            }
-        }
+            },
+            title = song.songData.title,
+            trailing = { ChartTypeChip(type = song.songData.type) },
+            meta = buildString {
+                // 曲师 = 歌曲艺术家（artist），不是谱师（charter）；直接展示名字不加前缀
+                val artist = song.songData.artist.takeIf { it.isNotBlank() && it != "-" }
+                if (artist != null) {
+                    append(artist)
+                    append(" · ")
+                }
+                append(song.songData.genre)
+            },
+            chips = {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    song.charts.sortedBy { it.difficultyType.ordinal }.forEach { chart ->
+                        DifficultyChip(
+                            text = "${difficultyShortLabel(chart.difficultyType)} ${chart.level}",
+                            color = difficultyColor(chart.difficultyType),
+                        )
+                    }
+                }
+            },
+            onClick = openDetail,
+            onLongClick = {
+                menu.show(song.songData.id, song.songData.title) { openDetail() }
+            },
+            onPositioned = { cardCoords = it },
+        )
 
         // ── 长按小菜单 + 加入歌单弹层（共享宿主统一渲染，见 SongCardMenuHost）──
         SongCardMenuHost(menu)

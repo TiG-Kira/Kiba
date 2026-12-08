@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -146,6 +147,10 @@ fun LiquidNavigationBar(
         if (isLightTheme) Color(0xFFFAFAFA).copy(0.3f) else Color(0xFF121212).copy(0.3f)
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val density = LocalDensity.current
+    // 切页触感：抬手提交时给一下短促的 clock tick，和视觉上的液滴吸附对齐。
+    // 用 View 的 HapticFeedbackConstants 而不是 Compose 的 HapticFeedbackType——
+    // 后者的常量集合随版本变动，CLOCK_TICK 在 API 21+ 稳定可用。
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val tabsBackdrop = rememberLayerBackdrop()
     // 保留 State 对象本身：回调 lambda 在 remember 里构造，捕获解包值会读到旧 index / 旧回调
@@ -193,7 +198,12 @@ fun LiquidNavigationBar(
     fun commitSelection(target: Int) {
         val index = target.fastCoerceIn(0, items.size - 1)
         lastAnimatedState.intValue = index
-        if (index != latestSelectedIndexState.value) latestOnSelectState.value(index)
+        if (index != latestSelectedIndexState.value) {
+            runCatching {
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            }
+            latestOnSelectState.value(index)
+        }
     }
 
     val panelOffsetState = remember(density) {
@@ -754,7 +764,7 @@ private fun TabContent(
             Image(
                 painter = item.iconPainter,
                 contentDescription = item.contentDescription ?: item.label,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(26.dp),
                 colorFilter = ColorFilter.tint(tint),
             )
         } else {
@@ -762,14 +772,15 @@ private fun TabContent(
                 imageVector = item.icon,
                 contentDescription = item.contentDescription ?: item.label,
                 tint = tint,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
         if (item.label != null) {
             Text(
                 text = item.label,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 lineHeight = 12.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                 color = tint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -36,13 +36,13 @@ enum class MaterialFamily(val label: String, val summary: String) {
     /** 液态：胶囊形体、强折射 + 色散、边缘高光锐利，接近水滴 / 厚玻璃。 */
     LIQUID(
         label = "液态玻璃",
-        summary = "强透镜折射 + 边缘高光 + 色散，胶囊形体（Kyant0/AndroidLiquidGlass demo 口径）",
+        summary = "强透镜折射 + 边缘高光 + 色散",
     ),
 
     /** 柔光：折射收敛、补光更亮、光带更宽，接近磨砂柔光玻璃（默认）。 */
     SOFT(
         label = "柔光玻璃+",
-        summary = "miuix-glass 柔光取景，折射收敛、滚动最稳（默认）",
+        summary = "柔光取景，滚动最稳",
     ),
     ;
 

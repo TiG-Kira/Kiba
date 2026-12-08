@@ -40,6 +40,9 @@ import com.kira.kiba.ui.navigation.LocalNavBarBottomPadding
 import com.kira.kiba.ui.navigation.LocalNowPlayingBarInset
 import com.kira.kiba.ui.navigation.LocalSystemNavBarBottom
 import com.kira.kiba.ui.navigation.LocalTopBarClearance
+import com.kira.kiba.ui.theme.KibaDimens
+import com.kira.kiba.ui.theme.KibaShapes
+import com.kira.kiba.ui.theme.KibaType
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -51,18 +54,21 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Kiba 页面通用组件：全部走 miuix 规范（Card / BasicComponent / 官方配色字段）。
  */
 
-/** 分组小标题（miuix 设置页风格，置于 Card 上方）。 */
+/**
+ * 分组小标题（4.0 眉标）：左侧主色短竖条 + 11sp 眉标文字，置于卡片上方。
+ *
+ * 全项目 80+ 处调用点都走这里——改一次版式，所有页面同步换肤。
+ * 具体实现见 [KibaGroupHeader]（竖条 + 字阶 token 的单一事实来源）。
+ *
+ * @param trailing 行尾附注（条目数 / 当前档位），右对齐、同色降一档
+ */
 @Composable
 fun SectionTitle(
     text: String,
     modifier: Modifier = Modifier,
+    trailing: String? = null,
 ) {
-    Text(
-        text = text,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp),
-    )
+    KibaGroupHeader(text = text, modifier = modifier, trailing = trailing)
 }
 
 /**
@@ -303,7 +309,7 @@ fun ChartTypeChip(type: String, modifier: Modifier = Modifier) {
 
 /**
  * 详情页信息列表行：标签在左（次要色）、值在右（主色）。
- * 用于歌曲详情的 ID / BPM / 流派 / 版本等键值对展示（替代原来的 tag 堆叠）。
+ * 行高按 48dp 热区收口，纵向 11dp——比原版松一点，屏幕阅读时不容易串行。
  */
 @Composable
 fun InfoRow(
@@ -314,46 +320,67 @@ fun InfoRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = KibaDimens.gutter, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2,
+            style = KibaType.rowMeta,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = value,
-            style = MiuixTheme.textStyles.body2,
+            style = KibaType.rowMeta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
             color = MiuixTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,
         )
     }
 }
 
-/** 空状态卡片（数据未就绪时引导用户）。 */
+/**
+ * 空状态卡：一句主文 + 可选图标 + 可选动作。
+ *
+ * 4.0 起多给了一个 [icon] 槽位（默认不画）——「曲库为空」这类状态如果只有一行灰字，
+ * 在整屏留白里几乎没有存在感；一颗降饱和的语义图标能把视线先拉过来。
+ * 文案仍然由调用方给（各页语境不同，不在这里造统一话术）。
+ */
 @Composable
 fun EmptyStateCard(
     text: String,
     modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Card(modifier = (modifier.fillMaxWidth())) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = KibaDimens.radiusCard,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 28.dp, horizontal = 20.dp),
+                .padding(vertical = 30.dp, horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (icon != null) {
+                // 图标压到 20% 透明度：它是「这里暂时没东西」的视觉锚点，不是主角
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f),
+                    modifier = Modifier.size(30.dp),
+                )
+            }
             Text(
                 text = text,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
+                lineHeight = 20.sp,
             )
             if (action != null) {
+                Spacer(Modifier.height(2.dp))
                 Row(horizontalArrangement = Arrangement.Center) { action() }
             }
         }
@@ -377,14 +404,14 @@ fun InfoPill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .background(
-                MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                RoundedCornerShape(6.dp),
+                MiuixTheme.colorScheme.onSurface.copy(alpha = 0.055f),
+                KibaShapes.chip,
             )
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = KibaDimens.s, vertical = 3.dp),
     ) {
         Text(
             text = text,
-            style = MiuixTheme.textStyles.footnote2,
+            style = KibaType.caption,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
@@ -393,20 +420,24 @@ fun InfoPill(text: String, modifier: Modifier = Modifier) {
 /**
  * 「未游玩 / 未达成」灰色小标记：无成绩或未满足牌子条件的谱面在列表右侧的占位，
  * 与官方贴图徽章（RankBadge / ComboBadge / SyncBadge）左右呼应。
+ *
+ * 4.0 起改成**描边 pill**（原来是与 InfoPill 同款的实心灰），
+ * 视觉上与「有成绩」的实心贴图区分开：描边 = 空位，实心 = 有货。
  */
 @Composable
 fun UnplayedPill(text: String = "未达成") {
     Box(
         modifier = Modifier
-            .background(
-                MiuixTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                RoundedCornerShape(6.dp),
+            .border(
+                width = 1.dp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                shape = KibaShapes.chip,
             )
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = KibaDimens.s, vertical = 2.dp),
     ) {
         Text(
             text = text,
-            style = MiuixTheme.textStyles.footnote2,
+            style = KibaType.caption,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }

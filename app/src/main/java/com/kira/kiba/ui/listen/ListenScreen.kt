@@ -339,7 +339,7 @@ fun ListenScreen(
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = if (downloads.isEmpty()) "播放页里可以下载正在听的乐曲"
+                                text = if (downloads.isEmpty()) "在播放页下载当前曲目"
                                 else "已下载 ${downloads.size} 首 · 点击试听或删除",
                                 style = MiuixTheme.textStyles.footnote2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,9 @@ import com.kira.kiba.core.utils.BrowserJump
 import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.core.utils.CacheCleaner
 import com.kira.kiba.core.utils.DeviceGrade
+import com.kira.kiba.ui.common.KibaPanel
+import com.kira.kiba.ui.common.KibaStatRow
+import com.kira.kiba.ui.common.KibaStatTile
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
 import com.kira.kiba.ui.material.restartMainActivity
@@ -145,10 +149,45 @@ fun SettingsScreen(
             contentPadding = pageContentPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // ── 概览：三块关键状态（版本 / 当前材质 / 设备评分）──
+            // 原来这些数字散落在各个 preference 的副标题里，进设置页第一眼看不到「我现在跑在什么档位」。
+            // 概览行只读，不承担交互——要改哪一项，下面各自有开关。
+            item(key = "overview") {
+                KibaPanel {
+                    KibaStatRow(modifier = Modifier.padding(14.dp)) {
+                        KibaStatTile(
+                            label = "版本",
+                            value = BuildConfig.VERSION_NAME,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        KibaStatTile(
+                            label = "材质",
+                            value = if (advancedOn) MaterialFamily.of(materialFamily).label else "标准",
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        KibaStatTile(
+                            label = "设备评分",
+                            value = "${SpUtil.getDeviceScore()}",
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            accent = if (passes) null else MiuixTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
             // ── 外观 ──
-            item(key = "appearance_title") { SectionTitle("外观") }
+            item(key = "appearance_title") {
+                SectionTitle(
+                    text = "外观",
+                    trailing = when (themeMode) {
+                        KibaState.ThemeMode.System -> "跟随系统"
+                        KibaState.ThemeMode.Light -> "浅色"
+                        KibaState.ThemeMode.Dark -> "深色"
+                    },
+                )
+            }
             item(key = "appearance_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     OverlaySpinnerPreference(
                         items = listOf(
                             DropdownItem(text = "跟随系统"),
@@ -179,9 +218,9 @@ fun SettingsScreen(
                     ArrowPreference(
                         title = "自定义头像",
                         summary = if (customAvatar.hasImage) {
-                            "已设置 · 账户页右上角显示自定义图（点击更换或恢复默认）"
+                            "已设置 · 显示在账户页右上角"
                         } else {
-                            "当前为默认头像 · 点击上传并裁切（1:1）"
+                            "未设置 · 上传并裁切为 1:1"
                         },
                         startAction = { PrefIcon(MiuixIcons.Image, com.kira.kiba.ui.common.KibaIconTint.CYAN) },
                         onClick = onOpenAvatarCrop,
@@ -192,14 +231,14 @@ fun SettingsScreen(
             // ── 材质与特效 ──
             // 组名不再叫「真·高级材质」：这一组里除了那个开关，还包含设备评分与材质风格，
             // 用总开关的名字当组名会让「评分」「风格」看起来像是它的子项。
-            item(key = "material_title") { SectionTitle("材质与特效") }
+            item(key = "material_title") { SectionTitle("材质", trailing = if (advancedOn) MaterialFamily.of(materialFamily).label else "标准") }
             item(key = "material_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     // 摘要只留一句引导：分数 / 档位 / 六项明细 / 重新评分都在独立页面里，
                     // 挤在 preference 副标题的三行小字里既看不清也不好点。
                     ArrowPreference(
                         title = "设备性能评分",
-                        summary = "点击了解设备性能",
+                        summary = "决定高级材质与转场动画的可用档位",
                         startAction = { PrefIcon(MiuixIcons.MemoryFunction, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
                         onClick = onOpenDeviceScore,
                     )
@@ -213,10 +252,10 @@ fun SettingsScreen(
                         },
                         title = "启用真·高级材质",
                         summary = when {
-                            !passes -> "设备评分不足 ${DeviceGrade.PASS_SCORE} 分，暂不可用"
+                            !passes -> "设备评分低于 ${DeviceGrade.PASS_SCORE}，不可用"
                             advancedOn ->
-                                "已开启 · ${MaterialFamily.of(materialFamily).label}（弹层为玻璃材质）"
-                            else -> "已关闭 · 沿用标准 miuix 质感"
+                                "已开启 · ${MaterialFamily.of(materialFamily).label}"
+                            else -> "已关闭 · 使用标准 miuix 质感"
                         },
                         enabled = passes,
                         startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
@@ -246,7 +285,7 @@ fun SettingsScreen(
             // ── Agent ──
             item(key = "agent_title") { SectionTitle("Agent") }
             item(key = "agent_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     SwitchPreference(
                         checked = llmOn,
                         onCheckedChange = {
@@ -255,9 +294,9 @@ fun SettingsScreen(
                         },
                         title = "启用 LLM 对话",
                         summary = if (llmOn) {
-                            "Agent 优先调用配置的模型回答开放问题"
+                            "开放问题交由模型回答"
                         } else {
-                            "Agent 仅使用本地逻辑与网页搜索"
+                            "仅本地逻辑与网页搜索"
                         },
                         startAction = { PrefIcon(MiuixIcons.Messages, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                     )
@@ -266,7 +305,7 @@ fun SettingsScreen(
                         summary = if (llmOn) {
                             "${SpUtil.getLlmBaseUrl()} · ${SpUtil.getLlmModel()}"
                         } else {
-                            "配置任意 OpenAI 兼容端点（官方 / 中转 / 本地 ollama）"
+                            "OpenAI 兼容端点：官方 / 中转 / 本地"
                         },
                         startAction = { PrefIcon(MiuixIcons.AiScan, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                         onClick = onOpenLlmConfig,
@@ -279,9 +318,9 @@ fun SettingsScreen(
                             val n = SpUtil.getAgentMemoryCount()
                             when {
                                 !SpUtil.isAgentMemoryEnabled() ->
-                                    if (n > 0) "已关闭 · 保留 $n 条（点击编辑）" else "已关闭（点击开启或编辑）"
-                                n > 0 -> "已记住 $n 条 · 说「记住…」时 Agent 会自动保存（点击编辑）"
-                                else -> "跨会话记住你的偏好与要求 · 点击添加"
+                                    if (n > 0) "已关闭 · 保留 $n 条" else "已关闭"
+                                n > 0 -> "已记住 $n 条"
+                                else -> "跨会话记录偏好与要求"
                             }
                         },
                         startAction = { PrefIcon(MiuixIcons.Notes, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
@@ -299,8 +338,7 @@ fun SettingsScreen(
                         // 实际行为：进「畅听」时比对上次生成时间，过期就**追加一张新歌单**，
                         // 旧歌单原样留在历史里（3.0 起是历史存档，不再覆盖）。
                         // 没配 LLM 时不会触发，所以一并写进摘要，免得用户以为设置失效。
-                        summary = "进「畅听」时若距上次生成超过 $agentInterval 小时，" +
-                            "自动追加一张新歌单（旧的保留）；需先启用模型配置",
+                        summary = "距上次生成超过 $agentInterval 小时时，进入畅听页追加一张新歌单",
                         startAction = { PrefIcon(MiuixIcons.Refresh, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                         onSelectedIndexChange = { idx ->
                             val hours = intervalOptions.getOrElse(idx) { 24 }
@@ -314,9 +352,9 @@ fun SettingsScreen(
             // ── 查分器工具 ──
             // ── 查分器数据源 ──
             // 两个游戏各选一个源，互不影响（例如舞萌用水鱼、中二用落雪）。
-            item(key = "source_title") { SectionTitle("查分器数据源") }
+            item(key = "source_title") { SectionTitle("成绩源") }
             item(key = "source_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     // 本地扩展宿主：常规源之后可能追加扩展源选项（无扩展注册时为空，行为不变）
                     // 必须在此收集直连账户版本号：选完扩展源后插件推版本号，本 item 立即重组刷新
                     // spinner / summary——否则 maimaiSource 本来就是水鱼时没有任何状态变化，
@@ -395,7 +433,7 @@ fun SettingsScreen(
             // ── 数据 ──
             item(key = "data_title") { SectionTitle("数据") }
             item(key = "data_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                 ArrowPreference(
                     title = "自定义封面源",
                     summary = coverSource.ifBlank { "使用内置候选链（水鱼 CDN + 官网镜像）" }
@@ -424,16 +462,16 @@ fun SettingsScreen(
                             when {
                                 maimaiBusy -> when (val s = syncState) {
                                     is SongDataSync.SyncState.Downloading ->
-                                        "正在下载舞萌曲库 ${s.received / 1024} / ${s.total / 1024} KB"
-                                    else -> "正在检查舞萌曲库更新…"
+                                        "下载中 ${s.received / 1024} / ${s.total / 1024} KB"
+                                    else -> "正在检查更新"
                                 }
-                                chuniBusy -> "正在同步中二节奏曲库…"
+                                chuniBusy -> "正在同步中二曲库"
                                 syncState is SongDataSync.SyncState.Failed ->
-                                    "舞萌更新失败：${(syncState as SongDataSync.SyncState.Failed).message}（点击重试）"
+                                    "更新失败：${(syncState as SongDataSync.SyncState.Failed).message}"
                                 chuniSyncState is ChuniSongSync.SyncState.Failed ->
-                                    "中二更新失败：${(chuniSyncState as ChuniSongSync.SyncState.Failed).message}（点击重试）"
-                                updateAvailable != null -> "发现舞萌新版本 $updateAvailable，点击同时更新两个游戏"
-                                else -> "点击同时更新舞萌与中二节奏的曲库"
+                                    "中二更新失败：${(chuniSyncState as ChuniSongSync.SyncState.Failed).message}"
+                                updateAvailable != null -> "发现新版本 $updateAvailable"
+                                else -> "同时更新两个游戏的曲库"
                             }
                         )
                     },
@@ -451,7 +489,7 @@ fun SettingsScreen(
                     summary = when {
                         clearingCovers -> "正在清理…"
                         coverCacheMsg != null -> coverCacheMsg
-                        else -> "清空歌曲封面与分享图缓存，并删除 Agent 歌单已不再引用的历史封面；清理后离线封面需重新联网加载"
+                        else -> "清空封面与分享图缓存，离线时需重新联网加载"
                     },
                     startAction = { PrefIcon(MiuixIcons.Clear, com.kira.kiba.ui.common.KibaIconTint.RED) },
                     onClick = {
@@ -467,8 +505,8 @@ fun SettingsScreen(
                     summary = when {
                         clearingNet -> "正在清除…"
                         netCacheMsg != null -> netCacheMsg
-                        else -> "清除 majdata 会话与内置浏览器（WebView）的全部 Cookie 和缓存；" +
-                            "用于解决 majdata 提示 already logged in 等顽固登录问题，清除后需重新登录 majdata"
+                        else -> "清除 majdata 会话与内置浏览器的 Cookie、缓存" +
+                            "，用于处理 already logged in 这类登录残留"
                     },
                     startAction = { PrefIcon(MiuixIcons.Clear, com.kira.kiba.ui.common.KibaIconTint.RED) },
                     onClick = {
@@ -519,10 +557,10 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     ArrowPreference(
                         title = "导入插件",
-                        summary = "选择插件包（.zip）进行安装；安装成功或失败均有提示",
+                        summary = "选择 .zip 插件包",
                         startAction = { PrefIcon(MiuixIcons.Add, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                         onClick = {
                             pluginPicker.launch(
@@ -566,7 +604,7 @@ fun SettingsScreen(
                     if (plugins.isEmpty()) {
                         ArrowPreference(
                             title = "暂无已安装的插件",
-                            summary = "插件由独立包提供，点击上方「导入插件」安装",
+                            summary = "通过上方「导入插件」安装",
                             enabled = false,
                             startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                         )
@@ -577,7 +615,7 @@ fun SettingsScreen(
             // ── 关于 ──
             item(key = "about_title") { SectionTitle("关于") }
             item(key = "about_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     ArrowPreference(
                         title = "关于 Kiba",
                         summary = "版本 ${BuildConfig.VERSION_NAME}",
@@ -612,7 +650,7 @@ fun SettingsScreen(
         KibaGlassDialog(
             show = true,
             title = "卸载插件",
-            summary = "将从 Kiba 中移除「$name」，其全部数据（启用状态、激活信息、协议配置）一并删除。此操作不可撤销。",
+            summary = "移除「$name」，其启用状态、激活信息与协议配置一并删除，不可撤销。",
             onDismissRequest = { pendingDelete = null },
         ) {
             Row(
@@ -641,9 +679,8 @@ fun SettingsScreen(
         KibaGlassDialog(
             show = true,
             title = "清理图片缓存",
-            summary = "将清空已缓存的歌曲封面与分享图（内存 + 磁盘），" +
-                "并删除 Agent 歌单里已不再被引用的历史封面（正在使用的歌单封面不受影响）。" +
-                "自动清理永远不会清除图片缓存；手动清理后，离线时封面需重新联网加载。",
+            summary = "清空已缓存的歌曲封面与分享图（内存 + 磁盘），并删除 Agent 歌单不再引用的历史封面。" +
+                "正在使用的歌单封面不受影响；清理后离线时封面需重新联网加载。",
             onDismissRequest = { showCoverClearConfirm = false },
         ) {
             Row(
@@ -681,10 +718,8 @@ fun SettingsScreen(
         KibaGlassDialog(
             show = true,
             title = "清除网络缓存",
-            summary = "将清除 majdata 的登录会话，以及内置浏览器（WebView）的全部 Cookie、" +
-                "网页缓存与 DOM 存储。majdata 网页预览、Agent 浏览、扫码导入等的登录态会一并退出，" +
-                "清除后需重新登录 majdata；不影响歌曲封面等离线缓存。" +
-                "建议仅在遇到 already logged in 等顽固登录问题时使用。",
+            summary = "清除 majdata 登录会话，以及内置浏览器的 Cookie、网页缓存与 DOM 存储。" +
+                "网页预览、Agent 浏览、扫码导入的登录态会一并退出；不影响歌曲封面等离线缓存。",
             onDismissRequest = { showNetClearConfirm = false },
         ) {
             Row(
@@ -761,9 +796,8 @@ private fun CoverSourceDialog(
     KibaGlassDialog(
         show = true,
         title = "自定义封面源",
-        summary = "指定一个自建的封面图床前缀来替换默认图源。" +
-            "填入后 Kiba 会优先用「前缀 + 封面文件名」取图，" +
-            "例：https://your-mirror/maimai-mobile/img/Music/ 。留空则使用内置候选链。",
+        summary = "指定封面图床前缀，Kiba 会优先用「前缀 + 封面文件名」取图。" +
+            "示例：https://your-mirror/maimai-mobile/img/Music/ 。留空则用内置候选链。",
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

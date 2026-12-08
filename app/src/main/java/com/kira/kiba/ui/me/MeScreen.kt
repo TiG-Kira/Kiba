@@ -10,11 +10,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,9 +50,20 @@ import com.kira.kiba.ui.common.DxRatingTag
 import com.kira.kiba.ui.common.RatingTrendCard
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
+import com.kira.kiba.ui.common.KibaIconTint
+import com.kira.kiba.ui.common.KibaPanel
+import com.kira.kiba.ui.common.KibaStatRow
+import com.kira.kiba.ui.common.KibaStatTile
+import com.kira.kiba.ui.common.KibaStatusPill
+import com.kira.kiba.ui.common.chuniRatingText
+import com.kira.kiba.ui.common.kibaIconTint
+import com.kira.kiba.ui.theme.KibaShapes
+import com.kira.kiba.ui.theme.KibaType
 import com.kira.kiba.ui.material.KibaGlassDialog
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -179,77 +196,92 @@ fun MeScreen(
             contentPadding = pageContentPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // ── 置顶：Best 50 入口（按游戏切换；中二走账号密码通道同步成绩）──
-            // 昵称与登录态已经搬到顶栏（大标题 / 副标题），这张卡只负责「Best 50 本身」：
-            // 标题固定 Best 50，副标题给出两个分池的得分，点进去看逐条明细。
+            // ── 置顶：Rating 主视觉 ──
+            // 4.0 改版：昵称与登录态仍由顶栏承载，这里不再是一行 preference，
+            // 而是一张**主视觉卡**——大数字 Rating + 两个分池指标 + 一个主按钮。
+            // 未登录时同一个骨架降级展示（数值占位「—」），不换布局，避免进出登录态跳版。
             item(key = "rating") {
                 if (isChunithm) {
                     // 中二 Rating = (非当前版本 TOP30 + 当前版本 TOP20) / 50，
-                    // 所以两个分池展示的是**平均 ra**（总和除下去才是 rating，直接报总和会让人误读）。
+                    // 所以两个分池展示的是**平均 ra**（总和除下去才是 rating）。
                     val b30 = remember(chuniSyncState) { SpUtil.getChuniNonCurrentAvg() }
                     val b20 = remember(chuniSyncState) { SpUtil.getChuniCurrentAvg() }
-                    Card(modifier = (Modifier.fillMaxWidth())) {
-                        ArrowPreference(
-                            title = "Best 50",
-                            summary = when {
-                                !chuniReady && chuniSource == ScoreSource.LXNS ->
-                                    "落雪源需要先登录落雪账号：点击进入落雪账户登录"
-                                !chuniReady ->
-                                    "水鱼 OAuth 暂不支持中二节奏，请使用水鱼账号密码登录"
-                                chuniSyncing -> "正在同步中二成绩…"
-                                chuniError != null -> "$chuniError（点击重试）"
-                                chuniRecordCount > 0 ->
-                                    "Best 30 均 ra ${formatRatingValue(GameType.CHUNITHM, b30)}" +
-                                        " · Best 20 均 ra ${formatRatingValue(GameType.CHUNITHM, b20)}"
-                                chuniNoData -> "该账号暂无中二节奏成绩数据（点击重试）"
-                                else -> "点击同步中二成绩"
-                            },
-                            onClick = {
-                                when {
-                                    !chuniReady && chuniSource == ScoreSource.LXNS -> onOpenLxnsLogin()
-                                    !chuniReady -> onOpenLogin()
-                                    chuniRecordCount > 0 -> onOpenChuniBest()
-                                    else -> ChuniRecordSync.refreshAsync()
-                                }
-                            },
-                            endActions = {
-                                if (chuniRating > 0.0) ChuniRatingTag(rating = chuniRating)
-                            },
-                            startAction = { PrefIcon(MiuixIcons.Contacts, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
-                        )
-                    }
+                    val hasData = chuniRecordCount > 0
+                    RatingHeroCard(
+                        eyebrow = "CHUNITHM RATING",
+                        value = if (chuniRating > 0.0) chuniRatingText(chuniRating) else "—",
+                        hint = when {
+                            !chuniReady && chuniSource == ScoreSource.LXNS -> "未登录落雪账户"
+                            !chuniReady -> "中二节奏仅支持水鱼账号密码登录"
+                            chuniSyncing -> "正在同步成绩"
+                            chuniError != null -> chuniError!!
+                            chuniNoData -> "该账号暂无中二节奏成绩"
+                            hasData -> "本地已缓存 $chuniRecordCount 条成绩"
+                            else -> "尚未同步成绩"
+                        },
+                        sourceLabel = if (chuniSource == ScoreSource.LXNS) "落雪" else "水鱼",
+                        accent = kibaIconTint(KibaIconTint.PINK),
+                        accent2 = kibaIconTint(KibaIconTint.ORANGE),
+                        statLabel1 = "Best 30 均 ra",
+                        statValue1 = if (hasData) formatRatingValue(GameType.CHUNITHM, b30) else "—",
+                        statLabel2 = "Best 20 均 ra",
+                        statValue2 = if (hasData) formatRatingValue(GameType.CHUNITHM, b20) else "—",
+                        ctaText = when {
+                            !chuniReady && chuniSource == ScoreSource.LXNS -> "登录落雪账户"
+                            !chuniReady -> "登录水鱼账户"
+                            hasData -> "查看 Best 50"
+                            else -> "同步成绩"
+                        },
+                        onCta = {
+                            when {
+                                !chuniReady && chuniSource == ScoreSource.LXNS -> onOpenLxnsLogin()
+                                !chuniReady -> onOpenLogin()
+                                hasData -> onOpenChuniBest()
+                                else -> ChuniRecordSync.refreshAsync()
+                            }
+                        },
+                    )
                 } else {
-                    // 舞萌 Best 50 = 旧曲 35 + 新曲 15，Rating 就是两段 ra 之和 ——
-                    // 直接摊开这两个数，用户一眼能看出「新曲池还有多少空间」。
+                    // 舞萌 Best 50 = 旧曲 35 + 新曲 15，Rating 就是两段 ra 之和
                     val best = remember(account.bound, account.recordCount, account.rating) {
                         if (account.bound) DivingFishAccount.best50() else DivingFishAccount.Best50()
                     }
-                    Card(modifier = (Modifier.fillMaxWidth())) {
-                        ArrowPreference(
-                            title = "Best 50",
-                            summary = when {
-                                // 舞萌侧选了落雪但没登录：别再把人往水鱼登录页带
-                                !account.bound && maimaiSource == ScoreSource.LXNS ->
-                                    "落雪源需要先登录落雪账号：点击进入落雪账户登录"
-                                !account.bound -> "水鱼账号密码登录，解锁 Best 50 / 推分推荐"
-                                account.loading -> "正在获取成绩…"
-                                account.error != null -> "${account.error}（点击查看 Best 50）"
-                                else ->
-                                    "Best 35 ${best.oldRa} 分 · Best 15 ${best.newRa} 分"
-                            },
-                            onClick = {
-                                when {
-                                    account.bound -> onOpenBest50()
-                                    maimaiSource == ScoreSource.LXNS -> onOpenLxnsLogin()
-                                    else -> onOpenLogin()
-                                }
-                            },
-                            endActions = {
-                                DxRatingTag(rating = if (account.bound) account.rating else 0)
-                            },
-                            startAction = { PrefIcon(MiuixIcons.Contacts, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
-                        )
-                    }
+                    RatingHeroCard(
+                        eyebrow = "DX RATING",
+                        value = if (account.bound) account.rating.toString() else "—",
+                        hint = when {
+                            // 舞萌侧选了落雪但没登录：别把人往水鱼登录页带
+                            !account.bound && maimaiSource == ScoreSource.LXNS -> "未登录落雪账户"
+                            !account.bound -> "登录后可读取 Best 50 与推分空间"
+                            account.loading -> "正在获取成绩"
+                            account.error != null -> account.error!!
+                            else -> "本地已缓存 ${account.recordCount} 条成绩"
+                        },
+                        sourceLabel = if (maimaiSource == ScoreSource.LXNS) "落雪" else "水鱼",
+                        accent = kibaIconTint(KibaIconTint.BLUE),
+                        accent2 = kibaIconTint(KibaIconTint.PURPLE),
+                        statLabel1 = "Best 35",
+                        statValue1 = if (account.bound) "${best.oldRa}" else "—",
+                        statLabel2 = "Best 15",
+                        statValue2 = if (account.bound) "${best.newRa}" else "—",
+                        ctaText = when {
+                            account.bound -> "查看 Best 50"
+                            maimaiSource == ScoreSource.LXNS -> "登录落雪账户"
+                            else -> "登录水鱼账户"
+                        },
+                        onCta = {
+                            when {
+                                account.bound -> onOpenBest50()
+                                maimaiSource == ScoreSource.LXNS -> onOpenLxnsLogin()
+                                else -> onOpenLogin()
+                            }
+                        },
+                        badge = if (account.bound) {
+                            { DxRatingTag(rating = account.rating, width = 96.dp) }
+                        } else {
+                            null
+                        },
+                    )
                 }
             }
 
@@ -271,22 +303,23 @@ fun MeScreen(
                 }
                 if (history.value.isNotEmpty()) {
                     RatingTrendCard(
-                        title = if (isChunithm) "中二 Rating 变化" else "最近 Rating 变化",
+                        title = if (isChunithm) "中二 Rating 变化" else "Rating 变化",
                         entries = history.value.takeLast(10),
-                        subtitle = "${sourceLabel}源 · " + if (history.value.size > 10) {
-                            "最近 10 次 · 共 ${history.value.size} 次"
-                        } else {
-                            "共 ${history.value.size} 次更新"
-                        },
+                        subtitle = "${sourceLabel}源 · 共 ${history.value.size} 次更新",
                         valueText = { formatRatingValue(trendGame, it) },
                     )
                 }
             }
 
-            item(key = "checker_title") { SectionTitle("查分器") }
+            item(key = "checker_title") {
+                SectionTitle(
+                    text = "数据源",
+                    trailing = if (isChunithm) chuniSource.shortLabel else maimaiSource.shortLabel,
+                )
+            }
 
             item(key = "checker_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     // 查分器组只保留**当前游戏所选数据源**的那一套入口：
                     // 选了水鱼就没必要把「落雪账户登录」摆出来（反之亦然），
                     // 免得用户在两个源之间反复怀疑自己点错了。唯一的例外是「退出登录」——
@@ -301,14 +334,12 @@ fun MeScreen(
                             // 水鱼卡只看**水鱼凭据**：落雪源下 account.bound / account.nickname /
                             // account.rating 会被落雪数据覆盖，若直接读 account 就会把落雪账户
                             // 显示成「当前水鱼账户」。这里固定读水鱼自己的持久化身份。
-                            title = when {
-                                account.dfLoggedIn -> "重新登录水鱼账户"
-                                else -> "水鱼账户登录"
-                            },
-                            summary = when {
-                                account.dfLoggedIn ->
-                                    "当前水鱼账户：${SpUtil.getDivingFishOAuthNickname().ifBlank { "水鱼用户" }}（Rating ${SpUtil.getDivingFishRating()}）· 点击重新登录"
-                                else -> "水鱼源专用：支持水鱼账号密码登录（OAuth 授权已暂时停用）"
+                            title = "水鱼账户",
+                            summary = if (account.dfLoggedIn) {
+                                "已登录：${SpUtil.getDivingFishOAuthNickname().ifBlank { "水鱼用户" }}" +
+                                    " · Rating ${SpUtil.getDivingFishRating()}"
+                            } else {
+                                "未登录 · 账号密码"
                             },
                             startAction = { PrefIcon(MiuixIcons.Lock, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                             onClick = onOpenLogin,
@@ -316,15 +347,12 @@ fun MeScreen(
                     }
                     if (src == ScoreSource.LXNS && !extMasked) {
                         ArrowPreference(
-                            title = when {
-                                lxnsBound -> "管理落雪账户"
-                                else -> "落雪账户登录"
-                            },
-                            summary = when {
-                                lxnsBound ->
-                                    "当前落雪账户：${lxnsName.ifBlank { "落雪玩家" }} · ${if (lxnsOauth) "账号授权" else "个人 API 密钥"} · 点击管理"
-                                else ->
-                                    "落雪源专用：推荐用落雪账号授权，一步到位；也可手填个人 API 密钥"
+                            title = "落雪账户",
+                            summary = if (lxnsBound) {
+                                "已登录：${lxnsName.ifBlank { "落雪玩家" }}" +
+                                    " · ${if (lxnsOauth) "账号授权" else "个人 API 密钥"}"
+                            } else {
+                                "未登录 · 账号授权或个人 API 密钥"
                             },
                             startAction = { PrefIcon(MiuixIcons.CloudFill, com.kira.kiba.ui.common.KibaIconTint.CYAN) },
                             onClick = onOpenLxnsLogin,
@@ -333,10 +361,11 @@ fun MeScreen(
                     // ── 查分器工具（2.3.0 起从设置页整组迁到这里：登录态与工具入口同一屏）──
                     if (!extMasked) {
                         ArrowPreference(
-                            title = "机台成绩更新（VPN）",
-                            summary = when (src) {
-                                ScoreSource.LXNS -> "在机台 WiFi 下抓包，解析后上传落雪（与「落雪官方同步」二选一）"
-                                ScoreSource.WATER_FISH -> "在机台 WiFi 下抓包，解析后上传水鱼"
+                            title = "机台成绩更新",
+                            summary = if (src == ScoreSource.LXNS) {
+                                "机台网络抓包，解析后上传落雪"
+                            } else {
+                                "机台网络抓包，解析后上传水鱼"
                             },
                             startAction = { PrefIcon(MiuixIcons.Update, com.kira.kiba.ui.common.KibaIconTint.GREEN) },
                             onClick = onOpenMachineUpdate,
@@ -352,8 +381,7 @@ fun MeScreen(
                     if (!isChunithm && src == ScoreSource.WATER_FISH && !extMasked && !pluginActive) {
                         ArrowPreference(
                             title = "二维码导入成绩",
-                            summary = "仅舞萌 DX：免 VPN —— 先在「工具箱 → 接入 Easymai 账号」登录，" +
-                                "再粘贴官方登录二维码（公众号「舞萌 DX」生成），全难度成绩会同步进查分器账号后上传水鱼",
+                            summary = "官方登录二维码导入，无需 VPN",
                             startAction = { PrefIcon(MiuixIcons.Scan, com.kira.kiba.ui.common.KibaIconTint.GREEN) },
                             onClick = onOpenQrImport,
                         )
@@ -363,9 +391,8 @@ fun MeScreen(
                         // 由落雪代抓。它和本 App 的本地 VPN 抢同一块网络接管，只能二选一，
                         // 所以这里只做备选入口 —— App 内抓包走不通时用户还有路可走。
                         ArrowPreference(
-                            title = "落雪官方同步（备选）",
-                            summary = "App 内抓包走不通时用这条：把 WLAN 代理设为 proxy.maimai.lxns.net:8080，" +
-                                "由落雪服务器代抓（与 App 的 VPN 不能同时开）",
+                            title = "落雪官方同步",
+                            summary = "WLAN 代理至 proxy.maimai.lxns.net:8080，与本地 VPN 互斥",
                             startAction = { PrefIcon(MiuixIcons.CloudFill, com.kira.kiba.ui.common.KibaIconTint.CYAN) },
                             onClick = { BrowserJump.openUrl(context, LxnsAccount.SYNC_URL) },
                         )
@@ -387,14 +414,14 @@ fun MeScreen(
                     if (!isChunithm) {
                         ArrowPreference(
                             title = "成绩查询",
-                            summary = "筛选 / 排序 / 网格视图浏览全量成绩，顶栏刷新可更新",
+                            summary = "全量成绩的筛选、排序与网格视图",
                             startAction = { PrefIcon(MiuixIcons.Notes, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                             onClick = onOpenScoreQuery,
                         )
                         // 名牌进度：各版本极/将/神/舞舞总进度 + 霸者（旧框），EasyMai 牌子进度同源
                         ArrowPreference(
                             title = "名牌进度",
-                            summary = "各版本「极 / 将 / 神 / 舞舞」总进度与霸者（旧框），按难度下钻未完成曲目",
+                            summary = "极 / 将 / 神 / 舞舞各版本进度与霸者",
                             startAction = { PrefIcon(MiuixIcons.Album, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
                             onClick = onOpenPlateQuery,
                         )
@@ -407,13 +434,12 @@ fun MeScreen(
                             title = "退出登录",
                             summary = buildString {
                                 val logged = buildList {
-                                    if (directActive) add("机台（直连）")
+                                    if (directActive) add("机台")
                                     if (account.dfLoggedIn) add("水鱼")
                                     if (lxnsBound) add("落雪")
                                 }
-                                append("当前登录：")
+                                append("已登录：")
                                 append(logged.joinToString(" / "))
-                                append(" · 点击选择要退出的账户")
                             },
                             startAction = { PrefIcon(MiuixIcons.Unlock, com.kira.kiba.ui.common.KibaIconTint.RED) },
                             onClick = {
@@ -428,13 +454,13 @@ fun MeScreen(
                 }
             }
 
-            item(key = "fav_title") { SectionTitle("我的曲库") }
+            item(key = "fav_title") { SectionTitle("曲库") }
 
             item(key = "fav_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     ArrowPreference(
                         title = "我的收藏",
-                        summary = "在歌曲详情页标记过收藏的歌曲列表",
+                        summary = "已标记收藏的曲目",
                         startAction = { PrefIcon(MiuixIcons.Favorites, com.kira.kiba.ui.common.KibaIconTint.PINK) },
                         onClick = onOpenFavorites,
                     )
@@ -442,14 +468,13 @@ fun MeScreen(
             }
 
             // ── 工具箱：单入口（站外网站 + 本地小工具都收进子页面）──
-            item(key = "toolbox_title") { SectionTitle("工具箱") }
+            item(key = "toolbox_title") { SectionTitle("工具") }
 
             item(key = "toolbox_card") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
+                KibaPanel {
                     ArrowPreference(
                         title = "其它工具",
-                        summary = "查分器官网 / 音游地图等站外入口，以及 Rating 计算、达成率反推、" +
-                            "热门排行、版本对照、查朋友等本地工具",
+                        summary = "站外入口与本地计算工具",
                         startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
                         onClick = onOpenToolbox,
                     )
@@ -458,10 +483,9 @@ fun MeScreen(
                     ArrowPreference(
                         title = "Majdata 自制谱",
                         summary = if (com.kira.kiba.core.majdata.MajdataClient.isLoggedIn()) {
-                            "已登录：${com.kira.kiba.core.majdata.MajdataClient.currentUsername()}" +
-                                " · 浏览 / 搜索 / 最近上传"
+                            "已登录：${com.kira.kiba.core.majdata.MajdataClient.currentUsername()}"
                         } else {
-                            "自制谱社区 majdata.net：浏览 / 搜索自制谱，可登录查看个人主页"
+                            "自制谱社区的浏览与搜索"
                         },
                         startAction = { PrefIcon(MiuixIcons.Music, com.kira.kiba.ui.common.KibaIconTint.BLUE) },
                         onClick = onOpenMajdata,
@@ -494,8 +518,7 @@ fun MeScreen(
         KibaGlassDialog(
             show = true,
             title = "退出登录",
-            summary = "勾选要退出登录的账户。退出只会清除本机的登录凭据与账号缓存，" +
-                "已同步到本地的成绩与收藏不会删除。",
+            summary = "勾选要退出的账户。仅清除本机凭据与账号缓存，已同步的成绩与收藏不受影响。",
             onDismissRequest = { showLogoutDialog = false },
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -503,8 +526,7 @@ fun MeScreen(
                     LogoutChoiceRow(
                         label = "机台账户（直连）",
                         detail = if (logoutMachine) {
-                            "将向机台服务器发送登出请求并清除本机二维码凭据；" +
-                                "已同步到本地的查分器数据全部保留"
+                            "发送登出请求并清除本机凭据，本地成绩保留"
                         } else {
                             "保留机台登录"
                         },
@@ -516,7 +538,7 @@ fun MeScreen(
                     LogoutChoiceRow(
                         label = "水鱼查分器",
                         detail = if (logoutWaterFish) {
-                            "将清除水鱼登录凭据与本机水鱼成绩缓存"
+                            "清除登录凭据与本机水鱼成绩缓存"
                         } else {
                             "保留水鱼登录"
                         },
@@ -528,7 +550,7 @@ fun MeScreen(
                     LogoutChoiceRow(
                         label = "落雪查分器",
                         detail = if (logoutLxns) {
-                            "将清除落雪登录凭据（已同步进本地的成绩保留）"
+                            "清除登录凭据，本地成绩保留"
                         } else {
                             "保留落雪登录"
                         },
@@ -623,6 +645,113 @@ private fun LogoutChoiceRow(
                     tint = MiuixTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(16.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Rating 主视觉卡（4.0）。
+ *
+ * 三个分池共用同一套骨架：眉标 + 数据源胶囊 → 大数字 Rating（+ 官方段位徽章）→
+ * 一行状态说明 → 两个分池指标 → 主按钮。未登录时只是数值变「—」，布局不变，
+ * 这样登录前后不会跳版。
+ *
+ * 渐变底用**强调色低透明度**叠在页面底色上（不写死白/黑），跟随主题与动态取色；
+ * 大数字用 onSurface 而不是 onPrimary——背景是淡色 wash，亮字在浅色主题下会糊。
+ */
+@Composable
+private fun RatingHeroCard(
+    eyebrow: String,
+    value: String,
+    hint: String,
+    sourceLabel: String,
+    accent: Color,
+    accent2: Color,
+    statLabel1: String,
+    statValue1: String,
+    statLabel2: String,
+    statValue2: String,
+    ctaText: String,
+    onCta: () -> Unit,
+    badge: (@Composable () -> Unit)? = null,
+) {
+    val dimmed = value == "—"
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(KibaShapes.hero)
+            .background(
+                Brush.linearGradient(
+                    listOf(accent.copy(alpha = 0.20f), accent2.copy(alpha = 0.05f)),
+                ),
+            ),
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = eyebrow,
+                    style = KibaType.eyebrow,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    letterSpacing = 1.2.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                KibaStatusPill(text = "${sourceLabel}源", color = accent, filled = true)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = value,
+                    // 未登录时的占位短横用小一号字阶：40sp 的破折号在视觉上就是一根黑杠
+                    style = if (dimmed) {
+                        KibaType.display.copy(fontSize = 30.sp, lineHeight = 34.sp)
+                    } else {
+                        KibaType.display
+                    },
+                    color = if (dimmed) {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f)
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Rating",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(bottom = 7.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                badge?.invoke()
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = hint,
+                style = KibaType.caption,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(14.dp))
+            KibaStatRow {
+                KibaStatTile(
+                    label = statLabel1,
+                    value = statValue1,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                KibaStatTile(
+                    label = statLabel2,
+                    value = statValue2,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onCta,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(text = ctaText)
             }
         }
     }

@@ -22,12 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.kira.kiba.core.db.entity.ChuniSongWithCharts
 import com.kira.kiba.ui.common.ChuniCoverFrame
 import com.kira.kiba.ui.common.ChuniDifficultyChip
+import com.kira.kiba.ui.common.KibaSongRow
 import com.kira.kiba.ui.common.SongCardMenuHost
 import com.kira.kiba.ui.common.chuniDifficultyColor
 import com.kira.kiba.ui.common.chuniDifficultyLabel
 import com.kira.kiba.ui.common.kibaPressScale
 import com.kira.kiba.ui.common.rememberSongCardMenuState
 import com.kira.kiba.ui.navigation.PageTransitionSource
+import com.kira.kiba.ui.theme.KibaDimens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -49,7 +51,7 @@ fun ChuniSongCard(
     modifier: Modifier = Modifier,
 ) {
     val menu = rememberSongCardMenuState()
-    // 展开式转场来源：记住卡片自身的窗口矩形，点击时上报给 pushPage 消费（高级动画闸门另控）
+    // 展开式转场来源：记住行自身的窗口矩形，点击时上报给 pushPage 消费（高级动画闸门另控）
     var cardCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     val openDetail = {
         cardCoords?.let { PageTransitionSource.offer(it.boundsInWindow()) }
@@ -57,69 +59,59 @@ fun ChuniSongCard(
     }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // 按压缩放 + 单击 / 长按共用一个 interactionSource（miuix Card 的 onClick
-        // 只有单击语义，长按必须自带 combinedClickable；Sink 反馈用 kibaPressScale 补）
-        val interaction = remember { MutableInteractionSource() }
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { cardCoords = it }
-                .kibaPressScale(interaction)
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = openDetail,
-                    onLongClick = {
-                        menu.show(song.song.id, song.song.title) { openDetail() }
-                    },
-                ),
-        ) {
-            BasicComponent(
-                startAction = {
-                    ChuniCoverFrame(
-                        songId = song.song.id,
-                        genre = song.song.genre,
-                        size = 64.dp,
-                    )
-                },
-                bottomAction = {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        song.charts.sortedBy { it.difficultyIndex }.forEach { chart ->
-                            ChuniDifficultyChip(
-                                text = "${chuniDifficultyLabel(chart.difficultyIndex)} ${chart.level}",
-                                color = chuniDifficultyColor(chart.difficultyIndex),
-                            )
-                        }
+        KibaSongRow(
+            cover = {
+                ChuniCoverFrame(
+                    songId = song.song.id,
+                    genre = song.song.genre,
+                    size = KibaDimens.coverRow,
+                )
+            },
+            title = song.song.title,
+            meta = buildString {
+                val artist = song.song.artist.takeIf { it.isNotBlank() && it != "-" }
+                if (artist != null) {
+                    append(artist)
+                    append(" · ")
+                }
+                append(song.song.genre)
+            },
+            chips = {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    song.charts.sortedBy { it.difficultyIndex }.forEach { chart ->
+                        ChuniDifficultyChip(
+                            text = "${chuniShortLabel(chart.difficultyIndex)} ${chart.level}",
+                            color = chuniDifficultyColor(chart.difficultyIndex),
+                        )
                     }
-                },
-            ) {
-                Text(
-                    text = song.song.title,
-                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onBackground,
-                )
-                // 副标题：曲师 · 流派
-                Text(
-                    text = buildString {
-                        val artist = song.song.artist.takeIf { it.isNotBlank() && it != "-" }
-                        if (artist != null) {
-                            append(artist)
-                            append(" · ")
-                        }
-                        append(song.song.genre)
-                    },
-                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
+                }
+            },
+            onClick = openDetail,
+            onLongClick = {
+                menu.show(song.song.id, song.song.title) { openDetail() }
+            },
+            onPositioned = { cardCoords = it },
+        )
 
         // ── 长按小菜单（共享宿主；中二无歌单 / 本地播放，只保留详情与复制两项）──
         SongCardMenuHost(menu, includePlayAndPlaylist = false)
     }
+}
+
+/**
+ * 中二节奏难度短标签（列表用）：BAS / ADV / EXP / MAS / ULT / WE。
+ * 详情页仍走 [chuniDifficultyLabel] 的全名。
+ */
+private fun chuniShortLabel(index: Int): String = when (index) {
+    0 -> "BAS"
+    1 -> "ADV"
+    2 -> "EXP"
+    3 -> "MAS"
+    4 -> "ULT"
+    5 -> "WE"
+    else -> "?"
 }
