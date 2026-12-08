@@ -438,6 +438,14 @@ object AppExtensions {
     @Volatile
     var pageOpener: ((id: String, title: String) -> Unit)? = null
 
+    /**
+     * 页面导航：插件请求关闭当前插件页（回到进入前的宿主页面）。
+     * 宿主在渲染插件页期间注册 popPage，页面销毁时注销；
+     * 未注册（页面不在前台）时为 null，插件应自行降级处理。
+     */
+    @Volatile
+    var pageCloser: (() -> Unit)? = null
+
     /** 宿主级对话框（插件在非 UI 场景请求弹窗，如刷新失败引导）。 */
     @Volatile
     var hostDialog: ((title: String, message: String) -> Unit)? = null

@@ -1075,6 +1075,11 @@ fun KibaMainScreen() {
                     ) {
                         extContent(scrollBehavior)
                     }
+                    // 页面关闭注册：插件经 pageCloser 请求返回上一页（宿主 popPage）
+                    androidx.compose.runtime.DisposableEffect(Unit) {
+                        com.kira.kiba.core.host.AppExtensions.pageCloser = { popPage() }
+                        onDispose { com.kira.kiba.core.host.AppExtensions.pageCloser = null }
+                    }
                 } else {
                     Box(modifier = Modifier.fillMaxSize())
                 }
