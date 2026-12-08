@@ -58,7 +58,8 @@ fun MajdataUserProfileScreen(
     val uploads by produceState<List<MajdataClient.MajChartSummary>>(
         initialValue = emptyList(), username,
     ) {
-        value = runCatching { MajdataClient.recent(username) }.getOrElse { emptyList() }
+        // 站点 account/recent 是「最近游玩成绩」而非上传谱面；上传走 maichart/list 的 uploader: 搜索
+        value = runCatching { MajdataClient.uploads(username) }.getOrElse { emptyList() }
     }
 
     Scaffold(

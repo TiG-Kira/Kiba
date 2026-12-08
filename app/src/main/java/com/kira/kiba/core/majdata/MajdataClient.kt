@@ -172,7 +172,14 @@ object MajdataClient {
         json.decodeFromString(get("$BASE/account/profile$suffix"))
     }
 
-    /** 某用户的最近上传（结构同列表条目）。 */
+    /**
+     * 某用户的最近上传（结构同列表条目）。
+     *
+     * ⚠️ 注意：站点 `account/recent` 端点返回的是 **maiscore 游玩成绩记录**
+     * （字段 chartId / level / acc / difficulty，**无 id、无 levels**），并非上传谱面；
+     * 按 [MajChartSummary] 解析必失败。保留此法仅供兼容调用方，UI 展示用户上传
+     * 请改用 [uploads]。
+     */
     suspend fun recent(username: String): List<MajChartSummary> = withContext(Dispatchers.IO) {
         runCatching {
             json.decodeFromString<List<MajChartSummary>>(
@@ -180,6 +187,48 @@ object MajdataClient {
             )
         }.getOrElse { emptyList() }
     }
+
+    /**
+     * 某用户上传的全部谱面（前端 SpacePage「已上传」页同款数据源）。
+     *
+     * 站点协议实证（2026-12-08 SpacePage chunk）：
+     * - 端点 `maichart/list?sort=&page=<n>&search=uploader:<username>`，
+     *   `search` 前缀 `uploader:` 限定作者，`urlencode` 后冒号变 %3A；
+     * - `page` 从 0 起，每页 30 条，取到不足一页为止；前端还会按 id 去重
+     *   （分页期间新上传可能让条目前移导致重复），这里照做。
+     * - 返回的条目结构与 [MajChartSummary] 完全一致（id / title / levels / uploader …）。
+     *
+     * [sort] 传站点排序键（如 `timep` 按时间、`play` 按游玩），空串 = 默认排序。
+     */
+    suspend fun uploads(username: String, sort: String = ""): List<MajChartSummary> =
+        withContext(Dispatchers.IO) {
+            if (username.isBlank()) return@withContext emptyList()
+            val search = "uploader:$username"
+            val seen = LinkedHashSet<String>()
+            val out = mutableListOf<MajChartSummary>()
+            var page = 0
+            val pageSize = 30
+            while (page < 50) {
+                val url = "$BASE/maichart/list".toHttpUrl().newBuilder()
+                    .addQueryParameter("sort", sort)
+                    .addQueryParameter("page", page.toString())
+                    .addQueryParameter("search", search)
+                    .build()
+                val batch = runCatching {
+                    json.decodeFromString<List<MajChartSummary>>(get(url.toString()))
+                }.getOrElse {
+                    Log.w(TAG, "uploads 第 $page 页解析失败: ${it.message}")
+                    emptyList()
+                }
+                batch.forEach { chart ->
+                    if (seen.add(chart.id)) out.add(chart)
+                }
+                // 不足一页 = 最后一页，正常收尾；解析失败（空批次）也停止避免死循环
+                if (batch.size < pageSize) break
+                page++
+            }
+            out
+        }
 
     /** maidata.txt 谱面文本（302 → CDN，OkHttp 自动跟随）。 */
     suspend fun chartText(chartId: String): String = withContext(Dispatchers.IO) {

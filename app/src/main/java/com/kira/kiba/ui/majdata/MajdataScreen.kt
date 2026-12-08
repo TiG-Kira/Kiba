@@ -142,7 +142,8 @@ fun MajdataScreen(
     ) {
         val name = profile?.username
         value = if (loggedIn && !name.isNullOrBlank()) {
-            runCatching { MajdataClient.recent(name) }.getOrElse { emptyList() }
+            // 站点 account/recent 实为「最近游玩成绩」；自己的上传走 maichart/list 的 uploader: 搜索
+            runCatching { MajdataClient.uploads(name) }.getOrElse { emptyList() }
         } else emptyList()
     }
 
