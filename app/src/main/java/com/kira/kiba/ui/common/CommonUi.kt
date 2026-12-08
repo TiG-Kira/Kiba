@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -478,11 +479,16 @@ fun RankBadge(rate: String, height: androidx.compose.ui.unit.Dp = 48.dp) {
         )
         return
     }
+    val painter = androidx.compose.ui.res.painterResource(id)
+    // 600×267 的横长贴图：显式按固有宽高比预留宽度，Row 空间不足时不再被压扁
+    val ratio = painter.intrinsicSize.let {
+        if (it.height > 0f) (it.width / it.height).coerceIn(0.5f, 4f) else 2.25f
+    }
     Image(
-        painter = androidx.compose.ui.res.painterResource(id),
+        painter = painter,
         contentDescription = "评级 $rate",
         contentScale = ContentScale.Fit,
-        modifier = Modifier.height(height),
+        modifier = Modifier.height(height).width(height * ratio),
     )
 }
 
@@ -500,11 +506,15 @@ fun ComboBadge(fc: String, height: androidx.compose.ui.unit.Dp = 38.dp) {
     }
     val id = drawableId("kiba_combo_$file")
     if (id == 0) return
+    val painter = androidx.compose.ui.res.painterResource(id)
+    val ratio = painter.intrinsicSize.let {
+        if (it.height > 0f) (it.width / it.height).coerceIn(0.5f, 4f) else 1f
+    }
     Image(
-        painter = androidx.compose.ui.res.painterResource(id),
+        painter = painter,
         contentDescription = "连击 $fc",
         contentScale = ContentScale.Fit,
-        modifier = Modifier.height(height),
+        modifier = Modifier.height(height).width(height * ratio),
     )
 }
 
@@ -521,11 +531,15 @@ fun SyncBadge(fs: String, height: androidx.compose.ui.unit.Dp = 38.dp) {
     }
     val id = drawableId("kiba_combo_$file")
     if (id == 0) return
+    val painter = androidx.compose.ui.res.painterResource(id)
+    val ratio = painter.intrinsicSize.let {
+        if (it.height > 0f) (it.width / it.height).coerceIn(0.5f, 4f) else 1f
+    }
     Image(
-        painter = androidx.compose.ui.res.painterResource(id),
+        painter = painter,
         contentDescription = "同步 $fs",
         contentScale = ContentScale.Fit,
-        modifier = Modifier.height(height),
+        modifier = Modifier.height(height).width(height * ratio),
     )
 }
 

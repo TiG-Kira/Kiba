@@ -3,6 +3,7 @@ package com.kira.kiba.ui.songdetail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -635,29 +637,44 @@ private fun RecordCard(chart: ChartEntity, record: RecordEntity) {
     val maxDx = chart.notesTotal * 3
     KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "%.4f%%".format(record.achievements),
-                    style = KibaType.display.copy(fontSize = 34.sp, lineHeight = 38.sp),
-                    color = diffColor,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "达成率",
-                    style = KibaType.caption,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(bottom = 5.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                // 评级 / 连击 / 同步：官方贴图，原样使用（尺寸按本行字高收一档）
-                RankBadge(rate = record.rate.ifBlank { SongRating.rankOf(record.achievements) }, height = 34.dp)
-                Spacer(Modifier.width(6.dp))
-                ComboBadge(fc = record.fc, height = 26.dp)
-                if (record.fs.isNotBlank()) {
-                    Spacer(Modifier.width(6.dp))
-                    SyncBadge(fs = record.fs, height = 26.dp)
+            // 小屏 / 大字号自适应：把本行可用宽度折算成 sp 后与设计预算比对，
+            // 不足时整行等比收缩。
+            // 收缩系数作用于字号与贴图高度，官方徽章不会被 Row 挤到只剩一小块。
+            val density = LocalDensity.current
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val contentWidthSp = with(density) { maxWidth.toSp().value }
+                // 385sp：达成率文本 + 评级/连击/同步贴图一行的实测设计预算（320dp 窄屏实测校准）
+                val scale = (contentWidthSp / 385f).coerceIn(0.55f, 1f)
+                Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = "%.4f%%".format(record.achievements),
+                            style = KibaType.display.copy(
+                                fontSize = (34 * scale).sp,
+                                lineHeight = (38 * scale).sp,
+                            ),
+                            color = diffColor,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "达成率",
+                            style = KibaType.caption,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(bottom = 5.dp),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        // 评级 / 连击 / 同步：官方贴图，原样使用（尺寸随行宽等比收缩）
+                        RankBadge(
+                            rate = record.rate.ifBlank { SongRating.rankOf(record.achievements) },
+                            height = (34 * scale).dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        ComboBadge(fc = record.fc, height = (26 * scale).dp)
+                        if (record.fs.isNotBlank()) {
+                            Spacer(Modifier.width(6.dp))
+                            SyncBadge(fs = record.fs, height = (26 * scale).dp)
+                        }
+                    }
                 }
-            }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
