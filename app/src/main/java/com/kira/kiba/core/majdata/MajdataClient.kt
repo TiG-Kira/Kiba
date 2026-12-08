@@ -239,6 +239,15 @@ object MajdataClient {
      */
     suspend fun login(username: String, password: String): Unit = withContext(Dispatchers.IO) {
         val result = runCatching { doLogin(username, password) }
+        // 「提示 ok 但 UI 未登录」的兜底：服务端登录应答偶发非 2xx / 纯文案 "ok"，
+        // 会话 Cookie 却已生效。登录态最终以 Cookie 能否拉到用户资料为准——
+        // 拉得到 = 已登录，直接用服务端返回的真实用户数据落库。
+        sessionProfile()?.let { prof ->
+            SpUtil.setMajdataUsername(prof.username.ifBlank { username })
+            SpUtil.setMajdataPassword(password)
+            _isLoggedIn.value = true
+            return@withContext
+        }
         // 服务端残留旧会话时返回 ok + "already logged in"：清 cookie 重登录一次
         val stale = result.exceptionOrNull()?.let { it as? MajException }
             ?.takeIf { it.code == 0 || it.code == -1 }
@@ -249,9 +258,23 @@ object MajdataClient {
             persistedCookie = ""
             SpUtil.setMajdataCookie("")
             doLogin(username, password)
+            // 重试后同样以 Cookie 会话拉到的用户数据为准
+            val prof = sessionProfile()
+            SpUtil.setMajdataUsername(prof?.username?.takeIf { it.isNotBlank() } ?: username)
+            SpUtil.setMajdataPassword(password)
+            _isLoggedIn.value = true
         } else {
             result.getOrThrow()
         }
+    }
+
+    /**
+     * 用会话 Cookie 拉当前登录用户资料（无会话 / 请求失败返回 null）。
+     * 登录态的最终判据：Cookie 有效 = 已登录，用户数据直接从服务端取。
+     */
+    suspend fun sessionProfile(): MajProfile? = withContext(Dispatchers.IO) {
+        runCatching { profile(null) }.getOrNull()
+            ?.takeIf { it.username.isNotBlank() || !it.nickname.isNullOrBlank() }
     }
 
     private suspend fun doLogin(username: String, password: String) = withContext(Dispatchers.IO) {
