@@ -130,6 +130,17 @@ fun SongDetailScreen(
             return@Scaffold
         }
 
+        // dxrating 需解锁：produceState 必须放在 LazyColumn 之外（普通 Composable 作用域）。
+        // 放进 item{} 的 LazyListScope 会在部分机型上于组合阶段抛异常导致闪退；
+        // 谱面详情页的 chartInfo 早已按此规则放置，这里对齐。producer 内再兜底一次。
+        val isLocked by produceState(
+            initialValue = false,
+            key1 = currentSong.id,
+        ) {
+            value = runCatching { DxRatingInfo.isLocked(context, currentSong.id) }
+                .getOrDefault(false)
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -159,12 +170,6 @@ fun SongDetailScreen(
                         InfoRow("BPM", "${currentSong.bpm}")
                         InfoRow("流派", currentSong.genre)
                         InfoRow("版本", currentSong.from)
-                        val isLocked by produceState(
-                            initialValue = false,
-                            key1 = currentSong.id,
-                        ) {
-                            value = DxRatingInfo.isLocked(context, currentSong.id)
-                        }
                         InfoRow("需解锁", if (isLocked) "是（来自 DXRating）" else "否")
                     }
                 }

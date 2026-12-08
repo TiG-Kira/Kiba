@@ -144,7 +144,10 @@ fun ChartDetailScreen(
             key1 = currentChart.songId,
             key2 = currentChart.difficultyType,
         ) {
-            value = DxRatingInfo.chartInfo(context, currentChart.songId, currentChart.difficultyType)
+            // producer 抛未捕获异常会让 LaunchedEffect 崩溃 App，这里兜底
+            value = runCatching {
+                DxRatingInfo.chartInfo(context, currentChart.songId, currentChart.difficultyType)
+            }.getOrDefault(DxRatingInfo.ChartInfo(false, emptyList(), null))
         }
 
         LazyColumn(

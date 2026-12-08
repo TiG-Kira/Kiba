@@ -97,9 +97,10 @@ object DxRatingInfo {
             ChartInfo(entry.locked == 1, tags, url)
         }
 
-    /** 该歌曲是否需解锁（song 级）。 */
+    /** 该歌曲是否需解锁（song 级）。任何异常一律兜底为 false，绝不向上抛。 */
     suspend fun isLocked(context: Context, songId: Int): Boolean = withContext(Dispatchers.Default) {
-        snapshot(context).songs[songId.toString()]?.locked == 1
+        runCatching { snapshot(context).songs[songId.toString()]?.locked == 1 }
+            .getOrDefault(false)
     }
 
     /** 本地 songId → dxrating chart type：DX 谱（≥10000 且 <100000）为 dx，其余 std。 */
