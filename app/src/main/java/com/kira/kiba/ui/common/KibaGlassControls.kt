@@ -264,6 +264,11 @@ fun KibaTextField(
  * Kiba 的内容 Box 在两种材质下都注册了 miuix 取景层（KibaMainScreen 无条件
  * `.layerBackdrop`），故 backdrop 直接传 [pageGlassBackdrop]，不需要像 Termux Ultra
  * 在液态下传 null 兜底。
+ *
+ * ⚠️ 闸门刻意只用「材质开 + 取景层可用」，**不套 [glassShaderCapable] 探针**——与
+ * Termux Ultra 的 HyperGlass 同名封装完全一致。探针只为页面级按钮 / 卡片的
+ * glassPanel 绘制防崩而存在；下拉偏好行走的是 GlassDropdownPreference 的组件内动画，
+ * 套探针会把真机上的玻璃动画一起误杀成回落态（用户实测：控件动画不是 glass 版）。
  */
 @Composable
 fun OverlaySpinnerPreference(
@@ -276,7 +281,8 @@ fun OverlaySpinnerPreference(
     enabled: Boolean = true,
     onSelectedIndexChange: (Int) -> Unit,
 ) {
-    if (glassControlsActive()) {
+    val backdrop = pageGlassBackdrop()
+    if (backdrop != null) {
         GlassDropdownPreference(
             items = items.map { it.text },
             selectedIndex = selectedIndex,
@@ -286,7 +292,7 @@ fun OverlaySpinnerPreference(
             startAction = startAction,
             enabled = enabled,
             onSelectedIndexChange = onSelectedIndexChange,
-            backdrop = pageGlassBackdrop(),
+            backdrop = backdrop,
         )
     } else {
         top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference(

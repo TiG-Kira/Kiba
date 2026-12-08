@@ -278,9 +278,10 @@ fun MeScreen(
                             }
                         },
                         // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
-                        // 贴图源生 176×40，176dp 宽即 1:1 原生尺寸，窄屏降一档防溢出
-                        // TEMP-VERIFY: 强制渲染虹段 HD 贴纸验证，验证后回滚
-                        tag = { DxRatingTag(rating = 15230, width = 204.dp) },
+                        // 204dp 宽对应 664×130 HD 素材在账户页的显示尺寸，窄屏由外层约束
+                        tag = if (account.bound && account.rating > 0) {
+                            { DxRatingTag(rating = account.rating, width = 204.dp) }
+                        } else null,
                     )
                 }
             }
