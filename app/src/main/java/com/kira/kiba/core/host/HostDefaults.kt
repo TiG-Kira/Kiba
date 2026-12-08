@@ -94,6 +94,30 @@ object HostDefaults {
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
         }
 
+        override suspend fun recordById(
+            songId: Int,
+            levelIndex: Int,
+        ): AppExtensions.ExtRecord? = runCatching {
+            AppDataBase.getInstance().recordDao().getRecordListBySongId(songId)
+                .firstOrNull { it.levelIndex == levelIndex }
+                ?.let {
+                    AppExtensions.ExtRecord(
+                        songId = it.songId,
+                        title = it.title,
+                        levelIndex = it.levelIndex,
+                        level = it.level,
+                        ds = it.ds,
+                        dxScore = it.dxScore,
+                        fc = it.fc,
+                        fs = it.fs,
+                        achievements = it.achievements,
+                        ra = it.ra,
+                        rate = it.rate,
+                        type = it.type,
+                    )
+                }
+        }.getOrNull()
+
         override suspend fun publishRecords(
             records: List<AppExtensions.ExtRecord>,
             nickname: String,

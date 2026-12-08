@@ -321,6 +321,12 @@ object AppExtensions {
         suspend fun songsFrom(from: String): List<ExtSong> = emptyList()
 
         /**
+         * 按 (songId, levelIndex) 取本地机台成绩（只读，第三方游玩器确认页展示用）。
+         * null = 无成绩 / 无此谱面。带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        suspend fun recordById(songId: Int, levelIndex: Int): ExtRecord? = null
+
+        /**
          * 曲库全部「添加版本」去重列表（一键下埋的版本选择器数据源）。
          * 空列表 = 宿主不支持（旧版本宿主）。带默认实现（跨 dex 二进制兼容铁律）。
          */
@@ -400,6 +406,9 @@ object AppExtensions {
 
         override suspend fun chartNotes(songId: Int, levelIndex: Int): AppExtensions.ExtChartNotes? =
             base?.chartNotes(songId, levelIndex)
+
+        override suspend fun recordById(songId: Int, levelIndex: Int): AppExtensions.ExtRecord? =
+            base?.recordById(songId, levelIndex)
 
         override suspend fun publishRecords(
             records: List<ExtRecord>,

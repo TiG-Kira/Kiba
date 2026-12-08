@@ -57,6 +57,10 @@ interface RecordDao {
     @Query("SELECT * FROM record WHERE song_id = :songId")
     fun getRecordsBySongId(songId: Int): LiveData<List<RecordEntity>>
 
+    /** 单曲成绩列表（插件宿主只读查询用）。 */
+    @Query("SELECT * FROM record WHERE song_id = :songId")
+    suspend fun getRecordListBySongId(songId: Int): List<RecordEntity>
+
     @Insert
     fun insertAllRecord(list: List<RecordEntity>)
 
