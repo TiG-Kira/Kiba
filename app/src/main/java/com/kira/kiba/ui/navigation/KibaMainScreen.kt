@@ -1474,9 +1474,7 @@ fun KibaMainScreen() {
                         Modifier.progressiveTextureBlur(
                             backdrop = backdrop!!,
                             shape = RectangleShape,
-                            // curve 与顶栏 band（TopBarProgressiveGradient = Top.copy(curve = 0.25f)）
-                            // 完全同值：上下缘的模糊过渡曲线镜像一致
-                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
+                            gradient = ProgressiveBlur.Bottom.copy(curve = 0.3f),
                             blurRadius = 80f,
                             colors = blurColors!!,
                         )
@@ -1487,12 +1485,11 @@ fun KibaMainScreen() {
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(
-                            // 顶栏上缘蒙版（0.00→0.40 / 0.30→0.12 / 1.00→透明）的**镜像**：
-                            // 透明→0.12→0.40，底缘处的沉入强度与顶缘完全一致
                             colorStops = arrayOf(
                                 0.00f to Color.Transparent,
-                                0.70f to fadeColor.copy(alpha = 0.12f),
-                                1.00f to fadeColor.copy(alpha = 0.40f),
+                                0.35f to fadeColor.copy(alpha = 0.30f),
+                                0.70f to fadeColor.copy(alpha = 0.62f),
+                                1.00f to fadeColor.copy(alpha = 0.92f),
                             ),
                         ),
                     )

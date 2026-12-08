@@ -337,10 +337,10 @@ fun LiquidTopBarSkin(
                 ),
         )
         // ── 屏幕最上缘渐隐蒙版（恒显，不随玻璃淡入淡出）──
-        // v3.9.0 上下缘对齐：与柔光玻璃+ 顶栏（GlassTopAppBar advancedGlass 上缘蒙版）
-        // **同一组 stops**（0.00→0.40 / 0.30→0.12 / 1.00→透明），也与底部
-        // BottomBarEdgeMask（镜像 stops）对齐——两种真·高级材质的上下缘过渡完全一致。
-        // 柔光玻璃+ 侧该蒙版就是恒显的（不随 band 淡入淡出），这里保持同一口径。
+        // v3.9.0 上下缘对齐（口径：顶栏对齐底栏）：底栏 BottomBarEdgeMask 渐隐 stops
+        // （0.00 透明 / 0.35→0.30 / 0.70→0.62 / 1.00→0.92）的**完全镜像**——
+        // 上缘处沉入强度与底缘一致（0.92），往下逐级减淡、band 底边回到透明。
+        // 与柔光玻璃+ 顶栏上缘蒙版同参，两种真·高级材质的上下缘过渡完全一致。
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -348,8 +348,9 @@ fun LiquidTopBarSkin(
                     drawRect(
                         brush = Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0.00f to fadeColor.copy(alpha = 0.40f),
-                                0.30f to fadeColor.copy(alpha = 0.12f),
+                                0.00f to fadeColor.copy(alpha = 0.92f),
+                                0.30f to fadeColor.copy(alpha = 0.62f),
+                                0.65f to fadeColor.copy(alpha = 0.30f),
                                 1.00f to Color.Transparent,
                             ),
                         ),

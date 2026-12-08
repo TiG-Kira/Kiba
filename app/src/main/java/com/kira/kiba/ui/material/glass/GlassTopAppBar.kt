@@ -262,7 +262,9 @@ internal data class GlassTopAppBarContext(
 internal val LocalGlassTopAppBarContext = staticCompositionLocalOf<GlassTopAppBarContext?> { null }
 
 /** 官方 0.9.5 渐进模糊带的蒙版渐变（与官方 GlassTopAppBar 一致的曲线）。 */
-private val TopBarProgressiveGradient = ProgressiveBlur.Top.copy(curve = 0.25f)
+// 顶栏 band 的渐进模糊曲线：与底栏 BottomBarEdgeMask（Bottom.copy(curve = 0.3f)）
+// 完全同值——上缘的模糊过渡与底缘一致（v3.9.0 对齐口径：顶栏对齐底栏）
+private val TopBarProgressiveGradient = ProgressiveBlur.Top.copy(curve = 0.3f)
 
 /**
  * A top bar the content scrolls *under*, deriving material visibility from [ScrollBehavior].
@@ -709,9 +711,15 @@ fun GlassTopAppBar(
                     .drawBehind {
                         drawRect(
                             brush = Brush.verticalGradient(
+                                // 底栏 BottomBarEdgeMask 渐隐 stops
+                                // （0.00 透明 / 0.35→0.30 / 0.70→0.62 / 1.00→0.92）
+                                // 的**完全镜像**：上缘处沉入强度与底缘一致（0.92），
+                                // 往下逐级减淡，band 底边处回到透明——
+                                // v3.9.0 对齐口径：顶栏渐隐对齐底栏
                                 colorStops = arrayOf(
-                                    0.00f to topFadeColor.copy(alpha = 0.40f),
-                                    0.30f to topFadeColor.copy(alpha = 0.12f),
+                                    0.00f to topFadeColor.copy(alpha = 0.92f),
+                                    0.30f to topFadeColor.copy(alpha = 0.62f),
+                                    0.65f to topFadeColor.copy(alpha = 0.30f),
                                     1.00f to Color.Transparent,
                                 ),
                             ),
