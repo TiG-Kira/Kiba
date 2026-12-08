@@ -3,7 +3,6 @@ package com.kira.kiba.ui.material
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.kira.kiba.ui.common.glassShaderCapable
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.navigation.LocalGlassDialogBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -42,9 +41,8 @@ fun KibaGlassBottomSheet(
 
     // 柔光：需要 miuix backdrop；液态：backdrop 形态不同，暂以 miuix glass 呈现，
     // 只要高级材质开启且存在任一可取景 backdrop 就用玻璃抽屉。
-    // AGSL 数组初始化器探针兜底：不支持的设备上 miuix 玻璃表面绘制期崩溃，一并回落。
+    // 闸门与 Termux Ultra 对齐：不套自建 AGSL 探针（真机误判会把玻璃抽屉拦成默认）。
     val canGlass = enabled &&
-        glassShaderCapable() &&
         (glassBackdrop != null || (family == MaterialFamily.LIQUID && liquidBackdrop != null))
 
     if (!canGlass || glassBackdrop == null) {

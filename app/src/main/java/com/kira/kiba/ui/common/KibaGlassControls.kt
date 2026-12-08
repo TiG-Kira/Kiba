@@ -90,11 +90,17 @@ private val glassShaderProbe: Boolean by lazy {
  */
 fun glassShaderCapable(): Boolean = glassShaderProbe
 
+/**
+ * 玻璃分支总闸门：与 Termux Ultra HyperGlass 口径一致——只用「材质开 + 取景层
+ * 可用 + miuix 自带 shader 能力判断」，**不套自建 AGSL 数组初始化器探针**。
+ *
+ * 自建探针 [glassShaderCapable] 曾在真机上误判（构造期抛异常但 miuix-glass 的
+ * shader 实际能跑），把 Dialog / 菜单 / 控件的玻璃分支整条拦成回落态——用户实测
+ * 「开了柔光玻璃+仍是默认」。TU 用同版本 miuix-glass 零探针即可正常运行。
+ */
 @Composable
 internal fun glassControlsActive(): Boolean =
-    pageGlassBackdrop() != null &&
-        isRuntimeShaderSupported() &&
-        glassShaderCapable()
+    pageGlassBackdrop() != null && isRuntimeShaderSupported()
 
 /**
  * 玻璃面板修饰符：从页面取景层采样做折射，圆角与 Kiba 卡片一致。
