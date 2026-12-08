@@ -35,6 +35,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.majdata.MajdataClient
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.ui.common.ColoredPrefIcon
@@ -50,8 +52,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Music
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
@@ -244,7 +244,7 @@ fun MajdataScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "登录 Majdata",
                                     onClick = onOpenLogin,
                                 )
@@ -255,7 +255,7 @@ fun MajdataScreen(
             }
             if (loggedIn) {
                 item(key = "logout_row") {
-                    TextButton(
+                    KibaTextButton(
                         text = "退出 Majdata 登录",
                         onClick = {
                             scope.launch { MajdataClient.logout() }
@@ -292,7 +292,7 @@ fun MajdataScreen(
                 }
             }
             item(key = "search_field") {
-                TextField(
+                KibaTextField(
                     value = searchText,
                     onValueChange = { searchText = it },
                     label = "搜索曲名 / 作者",

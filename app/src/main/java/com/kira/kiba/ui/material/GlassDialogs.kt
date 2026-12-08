@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.glassShaderCapable
 import com.kira.kiba.ui.material.liquid.LiquidGlassDialog
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.navigation.LocalGlassDialogBackdrop
@@ -88,7 +89,9 @@ fun KibaGlassDialog(
 
     val fallback = !enabled ||
         (family == MaterialFamily.LIQUID && liquidBackdrop == null) ||
-        (family != MaterialFamily.LIQUID && backdrop == null)
+        // miuix-glass 的玻璃 shader 依赖 AGSL 数组初始化器，部分设备不支持（绘制期崩溃），
+        // 探针失败时 SOFT 分支一并回落标准弹窗
+        (family != MaterialFamily.LIQUID && (backdrop == null || !glassShaderCapable()))
     if (fallback) {
         OverlayDialog(
             show = show,

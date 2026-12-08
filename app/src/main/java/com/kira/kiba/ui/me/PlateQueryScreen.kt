@@ -43,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.stats.PlateProgress
 import com.kira.kiba.core.stats.PlateProgress.PlateKind
@@ -61,7 +62,6 @@ import com.kira.kiba.ui.common.kibaPressScale
 import com.kira.kiba.ui.common.SongCardMenuHost
 import com.kira.kiba.ui.common.rememberSongCardMenuState
 import com.kira.kiba.ui.common.pageContentPadding
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -205,7 +205,7 @@ fun PlateQueryScreen(
         ) {
             // ── 筛选器（置顶，与成绩查询页同款折叠开关）──
             item(key = "filter_toggle", span = { GridItemSpan(maxLineSpan) }) {
-                Button(
+                KibaButton(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     onClick = {
                         filtersExpanded = !filtersExpanded

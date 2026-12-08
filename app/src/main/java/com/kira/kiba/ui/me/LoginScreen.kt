@@ -26,19 +26,19 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.account.DivingFishAccount
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -111,7 +111,7 @@ fun LoginScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(Modifier.height(12.dp))
-                        TextField(
+                        KibaTextField(
                             value = username,
                             onValueChange = { username = it },
                             label = "水鱼用户名",
@@ -120,7 +120,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextField(
+                        KibaTextField(
                             value = password,
                             onValueChange = { password = it },
                             label = "密码",
@@ -143,7 +143,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            Button(
+                            KibaButton(
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 onClick = {
                                     passwordBusy = true
@@ -187,7 +187,7 @@ fun LoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                TextButton(
+                                KibaTextButton(
                                     text = if (oauthBusy) "正在发起…" else "发起 OAuth 授权",
                                     onClick = {
                                         oauthBusy = true
@@ -210,7 +210,7 @@ fun LoginScreen(
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            TextField(
+                            KibaTextField(
                                 value = oauthCode,
                                 onValueChange = { oauthCode = it },
                                 label = "一次性确认码",
@@ -225,7 +225,7 @@ fun LoginScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Row(modifier = Modifier.fillMaxWidth()) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "完成绑定",
                                     onClick = {
                                         oauthBusy = true
@@ -240,7 +240,7 @@ fun LoginScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                TextButton(
+                                KibaTextButton(
                                     text = "取消",
                                     onClick = {
                                         deviceAuth = null

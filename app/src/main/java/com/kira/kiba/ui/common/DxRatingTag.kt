@@ -102,13 +102,16 @@ fun dxRatingPlateRes(rating: Int): String {
     return "kiba_ui_cmn_dxrating_s_$num"
 }
 
-/** 徽章素材尺寸（Sinmai `UI_CMN_DXRating_S_xx`，176×40 原生）。 */
-private const val BADGE_W = 176f
-private const val BADGE_H = 40f
+/** 徽章素材尺寸：**HD 版**（Sinmai 机台大屏 `UI_CMN_DXRating_*`，664×130 原生）。 */
+private const val BADGE_W = 664f
+private const val BADGE_H = 130f
 
 /**
- * DX Rating 徽章 —— 直接用 **Sinmai 抽出来的素材**（`assets/nameplate/badge_01..11.webp`，
- * 11 档：白→虹），数字按槽位逐格落位、字号与颜色跟段位走，和姓名框里的徽章完全同一套。
+ * DX Rating 徽章 —— 用 **Sinmai 机台大屏素材**（`assets/nameplate/badge_hd_01..11.webp`，
+ * 664×130 原生，11 档：白→虹），数字按槽位逐格落位（70p 数字精灵，缩放采样无放大）。
+ *
+ * 账户页以 176dp+ 宽度直出，小版（176×40）要放大 3x+ 会糊 —— 素材与槽位几何
+ * 都换 664×130 那套（与 S 版不等比，槽位实测见 [NamePlateRenderer.drawRatingDigitsHd]）。
  *
  * 已经废弃：>16000 的「虹极」296×86 底框与 >15500 的发光贴图 —— 那套是 maimai NET 口径，
  * 游戏本体里 16000+ 目前并没有独立的极底图，先统一按虹处理。
@@ -123,7 +126,7 @@ fun DxRatingTag(
     val safeRating = rating.coerceAtLeast(0)
     val tier = DxRatingTier.of(safeRating)
     val badge = remember(tier) {
-        NamePlateRenderer.badgeBitmap(context, tier.ordinal + 1)?.asImageBitmap()
+        NamePlateRenderer.hdBadgeBitmap(context, tier.ordinal + 1)?.asImageBitmap()
     }
     val boxH = width * BADGE_H / BADGE_W
 
@@ -137,8 +140,8 @@ fun DxRatingTag(
                 modifier = Modifier.matchParentSize(),
             )
             androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                // 数字走游戏本体那套 UI_CMN_Num_26p 精灵（与姓名框同一个函数）
-                NamePlateRenderer.drawRatingDigits(
+                // 数字走游戏本体那套 UI_CMN_Num_70p 精灵（HD 槽位几何，与姓名框小版同源不同套）
+                NamePlateRenderer.drawRatingDigitsHd(
                     context,
                     drawContext.canvas.nativeCanvas,
                     RectF(0f, 0f, size.width, size.height),

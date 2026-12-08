@@ -22,18 +22,18 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.majdata.MajdataClient
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -84,7 +84,7 @@ fun MajdataLoginScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(Modifier.height(12.dp))
-                        TextField(
+                        KibaTextField(
                             value = username,
                             onValueChange = { username = it },
                             label = "Majdata 用户名",
@@ -93,7 +93,7 @@ fun MajdataLoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextField(
+                        KibaTextField(
                             value = password,
                             onValueChange = { password = it },
                             label = "密码",
@@ -116,7 +116,7 @@ fun MajdataLoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            Button(
+                            KibaButton(
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 enabled = username.isNotBlank() && password.isNotBlank() && !busy,
                                 onClick = {

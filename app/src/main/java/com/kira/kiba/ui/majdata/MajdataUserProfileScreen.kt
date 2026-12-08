@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.majdata.MajdataClient
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
@@ -35,7 +36,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -134,7 +134,7 @@ fun MajdataUserProfileScreen(
                         )
                     }
                     // 上传走站点（登录态在浏览器，App 不做上传）
-                    TextButton(
+                    KibaTextButton(
                         text = "上传谱面（在浏览器打开 Majdata.Net）",
                         onClick = {
                             runCatching {

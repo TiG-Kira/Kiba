@@ -32,6 +32,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LinearProgressIndicator
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.account.LxnsAccount
 import com.kira.kiba.core.data.ChuniRecordSync
 import com.kira.kiba.core.model.GameType
@@ -45,13 +47,11 @@ import com.kira.kiba.core.state.KibaState
 import com.kira.kiba.core.vpn.tunnel.HttpCapturerTunnel
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -430,7 +430,7 @@ fun MachineUpdateScreen(scrollBehavior: ScrollBehavior) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Button(
+                            KibaButton(
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 onClick = {
                                     if (phase == UpdatePhase.Running) {
@@ -466,7 +466,7 @@ fun MachineUpdateScreen(scrollBehavior: ScrollBehavior) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionTitle("运行日志")
-                        TextButton(
+                        KibaTextButton(
                             text = if (logsExpanded) "收起" else "展开",
                             onClick = { logsExpanded = !logsExpanded },
                         )

@@ -43,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.core.account.DivingFishAccount
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.RecordEntity
@@ -65,7 +66,6 @@ import com.kira.kiba.ui.common.kibaPressScale
 import com.kira.kiba.ui.common.SongCardMenuHost
 import com.kira.kiba.ui.common.rememberSongCardMenuState
 import com.kira.kiba.ui.common.pageContentPadding
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -345,7 +345,7 @@ fun ScoreQueryScreen(
 
             // ── 折叠开关：筛选 + 显示两组默认折叠，点按钮展开 / 收起 ──
             item(key = "filter_toggle", span = { GridItemSpan(maxLineSpan) }) {
-                Button(
+                KibaButton(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     onClick = { filtersExpanded = !filtersExpanded },
                     modifier = Modifier.fillMaxWidth(),

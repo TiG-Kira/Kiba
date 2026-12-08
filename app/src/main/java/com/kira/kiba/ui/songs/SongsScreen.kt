@@ -66,6 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.data.ChuniSongSync
 import com.kira.kiba.core.data.SongDataSync
 import com.kira.kiba.core.db.AppDataBase
@@ -113,7 +115,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownImpl
@@ -125,7 +126,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.*
 import com.kira.kiba.ui.icon.*
@@ -442,7 +442,7 @@ fun SongsScreen(
             // 搜索栏（默认隐藏，顶栏搜索按钮切换）
             if (searchVisible) {
                 item(key = "search") {
-                    TextField(
+                    KibaTextField(
                         value = query,
                         onValueChange = { query = it },
                         label = "搜索歌名 / 别名 / ID",
@@ -472,7 +472,7 @@ fun SongsScreen(
                                 null
                             } else {
                                 {
-                                    Button(
+                                    KibaButton(
                                         colors = ButtonDefaults.buttonColorsPrimary(),
                                         onClick = {
                                             // 空曲库必须真下载，不能退化成「只检查」
@@ -528,7 +528,7 @@ fun SongsScreen(
                                 null
                             } else {
                                 {
-                                    Button(
+                                    KibaButton(
                                         colors = ButtonDefaults.buttonColorsPrimary(),
                                         onClick = {
                                             KibaState.refreshAllSongData(context, showProgress = true)

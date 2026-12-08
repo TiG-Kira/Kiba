@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.account.LxnsAccount
 import com.kira.kiba.core.maimai.MaiQrGateway
 import com.kira.kiba.core.maimai.QrScoreImport
@@ -34,15 +37,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -164,7 +164,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                         insideMargin = CardDefaults.InsideMargin,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            TextField(
+                            KibaTextField(
                                 value = username,
                                 onValueChange = { username = it },
                                 label = "用户名",
@@ -173,7 +173,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(8.dp))
-                            TextField(
+                            KibaTextField(
                                 value = password,
                                 onValueChange = { password = it },
                                 label = "密码",
@@ -186,7 +186,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Button(
+                                KibaButton(
                                     colors = ButtonDefaults.buttonColorsPrimary(),
                                     onClick = { doLogin() },
                                     modifier = Modifier.weight(1f),
@@ -198,7 +198,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                                         color = Color.White,
                                     )
                                 }
-                                TextButton(
+                                KibaTextButton(
                                     text = "注册新账号",
                                     onClick = { doRegister() },
                                     modifier = Modifier.weight(1f),
@@ -247,7 +247,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                 }
                 item(key = "sync_button") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        KibaButton(
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             onClick = { doManualSync(SyncTarget.DIVING_FISH) },
                             modifier = Modifier.fillMaxWidth(),
@@ -259,7 +259,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                                 color = Color.White,
                             )
                         }
-                        Button(
+                        KibaButton(
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             onClick = { doManualSync(SyncTarget.LXNS) },
                             modifier = Modifier.fillMaxWidth(),
@@ -323,7 +323,7 @@ fun EasyMaiAccountScreen(scrollBehavior: ScrollBehavior) {
                     }
                 }
                 item(key = "unbind_button") {
-                    TextButton(
+                    KibaTextButton(
                         text = "注销登录",
                         onClick = { doUnbind() },
                         modifier = Modifier.fillMaxWidth(),

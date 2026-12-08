@@ -24,6 +24,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.stats.SongRating
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
@@ -32,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -82,7 +82,7 @@ fun RatingCalcScreen(scrollBehavior: ScrollBehavior) {
                     insideMargin = CardDefaults.InsideMargin,
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        TextField(
+                        KibaTextField(
                             value = dsInput,
                             onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) dsInput = it },
                             label = "歌曲定数（1.0 ~ 15.0）",
@@ -92,7 +92,7 @@ fun RatingCalcScreen(scrollBehavior: ScrollBehavior) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextField(
+                        KibaTextField(
                             value = achInput,
                             onValueChange = {
                                 if (it.all { c -> c.isDigit() || c == '.' }) achInput = it

@@ -430,6 +430,71 @@ object NamePlateRenderer {
     fun badgeBitmap(context: Context, tierNo: Int): Bitmap? =
         asset(context, "badge_%02d.webp".format(tierNo.coerceIn(1, 11)))
 
+    // ── HD 徽章（机台大屏版 `UI_CMN_DXRating_01..11`，664×130 原生）──
+    // 账户页 Rating 卡以 176dp+ 宽度直出，S 版（176×40）要放大 3x+ 会糊；
+    // 664×130 在该尺寸下正好 1:1 像素。**槽位几何与 S 版不同**（不是等比放大），
+    // 由 UnityPy 逐像素实测得出，勿用 S 版常数套算。
+    const val HD_BADGE_W = 664f
+    const val HD_BADGE_H = 130f
+
+    /** 5 个槽位实测：分隔线中心 x = 363 / 415.5 / 468 / 520.5 → 格距 52.5，首格左缘 310.5；槽区 y 31..106。 */
+    private const val HD_SLOT_PITCH = 52.5f
+    private const val HD_SLOT_LEFT = 310.5f
+    private const val HD_SLOT_TOP = 31f
+    private const val HD_SLOT_H = 75f
+
+    /** 数字精灵 `UI_CMN_Num_70p_*` 原生 75×87，数字「0」墨迹 68（上 10 / 下 9 留白）。 */
+    private const val NUM70_SPRITE_W = 75f
+    private const val NUM70_SPRITE_H = 87f
+    private const val NUM70_INK_H = 68f
+
+    fun hdBadgeBitmap(context: Context, tierNo: Int): Bitmap? =
+        asset(context, "badge_hd_%02d.webp".format(tierNo.coerceIn(1, 11)))
+
+    /**
+     * 在 [badge]（**664×130 HD 徽章**的显示矩形，任意缩放）里画出 5 位 DX 评分数字。
+     *
+     * 数字用 `UI_CMN_Num_70p_*`（75×87，含近黑外扩剪影 `Outline`），墨迹高比沿用
+     * S 版口径（0.625）—— 在 75px 槽高下 70p 精灵实际按 ~0.69× **缩小**采样，
+     * 全程无放大，锐度无损。
+     */
+    fun drawRatingDigitsHd(context: Context, canvas: Canvas, badge: RectF, rating: Int) {
+        if (badge.width() <= 0f) return
+        val unit = badge.width() / HD_BADGE_W
+        val slotH = HD_SLOT_H * unit
+        val boxH = slotH * NUM_INK_RATIO * (NUM70_SPRITE_H / NUM70_INK_H)
+        val boxW = boxH * NUM70_SPRITE_W / NUM70_SPRITE_H
+        val left = badge.left + HD_SLOT_LEFT * unit
+        val cy = badge.top + (HD_SLOT_TOP + HD_SLOT_H / 2f) * unit
+
+        if (rating <= 0) {
+            val font = TmpFont.namePlate(context) ?: return
+            val size = slotH * 1.05f
+            val w = font.advance(PLACEHOLDER, size)
+            val ink = font.inkBounds(PLACEHOLDER, size)
+            val cx = left + HD_SLOT_PITCH * unit * 2.5f
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt() }
+            font.draw(canvas, PLACEHOLDER, cx - w / 2f, cy + (ink[0] + ink[1]) / 2f, size, paint)
+            return
+        }
+
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(NUM_COLOR, PorterDuff.Mode.SRC_IN)
+        }
+        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(NUM_OUTLINE_COLOR, PorterDuff.Mode.SRC_IN)
+        }
+        val text = rating.coerceIn(0, 99999).toString().padStart(5, '0').takeLast(5)
+        text.forEachIndexed { i, ch ->
+            val digit = ch.digitToIntOrNull() ?: return@forEachIndexed
+            val bmp = asset(context, "num70_$digit.webp") ?: return@forEachIndexed
+            val cx = left + HD_SLOT_PITCH * unit * (i + 0.5f)
+            val dst = RectF(cx - boxW / 2f, cy - boxH / 2f, cx + boxW / 2f, cy + boxH / 2f)
+            asset(context, "num70_out_$digit.webp")?.let { canvas.drawBitmap(it, null, dst, outlinePaint) }
+            canvas.drawBitmap(bmp, null, dst, paint)
+        }
+    }
+
     /**
      * 在 [badge]（徽章的**显示**矩形，任意缩放）里画出 5 位 DX 评分数字。
      *

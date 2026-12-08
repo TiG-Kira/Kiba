@@ -23,18 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.stats.DxScoreConverter
 import com.kira.kiba.core.stats.SongRating
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -146,7 +146,7 @@ fun DxConverterScreen(scrollBehavior: ScrollBehavior) {
                     insideMargin = CardDefaults.InsideMargin,
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        TextField(
+                        KibaTextField(
                             value = breakScore,
                             onValueChange = { if (it.all { c -> c.isDigit() }) breakScore = it },
                             label = "BREAK 实得分（可选，0~2600/个）",
@@ -156,7 +156,7 @@ fun DxConverterScreen(scrollBehavior: ScrollBehavior) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextField(
+                        KibaTextField(
                             value = dsInput,
                             onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) dsInput = it },
                             label = "谱面定数（可选，用于算 Rating / ra）",
@@ -170,7 +170,7 @@ fun DxConverterScreen(scrollBehavior: ScrollBehavior) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            Button(
+                            KibaButton(
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 onClick = {
                                     error = null
@@ -305,7 +305,7 @@ private fun CountField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    TextField(
+    KibaTextField(
         value = value,
         onValueChange = { if (it.all { c -> c.isDigit() }) onValueChange(it) },
         label = label,

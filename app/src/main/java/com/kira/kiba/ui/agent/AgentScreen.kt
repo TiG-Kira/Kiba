@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.share.ShareService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,7 +84,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -92,7 +94,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.*
 import com.kira.kiba.ui.icon.*
@@ -635,7 +636,7 @@ fun AgentScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inputRowBottom),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextField(
+                        KibaTextField(
                             value = input,
                             onValueChange = { input = it },
                             label = "答案是…（歌名 / 别名 / ID）",
@@ -644,9 +645,9 @@ fun AgentScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         // 放弃：直接公布答案、结束对局（输入「放弃 / 不猜了」等效）
-                        TextButton(text = "放弃", onClick = { send("放弃") })
+                        KibaTextButton(text = "放弃", onClick = { send("放弃") })
                         Spacer(Modifier.width(4.dp))
-                        Button(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
+                        KibaButton(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
                             Text(text = if (thinking) "…" else "猜猜看")
                         }
                     }
@@ -656,7 +657,7 @@ fun AgentScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inputRowBottom),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextField(
+                        KibaTextField(
                             value = input,
                             onValueChange = { input = it },
                             label = "问问 Kiba…",
@@ -664,7 +665,7 @@ fun AgentScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
+                        KibaButton(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
                             Text(text = if (thinking) "…" else "发送")
                         }
                     }

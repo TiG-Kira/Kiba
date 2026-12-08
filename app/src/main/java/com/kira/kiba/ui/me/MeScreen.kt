@@ -37,6 +37,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.core.account.DivingFishAccount
 import com.kira.kiba.core.account.LxnsAccount
 import com.kira.kiba.core.account.RatingHistory
@@ -63,7 +64,6 @@ import com.kira.kiba.ui.theme.KibaType
 import com.kira.kiba.ui.material.KibaGlassDialog
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -279,22 +279,8 @@ fun MeScreen(
                         },
                         // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
                         // 贴图源生 176×40，176dp 宽即 1:1 原生尺寸，窄屏降一档防溢出
-                        // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
-                        // 贴图源生 176×40，176dp 宽即 1:1 原生尺寸，窄屏降一档防溢出
-                        tag = if (account.bound) {
-                            {
-                                DxRatingTag(
-                                    rating = account.rating,
-                                    width = if (LocalConfiguration.current.screenWidthDp < 360) {
-                                        150.dp
-                                    } else {
-                                        176.dp
-                                    },
-                                )
-                            }
-                        } else {
-                            null
-                        },
+                        // TEMP-VERIFY: 强制渲染虹段 HD 贴纸验证，验证后回滚
+                        tag = { DxRatingTag(rating = 15230, width = 204.dp) },
                     )
                 }
             }
@@ -766,7 +752,7 @@ private fun RatingHeroCard(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            Button(
+            KibaButton(
                 onClick = onCta,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColorsPrimary(),

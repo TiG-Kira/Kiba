@@ -32,6 +32,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.account.DivingFishAccount
 import com.kira.kiba.core.maimai.QrScoreImport
 import com.kira.kiba.core.state.KibaState
@@ -40,15 +43,12 @@ import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -219,7 +219,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                         insideMargin = CardDefaults.InsideMargin,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            TextField(
+                            KibaTextField(
                                 value = qrText,
                                 onValueChange = { qrText = it },
                                 label = "粘贴二维码内容（SGWCMAID…）",
@@ -232,7 +232,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "摄像头扫码",
                                     onClick = {
                                         if (hasCameraPermission(context)) {
@@ -244,7 +244,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                                     modifier = Modifier.weight(1f),
                                     enabled = !importing,
                                 )
-                                TextButton(
+                                KibaTextButton(
                                     text = "从图片识别",
                                     onClick = {
                                         qrImagePicker.launch(
@@ -267,7 +267,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                         insideMargin = CardDefaults.InsideMargin,
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            TextField(
+                            KibaTextField(
                                 value = importToken,
                                 onValueChange = {
                                     importToken = it
@@ -284,7 +284,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "从本机清除令牌",
                                     onClick = {
                                         importToken = ""
@@ -294,7 +294,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                                     enabled = importToken.isNotBlank() && !importing,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(
+                                KibaTextButton(
                                     text = "清除运行日志",
                                     onClick = { logs.clear() },
                                     enabled = logs.isNotEmpty() && !importing,
@@ -338,7 +338,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                 }
 
                 item(key = "action_card") {
-                    Button(
+                    KibaButton(
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         onClick = {
                             if (importing) stopImport() else startImport()
@@ -388,7 +388,7 @@ fun QrImportScreen(scrollBehavior: ScrollBehavior) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SectionTitle("运行日志")
-                            TextButton(
+                            KibaTextButton(
                                 text = if (logsExpanded) "收起" else "展开",
                                 onClick = { logsExpanded = !logsExpanded },
                             )

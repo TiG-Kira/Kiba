@@ -29,6 +29,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.core.utils.DeviceGrade
 import com.kira.kiba.core.utils.DeviceScore
 import com.kira.kiba.core.utils.DeviceTier
@@ -39,7 +40,6 @@ import com.kira.kiba.ui.theme.KibaMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -101,11 +101,11 @@ fun DeviceScoreScreen(
             }
 
             item(key = "rescore") {
-                Button(
+                KibaButton(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     enabled = !scoring,
                     onClick = {
-                        if (scoring) return@Button
+                        if (scoring) return@KibaButton
                         scoring = true
                         notice = null
                         scope.launch {

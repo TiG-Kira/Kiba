@@ -49,18 +49,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.account.AvatarCrop
 import com.kira.kiba.core.account.CustomAvatar
 import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Image
@@ -370,13 +370,13 @@ private fun CropStage(
                 .padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(
+            KibaTextButton(
                 text = "取消",
                 onClick = onCancel,
                 modifier = Modifier.weight(1f),
                 enabled = !saving,
             )
-            Button(
+            KibaButton(
                 onClick = {
                     val t = transform.value
                     onConfirm(t.zoom, t.offset, framePx)

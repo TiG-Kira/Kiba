@@ -25,17 +25,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.majdata.MajdataClient
 import com.kira.kiba.core.utils.BrowserJump
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.pageContentPadding
 import com.kira.kiba.ui.navigation.KibaBackAction
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 
 /**
@@ -161,7 +161,7 @@ fun MajdataChartPreviewScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        TextButton(
+                        KibaTextButton(
                             text = "重试",
                             onClick = {
                                 failed = false
@@ -171,7 +171,7 @@ fun MajdataChartPreviewScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.padding(4.dp))
-                        Button(
+                        KibaButton(
                             onClick = { BrowserJump.openUrl(context, url) },
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             modifier = Modifier.weight(1f),

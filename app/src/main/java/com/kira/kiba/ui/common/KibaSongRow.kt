@@ -29,11 +29,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 歌曲列表行的统一骨架（舞萌 / 中二共用）。
  *
- * ## 为什么从「卡片」改成「扁平行」
- * 曲库动辄上千首，一卡一间隙的排布会让一屏只放得下 5 行，滚动时整屏都在闪白色卡片底；
- * HyperOS 自己的媒体列表是**连续行 + 发丝分隔线**，一屏 7~8 行，扫读效率高得多。
- * 容器从「每首一张卡」换成「整页一张纸」，所有卡片装饰（圆角底、阴影）随之消失，
- * 层级交给封面、标题字重与难度徽章。
+ * ## 容器口径
+ * 列表主体是**卡片托底**（4.0 按用户反馈从扁平行改回）：每首歌一张圆角卡，
+ * 有明确的点击区域与边界；行间 8dp 缝隙由列表的 spacedBy 提供。
+ * 高级材质（柔光玻璃+/液态玻璃）开启时容器换 miuix-glass 的 `glassPanel`
+ * （页面取景层采样折射），关闭时回落 miuix Card。
  *
  * ## 保留的东西
  * 封面（流派色描边）、SD/DX 贴图、难度等级徽章全部沿用原素材与原组件，
@@ -59,28 +59,27 @@ fun KibaSongRow(
     onPositioned: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    // Card 托底：曲库是长列表，单张卡给每首歌一个明确的点击区域与圆角边界；
-    // 点击 / 长按挂在 Card 自己的 modifier 上（Card 的 onClick 只有单击语义，
+    // Card / 玻璃面板托底：曲库是长列表，单张容器给每首歌一个明确的点击区域与圆角边界。
+    // 高级材质下换 miuix-glass 的 glassPanel（页面取景层采样），关闭时回落 Card；
+    // 点击 / 长按挂在容器自己的 modifier 上（Card 的 onClick 只有单击语义，
     // 长按必须自带 combinedClickable，按压反馈由 kibaPressScale 补）。
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (onPositioned != null) {
-                    Modifier.onGloballyPositioned { onPositioned(it) }
-                } else {
-                    Modifier
-                },
-            )
-            .kibaPressScale(interaction)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
-        cornerRadius = KibaDimens.radiusCard,
-    ) {
+    val baseModifier = modifier
+        .fillMaxWidth()
+        .then(
+            if (onPositioned != null) {
+                Modifier.onGloballyPositioned { onPositioned(it) }
+            } else {
+                Modifier
+            },
+        )
+        .kibaPressScale(interaction)
+        .combinedClickable(
+            interactionSource = interaction,
+            indication = null,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -116,6 +115,11 @@ fun KibaSongRow(
                 chips()
             }
         }
+    }
+    if (glassControlsActive()) {
+        Box(modifier = baseModifier.kibaGlassPanel(KibaDimens.radiusCard)) { rowContent() }
+    } else {
+        Card(modifier = baseModifier, cornerRadius = KibaDimens.radiusCard) { rowContent() }
     }
 }
 

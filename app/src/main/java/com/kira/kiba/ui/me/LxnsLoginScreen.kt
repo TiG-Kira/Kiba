@@ -24,20 +24,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.account.LxnsAccount
 import com.kira.kiba.core.utils.BrowserJump
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -128,12 +128,12 @@ fun LxnsLoginScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    TextButton(
+                                    KibaTextButton(
                                         text = "打开落雪同步页",
                                         onClick = { BrowserJump.openUrl(context, LxnsAccount.SYNC_URL) },
                                         modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
+                                    KibaTextButton(
                                         text = if (state.loading) "检测中…" else "已同步，重新检测",
                                         onClick = { scope.launch { runCatching { LxnsAccount.refreshStatus() } } },
                                         enabled = !state.loading,
@@ -153,7 +153,7 @@ fun LxnsLoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                Button(
+                                KibaButton(
                                     onClick = {
                                         LxnsAccount.logout()
                                         error = null
@@ -180,7 +180,7 @@ fun LxnsLoginScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextButton(
+                        KibaTextButton(
                             text = if (useOAuth) "● 落雪账号授权" else "○ 落雪账号授权",
                             onClick = {
                                 useOAuth = true
@@ -188,7 +188,7 @@ fun LxnsLoginScreen(
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        KibaTextButton(
                             text = if (useOAuth) "○ 个人 API 密钥" else "● 个人 API 密钥",
                             onClick = {
                                 useOAuth = false
@@ -226,7 +226,7 @@ fun LxnsLoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "打开授权页",
                                     onClick = {
                                         LxnsAccount.authorizeUrl()
@@ -235,14 +235,14 @@ fun LxnsLoginScreen(
                                     },
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(
+                                KibaTextButton(
                                     text = "注册落雪",
                                     onClick = { BrowserJump.openUrl(context, LxnsAccount.REGISTER_URL) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                             Spacer(Modifier.height(12.dp))
-                            TextField(
+                            KibaTextField(
                                 value = codeInput,
                                 onValueChange = {
                                     codeInput = it
@@ -275,9 +275,9 @@ fun LxnsLoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                Button(
+                                KibaButton(
                                     onClick = {
-                                        if (busy || codeInput.isBlank()) return@Button
+                                        if (busy || codeInput.isBlank()) return@KibaButton
                                         busy = true
                                         error = null
                                         submitted = true
@@ -326,19 +326,19 @@ fun LxnsLoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                TextButton(
+                                KibaTextButton(
                                     text = "注册落雪",
                                     onClick = { BrowserJump.openUrl(context, LxnsAccount.REGISTER_URL) },
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(
+                                KibaTextButton(
                                     text = "打开账号详情",
                                     onClick = { BrowserJump.openUrl(context, LxnsAccount.API_KEY_URL) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                             Spacer(Modifier.height(12.dp))
-                            TextField(
+                            KibaTextField(
                                 value = keyInput,
                                 onValueChange = {
                                     keyInput = it
@@ -371,9 +371,9 @@ fun LxnsLoginScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                Button(
+                                KibaButton(
                                     onClick = {
-                                        if (busy || keyInput.isBlank()) return@Button
+                                        if (busy || keyInput.isBlank()) return@KibaButton
                                         busy = true
                                         error = null
                                         submitted = true

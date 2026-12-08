@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,6 +103,37 @@ fun KibaPanel(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (glassControlsActive()) {
+        // 玻璃面板：页面取景层采样（glassPanel），按压反馈用 kibaPressScale 补
+        // （miuix Card 的 Sink 只在 Card 里生效）。
+        val interaction = remember { MutableInteractionSource() }
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.kibaPressScale(interaction)
+                    } else {
+                        Modifier
+                    },
+                )
+                .kibaGlassPanel(KibaDimens.radiusCard)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            Column { content() }
+        }
+        return
+    }
     if (onClick != null) {
         Card(
             modifier = modifier.fillMaxWidth(),

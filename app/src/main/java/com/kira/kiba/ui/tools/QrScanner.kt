@@ -1,5 +1,6 @@
 package com.kira.kiba.ui.tools
 
+import com.kira.kiba.ui.common.KibaButton
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -49,7 +50,6 @@ import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -214,7 +214,7 @@ fun QrCameraScanner(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Button(onClick = onClose, colors = ButtonDefaults.buttonColorsPrimary()) {
+            KibaButton(onClick = onClose, colors = ButtonDefaults.buttonColorsPrimary()) {
                 Text(text = "取消扫码", color = MiuixTheme.colorScheme.onPrimary)
             }
             Spacer(Modifier.height(8.dp))

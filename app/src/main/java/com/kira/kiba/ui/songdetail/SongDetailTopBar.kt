@@ -106,6 +106,47 @@ fun SongDetailTopBarSlot(
      */
     programCollapsed: Boolean = false,
 ) {
+    // 播放列表面板态（仅歌曲播放页会传 true）强制暗色：面板态的顶栏 band、液态皮肤、
+    // 按钮底板全都读 MiuixTheme.colorScheme（surface / isDark 分流），亮色主题下会
+    // 渲染成亮色底板配白字——白字浮在亮 band 上读不出来。面板态给整个槽位换暗色
+    // 配色，band / 皮肤 / 按钮 / 玻璃取色一次全暗，标题字色与状态栏的强制白色逻辑
+    // （content 内 controlColor / slotLightBars）与本层完全同频。
+    // 歌曲详情 / 集合页复用本 Slot 但 programCollapsed 恒 false，不受影响。
+    //
+    // ⚠️ MiuixTheme 必须**恒在**、只换 colors 实参——不能写成
+    // `if (programCollapsed) MiuixTheme {...} else {...}`：分支切换会改变组合槽身份，
+    // 丢弃 Content 里的 remember 状态（programCollapseArmed 被重置 → 收窄动画被
+    // skip-first 逻辑永远跳过，面板态顶栏收不上来，AVD 实证）。
+    val darkColors = remember { top.yukonga.miuix.kmp.theme.darkColorScheme() }
+    MiuixTheme(
+        colors = if (programCollapsed) darkColors else MiuixTheme.colorScheme,
+    ) {
+        SongDetailTopBarContent(
+            songId = songId,
+            scrollBehavior = scrollBehavior,
+            onBack = onBack,
+            titleOverride = titleOverride,
+            subtitleOverride = subtitleOverride,
+            externalCovers = externalCovers,
+            showFavorite = showFavorite,
+            showShare = showShare,
+            programCollapsed = programCollapsed,
+        )
+    }
+}
+
+@Composable
+private fun SongDetailTopBarContent(
+    songId: Int,
+    scrollBehavior: ScrollBehavior,
+    onBack: () -> Unit,
+    titleOverride: String? = null,
+    subtitleOverride: String? = null,
+    externalCovers: List<String> = emptyList(),
+    showFavorite: Boolean = true,
+    showShare: Boolean = true,
+    programCollapsed: Boolean = false,
+) {
     val db = remember { AppDataBase.getInstance() }
 
     val song by produceState<SongDataEntity?>(initialValue = null, songId) {

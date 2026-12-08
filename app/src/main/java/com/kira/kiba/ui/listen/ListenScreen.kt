@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import coil.compose.AsyncImage
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.agent.KibaLlm
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.PlaylistEntity
@@ -559,7 +560,7 @@ fun ListenScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        KibaTextButton(
                             text = "清空全部",
                             onClick = { showClearAgentConfirm = true },
                         )

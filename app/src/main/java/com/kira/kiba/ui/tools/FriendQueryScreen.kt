@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.model.GameType
 import com.kira.kiba.core.network.LxnsApi
 import com.kira.kiba.core.network.LxnsDevApi
@@ -36,13 +38,11 @@ import com.kira.kiba.ui.common.pageContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -150,7 +150,7 @@ fun FriendQueryScreen(
                             ) { game = GameType.CHUNITHM }
                         }
                         Spacer(Modifier.height(12.dp))
-                        TextField(
+                        KibaTextField(
                             value = code,
                             onValueChange = { code = it.filter { ch -> ch.isDigit() }.take(15) },
                             label = "好友码（15 位数字）",
@@ -160,7 +160,7 @@ fun FriendQueryScreen(
                         Spacer(Modifier.height(12.dp))
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Spacer(Modifier.weight(1f))
-                            Button(
+                            KibaButton(
                                 onClick = { query() },
                                 colors = ButtonDefaults.buttonColorsPrimary(),
                                 enabled = available && !loading,

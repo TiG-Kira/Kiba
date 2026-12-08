@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.core.majdata.MajdataClient
 import com.kira.kiba.core.playback.SongPlaybackController
 import com.kira.kiba.core.host.AppExtensions
@@ -53,7 +54,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -197,11 +197,11 @@ fun MajdataChartDetailScreen(
                     Column(modifier = Modifier.padding(8.dp)) {
                         // 试听：复用全局播放器页（SongPlayer）——合成 Track 播放，
                         // 不入畅听 / 歌单（负数 songId 与系统曲库天然隔离）
-                        TextButton(
+                        KibaTextButton(
                             text = if (s == null) "试听（加载中…）" else "试听",
                             enabled = s != null,
                             onClick = {
-                                val info = summary ?: return@TextButton
+                                val info = summary ?: return@KibaTextButton
                                 SongPlaybackController.play(
                                     context,
                                     SongPlaybackController.Track(
@@ -219,20 +219,20 @@ fun MajdataChartDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextButton(
+                        KibaTextButton(
                             text = "谱面预览",
                             onClick = onOpenPreview,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
-                        TextButton(
+                        KibaTextButton(
                             text = when {
                                 downloading -> "下载中…（谱面 + 音频）"
                                 else -> "下载自制谱"
                             },
                             enabled = s != null && !downloading,
                             onClick = {
-                                val info = summary ?: return@TextButton
+                                val info = summary ?: return@KibaTextButton
                                 downloading = true
                                 scope.launch {
                                     val result = runCatching {
