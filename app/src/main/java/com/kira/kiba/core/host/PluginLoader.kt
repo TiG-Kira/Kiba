@@ -74,6 +74,28 @@ object PluginLoader {
 
     private fun pluginsRoot(context: Context): File = File(context.filesDir, "plugins")
 
+    /** 已加载插件的 id → DexClassLoader（崩溃归属用：栈帧类由哪个加载器定义 = 哪个插件）。 */
+    internal val pluginLoaders = java.util.concurrent.ConcurrentHashMap<String, ClassLoader>()
+
+    /**
+     * 崩溃归属：沿 cause 链取异常类型与全部栈帧类名，凡能被某个插件加载器
+     * **定义**（classLoader 恒等）的，判为该插件触发；无法归属返回 null。
+     */
+    internal fun crashedPluginId(t: Throwable): String? {
+        val names = generateSequence<Throwable>(t) { it.cause.takeIf { c -> c !== it } }
+            .flatMap { th -> sequenceOf(th.javaClass.name) + th.stackTrace.asSequence().map { it.className } }
+            .toSet()
+        for (name in names) {
+            for ((id, cl) in pluginLoaders) {
+                val defined = runCatching {
+                    cl.loadClass(name)?.let { it.classLoader === cl }
+                }.getOrDefault(false)
+                if (defined) return id
+            }
+        }
+        return null
+    }
+
     // ==================== 安装 ====================
 
     /**
@@ -131,6 +153,7 @@ object PluginLoader {
     /** 卸载插件（注销运行时实例 + 删除安装目录）。 */
     fun uninstall(context: Context, id: String) {
         AppExtensions.unregister(id)
+        pluginLoaders.remove(id)
         File(pluginsRoot(context), id).deleteRecursively()
     }
 
@@ -200,6 +223,7 @@ object PluginLoader {
             throw InstallException("安装失败：入口类未实现 Provider 插件接口")
         }
         AppExtensions.register(provider, app, trusted)
+        pluginLoaders[manifest.id] = loader
     }
 
     // ==================== 清单与签名 ====================

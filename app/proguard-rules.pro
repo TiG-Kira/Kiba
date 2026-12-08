@@ -221,3 +221,15 @@
 -keep class androidx.compose.ui.text.font.GenericFontFamily { *; }
 -keep class androidx.compose.ui.graphics.Color { *; }
 -keep class androidx.compose.ui.graphics.Color$Companion { *; }  # Color.White 走 Companion 静态字段
+
+# gen_host_keep v4 校准（2026-12-08，AstroDX Chart Player 1.0.x 真机回归）：
+# 插件页（AstroDX 游玩流程）首次渲染即闪退——插件 dex 引用 top.yukonga.miuix.kmp.theme.MiuixTheme、
+# foundation.gestures.detectTapGestures、ui.geometry.Offset、ui.graphics.Path/drawscope、
+# ui.input.pointer.pointerInput、foundation.Canvas/onSizeChanged 等，均不在既有
+# 「kmp.basic.** + 成员级校准」覆盖内，R8 改名后插件 dex 解析失败。
+# 教训同缺口 #6（keep 住方法 ≠ 签名匹配）：插件 UI 面逐类枚举不可维护，
+# 改为按整包保留——三个包均为纯 UI 库（不含凭据/密钥），不影响 LxnsVault
+# 防逆向目标；宿主本体几乎全量使用这些包，体积回归可忽略。
+-keep class top.yukonga.miuix.** { *; }
+-keep class androidx.compose.foundation.** { *; }
+-keep class androidx.compose.ui.** { *; }

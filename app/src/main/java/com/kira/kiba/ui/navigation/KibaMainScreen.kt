@@ -317,6 +317,11 @@ sealed interface KibaSubPage {
         override val title: String = "谱面预览"
     }
 
+    /** Majdata.Net 用户主页（资料 + 已上传谱面；上传在系统浏览器完成）。 */
+    data class MajdataUserProfile(val username: String) : KibaSubPage {
+        override val title: String = "用户主页"
+    }
+
     /** 工具箱（站外入口 + 本地小工具，2.6.0 从账户页合并成子页面）。 */
     data object Toolbox : KibaSubPage {
         override val title: String = "其它工具"
@@ -980,6 +985,7 @@ fun KibaMainScreen() {
                 scrollBehavior = scrollBehavior,
                 onOpenLogin = { pushPage(KibaSubPage.MajdataLogin) },
                 onOpenChart = { chartId -> pushPage(KibaSubPage.MajdataChartDetail(chartId)) },
+                onOpenProfile = { username -> pushPage(KibaSubPage.MajdataUserProfile(username)) },
             )
             is KibaSubPage.MajdataLogin -> MajdataLoginScreen(
                 scrollBehavior = scrollBehavior,
@@ -994,6 +1000,11 @@ fun KibaMainScreen() {
             is KibaSubPage.MajdataChartPreview -> MajdataChartPreviewScreen(
                 chartId = target.chartId,
                 onBack = { popPage() },
+            )
+            is KibaSubPage.MajdataUserProfile -> MajdataUserProfileScreen(
+                username = target.username,
+                scrollBehavior = scrollBehavior,
+                onOpenChart = { chartId -> pushPage(KibaSubPage.MajdataChartDetail(chartId)) },
             )
             is KibaSubPage.PlateQuery -> PlateQueryScreen(
                 scrollBehavior = scrollBehavior,

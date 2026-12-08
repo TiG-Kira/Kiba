@@ -475,6 +475,7 @@ object AppExtensions {
      * @param trusted 官方签名插件 = true（由 PluginLoader 安装时验签决定）
      */
     fun register(p: Provider, app: Application, trusted: Boolean) {
+        appContext = app
         // 先初始化再取元信息：插件的 pluginInfo() 可能依赖 onApplicationInit
         // 注入的上下文（取反了会 NPE → id 兜底成类名，与后续按 id 路由错位）
         runCatching { p.onApplicationInit(app) }
@@ -489,6 +490,61 @@ object AppExtensions {
         entries = entries.filterNot { it.id == id }
     }
 
+    // ==================== 插件崩溃兜底 ====================
+
+    @Volatile
+    private var appContext: Context? = null
+
+    private const val SP_FILE = "kiba_plugin_host"
+    private const val SP_KEY_CRASHED = "crashed_plugin_id"
+    private const val SP_KEY_DISABLED = "disabled_plugin_ids"
+
+    /** 宿主侧持久禁用的插件 id（崩溃兜底写入；用户手动启用成功时移除）。 */
+    @Volatile
+    private var disabledIds: Set<String> = emptySet()
+
+    /** 启动时从 SP 恢复宿主侧禁用集（KibaApplication 在 loadInstalled 前调用）。 */
+    fun restoreDisabledIds(context: Context) {
+        disabledIds = context.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)
+            .getStringSet(SP_DISABLED, emptySet())?.toSet() ?: emptySet()
+    }
+
+    private fun persistDisabled() {
+        appContext?.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)
+            ?.edit()?.putStringSet(SP_KEY_DISABLED, disabledIds)?.apply()
+    }
+
+    /** 挂接点聚合用：排除宿主侧禁用（崩溃兜底）后的存活插件。 */
+    private fun activeEntries(): List<Entry> = entries.filterNot { it.id in disabledIds }
+
+    /**
+     * 插件崩溃兜底：记录崩溃（下次启动弹窗提示）+ 宿主侧持久禁用 + 立即摘除注册表。
+     * 由 PluginCrashGuard（全局未捕获异常处理器）在崩溃现场调用。
+     */
+    fun markPluginCrashed(id: String) {
+        disabledIds = disabledIds + id
+        appContext?.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)?.edit()
+            ?.putString(SP_KEY_CRASHED, id)
+            ?.putStringSet(SP_KEY_DISABLED, disabledIds)?.apply()
+        entries = entries.filterNot { it.id == id }
+    }
+
+    /**
+     * 取走（并清除）崩溃记录；启动后由弹窗层调用——展示「插件 X 异常已自动禁用」，
+     * 禁用集本身保留，用户手动重新启用时移除。
+     */
+    fun consumeCrashedPlugin(): String? =
+        appContext?.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)
+            ?.getString(SP_KEY_CRASHED, null)
+            ?.also { appContext?.getSharedPreferences(SP_FILE, Context.MODE_PRIVATE)?.edit()?.remove(SP_KEY_CRASHED)?.apply() }
+            ?.takeIf { it.isNotBlank() }
+
+    /** 插件名（崩溃弹窗展示用；未注册时回退 id）。 */
+    fun pluginDisplayName(id: String): String =
+        entries.firstOrNull { it.id == id }?.let { e ->
+            runCatching { e.provider.pluginInfo()?.name }.getOrNull()
+        } ?: id
+
     private fun trustedEntries(): List<Entry> = entries.filter { it.trusted }
 
     // ==================== 挂接点（应用代码调用） ====================
@@ -500,10 +556,13 @@ object AppExtensions {
         }.getOrNull()
     }
 
-    /** 指定插件是否已启用（实时复验后的结果）。 */
-    fun pluginEnabled(id: String): Boolean = byId(id)?.let { e ->
-        runCatching { e.provider.pluginEnabled() }.getOrDefault(false)
-    } ?: false
+    /** 指定插件是否已启用（宿主侧崩溃禁用集优先；再实时复验插件自报状态）。 */
+    fun pluginEnabled(id: String): Boolean {
+        if (id in disabledIds) return false
+        return byId(id)?.let { e ->
+            runCatching { e.provider.pluginEnabled() }.getOrDefault(false)
+        } ?: false
+    }
 
     /**
      * 用户请求启用指定插件；返回 false 表示插件拒绝（宿主保持关闭，
@@ -513,9 +572,17 @@ object AppExtensions {
         val e = byId(id)
         android.util.Log.d("KibaExt", "enable routing id=$id provider=${if (e == null) "MISSING" else e.provider.javaClass.simpleName}")
         if (e == null) return false
-        return runCatching { e.provider.onPluginEnableRequested(context) }
+        val ok = runCatching { e.provider.onPluginEnableRequested(context) }
             .onFailure { android.util.Log.w("KibaExt", "provider enable threw", it) }
             .getOrDefault(false)
+        if (ok) {
+            // 用户手动重新启用成功 → 移出崩溃兜底禁用集
+            if (id in disabledIds) {
+                disabledIds = disabledIds - id
+                persistDisabled()
+            }
+        }
+        return ok
     }
 
     /** 用户关闭指定插件。 */
@@ -582,17 +649,17 @@ object AppExtensions {
 
     /** 谱面详情页动作按钮聚合（展示类挂接点，全部插件可参与）。 */
     fun chartDetailActions(origin: ExtChartOrigin): List<ExtChartAction> =
-        entries.fold(emptyList()) { acc, e ->
+        activeEntries().fold(emptyList()) { acc, e ->
             acc + (runCatching { e.provider.chartDetailActions(origin) }.getOrDefault(emptyList()))
         }
 
     /** 谱面详情页动作按钮点击（广播给全部插件，由插件自行判断 id 归属）。 */
     fun onChartDetailAction(actionId: String, detail: ExtChartDetail) {
-        entries.forEach { e -> runCatching { e.provider.onChartDetailAction(actionId, detail) } }
+        activeEntries().forEach { e -> runCatching { e.provider.onChartDetailAction(actionId, detail) } }
     }
 
     fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? {
-        entries.forEach { e ->
+        activeEntries().forEach { e ->
             val content = runCatching { e.provider.extPageContent(id) }.getOrNull()
             if (content != null) return content
         }

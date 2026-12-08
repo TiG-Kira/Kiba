@@ -91,6 +91,7 @@ fun MajdataScreen(
     scrollBehavior: ScrollBehavior,
     onOpenLogin: () -> Unit = {},
     onOpenChart: (chartId: String) -> Unit = {},
+    onOpenProfile: (username: String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     // 登录态走 MajdataClient 单一事实源（StateFlow）：登录二级页返回后立即生效
@@ -169,7 +170,13 @@ fun MajdataScreen(
                     if (loggedIn) {
                         val p = profile
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .then(
+                                    p?.username?.takeIf { it.isNotBlank() }?.let { name ->
+                                        Modifier.clickable { onOpenProfile(name) }
+                                    } ?: Modifier
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AsyncImage(
@@ -209,6 +216,14 @@ fun MajdataScreen(
                                     )
                                 }
                             }
+                        }
+                        if (p != null) {
+                            Text(
+                                text = "点击卡片进入用户主页",
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
                         }
                         if (p == null) {
                             Text(
@@ -309,7 +324,7 @@ fun MajdataScreen(
 
 /** 列表条目卡：封面 + 曲名 / 曲师 / 谱师 / 难度行。 */
 @Composable
-private fun ChartCard(chart: MajdataClient.MajChartSummary, onClick: () -> Unit) {
+internal fun ChartCard(chart: MajdataClient.MajChartSummary, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()

@@ -5,14 +5,27 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.OnBackInvokedDefaultInput
 import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
+import com.kira.kiba.core.host.AppExtensions
 import com.kira.kiba.core.utils.DeviceGrade
 import com.kira.kiba.core.utils.SpUtil
+import com.kira.kiba.ui.material.KibaGlassDialog
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalDeviceTier
 import com.kira.kiba.ui.material.LocalMaterialFamily
@@ -74,6 +87,35 @@ class MainActivity : ComponentActivity(), NavigationEventDispatcherOwner {
             ) {
                 KibaTheme {
                     KibaMainScreen()
+
+                    // ── 插件崩溃提示：上次会话有插件触发崩溃（兜底未拦住闪退时也生效）──
+                    // 启动即消费崩溃记录，弹窗告知哪个插件异常并已自动禁用；
+                    // 插件仍保持宿主侧禁用（设置 → 插件可手动重新启用 / 卸载）。
+                    val crashedPluginId = remember {
+                        AppExtensions.consumeCrashedPlugin()
+                    }
+                    var showCrashDlg by remember {
+                        mutableStateOf(crashedPluginId != null)
+                    }
+                    if (showCrashDlg && crashedPluginId != null) {
+                        val pluginName = AppExtensions.pluginDisplayName(crashedPluginId)
+                        KibaGlassDialog(
+                            show = true,
+                            title = "插件异常",
+                            summary = "「$pluginName」在运行中触发崩溃，已自动禁用。" +
+                                "可在 设置 → 插件 中重新启用，或卸载该插件。",
+                            onDismissRequest = { showCrashDlg = false },
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.weight(1f))
+                                TextButton(
+                                    text = "知道了",
+                                    onClick = { showCrashDlg = false },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
