@@ -1782,7 +1782,14 @@ fun KibaMainScreen() {
                                               maxHeight = targetH,
                                           ),
                                       )
-                                      layout(constraints.maxWidth, targetH) {
+                                      // ⚠️ 节点必须报告整栈高度（constraints.maxHeight），不能报告
+                                      // 收缩后的 targetH：渐隐带子内容底边贴屏幕底，会伸出收缩节点
+                                      // 的下边界，而子树里的 RenderEffect 离屏 graphicsLayer（miuix
+                                      // 渐进模糊）合成时被父节点边界裁掉——无迷你条收窄态收缩量只有
+                                      // (systemNavBars − 24dp) ≈ 2dp，表现为最底部一条既无模糊也无
+                                      // 渐隐的硬边漏底。报告整栈高度后节点边界罩住全部绘制区域；
+                                      // 渐隐带的收缩观感仍由子内容的固定测量高 + 底部对齐决定，不变。
+                                      layout(constraints.maxWidth, constraints.maxHeight) {
                                           placeable.place(0, total.roundToInt() - targetH)
                                       }
                                   },
