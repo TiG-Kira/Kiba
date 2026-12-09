@@ -404,7 +404,11 @@ fun SongDetailScreen(
     }
 }
 
-/** 单谱面卡（简略）：定数 / 谱师 / notes 构成 / BREAK 扣分线 / Rating 档位 / 本地成绩。点击进谱面详情。 */
+/**
+ * 单谱面卡（简略）：头部（难度 chip + 定数 + 旧定数变动）→ 谱师 footnote →
+ * 构成 3×2 网格（InfoTile，与头部信息卡同一语言）→ 推分参考（Rating 档位 + BREAK 扣分线，弱化）→
+ * 本地成绩（难度色容器归组强调）。点击进谱面详情。
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChartCard(
@@ -424,7 +428,7 @@ private fun ChartCard(
         pressFeedbackType = PressFeedbackType.Sink,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // 定数行
+            // ── 头部（主重心）：难度 chip + 定数 + 旧定数变动 ──
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DifficultyChip(
                     text = "${difficultyLabel(chart.difficultyType)} ${chart.level}",
@@ -439,61 +443,43 @@ private fun ChartCard(
                 Spacer(Modifier.weight(1f))
                 chart.oldDs?.let { old ->
                     val (arrow, color) = when {
-                        old < chart.ds -> "↑ 上调" to MiuixTheme.colorScheme.primary
-                        old > chart.ds -> "↓ 下调" to MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        old < chart.ds -> "↑ 上调（原 $old）" to MiuixTheme.colorScheme.primary
+                        old > chart.ds -> "↓ 下调（原 $old）" to MiuixTheme.colorScheme.onSurfaceVariantSummary
                         else -> "· 持平" to MiuixTheme.colorScheme.onSurfaceVariantSummary
                     }
                     Text(
-                        text = "$arrow（原 $old）",
+                        text = arrow,
                         style = MiuixTheme.textStyles.footnote1,
                         color = color,
                     )
                 }
             }
-            VGap(8.dp)
-
-            // 谱师
+            // 谱师紧贴头部（次级，footnote 弱化），不再独立成组
+            VGap(4.dp)
             Text(
-                text = "谱师：${chart.charter}",
-                style = MiuixTheme.textStyles.body2,
+                text = "谱师 ${chart.charter}",
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            VGap(8.dp)
+            VGap(12.dp)
 
-            // notes 构成
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                MetaChip("总 ${chart.notesTotal}")
-                MetaChip("TAP ${chart.notesTap}")
-                MetaChip("HOLD ${chart.notesHold}")
-                MetaChip("SLIDE ${chart.notesSlide}")
-                if (chart.notesTouch > 0) MetaChip("TOUCH ${chart.notesTouch}")
-                MetaChip("BREAK ${chart.notesBreak}")
+            // ── 构成网格：3 列 × 2 行（与头部信息卡同一 InfoTile 语言）──
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InfoTile("TAP", "${chart.notesTap}", Modifier.weight(1f))
+                InfoTile("HOLD", "${chart.notesHold}", Modifier.weight(1f))
+                InfoTile("SLIDE", "${chart.notesSlide}", Modifier.weight(1f))
             }
             VGap(8.dp)
-
-            // BREAK 扣分线（上游口径，与谱面详情页 BreakLossCard 同一套公式：
-            // 50/100 落 = BREAK 保底/满判定的达成占比，大 G = 权重损失 + 加成修正）
-            if (chart.notesBreak > 0) {
-                val fix = 0.01 / chart.notesBreak
-                val loss50 = fix * 0.25
-                val loss100 = fix * 0.5
-                val breakGreat4x = 5.0 / totalScore * 0.2 + fix * 0.6
-                Text(
-                    text = "50 落 ≈ -${"%.4f".format(loss50 * 100)}%" +
-                        "　100 落 ≈ -${"%.4f".format(loss100 * 100)}%" +
-                        "　BREAK 大 G ≈ -${"%.4f".format(breakGreat4x * 100)}%",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                VGap(8.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InfoTile("TOUCH", if (chart.notesTouch > 0) "${chart.notesTouch}" else "—", Modifier.weight(1f))
+                InfoTile("BREAK", "${chart.notesBreak}", Modifier.weight(1f))
+                InfoTile("总物量", "${chart.notesTotal}", Modifier.weight(1f))
             }
 
-            // 单曲 Rating 档位（定数 × 完成度 × 乘数，四舍五入）
+            // ── 推分参考（三级信息，弱化为一组）──
+            VGap(12.dp)
             Text(
-                text = "单曲 Rating",
+                text = "推分参考 · 单曲 Rating",
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -508,39 +494,61 @@ private fun ChartCard(
                 RatingTierChip("S+", SongRating.songRating(chart.ds, 98.0))
                 RatingTierChip("S", SongRating.songRating(chart.ds, 97.0))
             }
-
-            // 本地成绩
-            record?.let { r ->
-                VGap(10.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "%.4f%%".format(r.achievements),
-                        style = MiuixTheme.textStyles.title1,
-                        color = diffColor,
-                    )
-                }
-                // 成绩的下一行：评级 / 连击 / 同步贴图 + 本曲 Rating
-                VGap(6.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RankBadge(rate = r.rate.ifBlank { SongRating.rankOf(r.achievements) })
-                    HGap(6.dp)
-                    ComboBadge(fc = r.fc)
-                    if (r.fs.isNotBlank()) HGap(6.dp)
-                    SyncBadge(fs = r.fs)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "获得的本曲 Rating ${r.ra}",
-                        style = MiuixTheme.textStyles.subtitle,
-                        color = MiuixTheme.colorScheme.primary,
-                    )
-                }
-                VGap(2.dp)
+            if (chart.notesBreak > 0) {
+                // BREAK 扣分线（上游口径，与谱面详情页 BreakLossCard 同一套公式：
+                // 50/100 落 = BREAK 保底/满判定的达成占比，大 G = 权重损失 + 加成修正）
+                val fix = 0.01 / chart.notesBreak
+                val loss50 = fix * 0.25
+                val loss100 = fix * 0.5
+                val breakGreat4x = 5.0 / totalScore * 0.2 + fix * 0.6
+                VGap(4.dp)
                 Text(
-                    text = "DX ${r.dxScore} / ${chart.notesTotal * 3}" +
-                        "　单曲 Rating ${SongRating.songRating(chart.ds, r.achievements)}",
-                    style = MiuixTheme.textStyles.footnote1,
+                    text = "BREAK 50 落 ≈ -${"%.4f".format(loss50 * 100)}%" +
+                        "　100 落 ≈ -${"%.4f".format(loss100 * 100)}%" +
+                        "　大 G ≈ -${"%.4f".format(breakGreat4x * 100)}%",
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+            }
+
+            // ── 本地成绩：难度色容器归组强调（若有成绩）──
+            record?.let { r ->
+                VGap(12.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(diffColor.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "%.4f%%".format(r.achievements),
+                            style = MiuixTheme.textStyles.title1,
+                            color = diffColor,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "本曲 Rating ${r.ra}",
+                            style = MiuixTheme.textStyles.subtitle,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                    VGap(6.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RankBadge(rate = r.rate.ifBlank { SongRating.rankOf(r.achievements) })
+                        HGap(6.dp)
+                        ComboBadge(fc = r.fc)
+                        if (r.fs.isNotBlank()) HGap(6.dp)
+                        SyncBadge(fs = r.fs)
+                    }
+                    VGap(4.dp)
+                    Text(
+                        text = "DX ${r.dxScore} / ${chart.notesTotal * 3}" +
+                            "　单曲 Rating ${SongRating.songRating(chart.ds, r.achievements)}",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
         }
     }
