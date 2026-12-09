@@ -174,11 +174,14 @@
 -keep class androidx.compose.ui.unit.TextUnitKt { *; }
 -keep class com.google.zxing.Binarizer { *; }
 -keep class com.google.zxing.BinaryBitmap { *; }
+-keep class com.google.zxing.DecodeHintType { *; }
+-keep class com.google.zxing.BarcodeFormat { *; }
 -keep class com.google.zxing.LuminanceSource { *; }
 -keep class com.google.zxing.MultiFormatReader { *; }
 -keep class com.google.zxing.RGBLuminanceSource { *; }
 -keep class com.google.zxing.Result { *; }
 -keep class com.google.zxing.common.HybridBinarizer { *; }
+-keep class com.google.zxing.common.GlobalHistogramBinarizer { *; }
 
 # gen_host_keep.py 成员级校准（2026-11-25 真机回归第二/三轮）：R8 会把宿主已
 # devirtualize 的 compose 接口/平台成员整体内联删掉（getLocalContext、Composer.changed(Object)），
