@@ -1,6 +1,7 @@
 package com.kira.kiba.ui.navigation
 
 import com.kira.kiba.ui.common.LocalKibaGlassPopupHost
+import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.kibaGlassMenuAnchor
 import com.kira.kiba.ui.common.rememberGlassMenuAnchor
 import android.app.Activity
@@ -60,6 +61,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
@@ -182,6 +184,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.view.WindowCompat
 import com.kira.kiba.R
 
 /**
@@ -867,6 +870,30 @@ fun KibaMainScreen() {
     LaunchedEffect(Unit) {
         if (SongPlaybackController.consumePendingReopen()) reopenSongPlayer()
         SongPlaybackController.reopenFlow.collect { reopenSongPlayer() }
+    }
+
+    // ── 状态栏图标外观兜底 ──
+    // 封面顶栏页（歌曲详情 / 播放页 / 中二 / 收藏 / 账户）各自按封面亮度写
+    // isAppearanceLightStatusBars；离开封面页后无人再写。此前靠旧页顶栏的
+    // onDispose 恢复主题默认，但它分不清「真正退出」与「被 push 覆盖」——
+    // 转场结束旧页卸载时会把新页已按封面设置的值一并覆盖（表现：从曲目详情页
+    // 点试听进播放页，状态栏停在旧页的主题默认色，播放列表面板收窄再展开才恢复）。
+    // 现在恢复职责收敛到这里：每次页面栈 / Tab 变化先恢复主题默认；若新栈顶是
+    // 封面页，其顶栏槽组合更深、effect 启动更晚，随后覆盖为封面值——进入播放页
+    // 状态栏从首帧起就按封面亮度决定深浅。普通页 / Tab 则保持默认。
+    val statusActivity = remember(context) {
+        var c: android.content.Context? = context
+        while (c is ContextWrapper) {
+            if (c is android.app.Activity) break
+            c = c.baseContext
+        }
+        c as? android.app.Activity
+    }
+    val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    LaunchedEffect(statusActivity, themeIsDark, subStack, selectedTab) {
+        val window = statusActivity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            !themeIsDark
     }
 
     // 顶栏搜索按钮：每次点击 +1，曲目页据此聚焦搜索框
@@ -1931,6 +1958,8 @@ fun KibaMainScreen() {
                       LocalNavBarBottomPadding provides navBarBottomPadding,
                       LocalSystemNavBarBottom provides systemNavBarsHeight,
                       LocalNowPlayingBarInset provides previewNowPlayingInset,
+                      // 预测性返回的下层预览不是真栈顶：预览里的封面顶栏不得写状态栏
+                      LocalPageIsTop provides false,
                   ) {
                       Box(modifier = Modifier.fillMaxSize()) {
                           pageStateHolder.SaveableStateProvider(pageKey(preview)) {
@@ -2223,8 +2252,15 @@ fun KibaMainScreen() {
                   ) { target ->
                       // 按页面隔离保存状态：push 子页时当前页 state 存入 holder，
                       // 返回时恢复（滚动位置/输入内容不丢）；切 Tab 时已在 onSelect 清空目标页。
-                      pageStateHolder.SaveableStateProvider(pageKey(target)) {
-                          renderPage(target, false)
+                      // 栈顶判定喂给 LocalPageIsTop：AnimatedContent 的 outgoing 内容在转场期间
+                      // 仍以旧 target 组合，此时栈顶已是新页——旧页的封面顶栏借此立即失权，
+                      // 不再与转场中的新页抢写状态栏（见 KibaMainScreen 顶层状态栏兜底注释）。
+                      CompositionLocalProvider(
+                          LocalPageIsTop provides (target == (subStack.lastOrNull() ?: selectedTab)),
+                      ) {
+                          pageStateHolder.SaveableStateProvider(pageKey(target)) {
+                              renderPage(target, false)
+                          }
                       }
                   }
 

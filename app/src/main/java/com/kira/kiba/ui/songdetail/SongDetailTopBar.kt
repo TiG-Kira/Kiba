@@ -42,6 +42,7 @@ import com.kira.kiba.core.share.ShareService
 import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.common.COVER_DARK_FOREGROUND
 import com.kira.kiba.ui.common.COVER_LIGHT_LUMINANCE
+import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.coverCandidateUrls
 import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
@@ -235,26 +236,23 @@ private fun SongDetailTopBarContent(
     // 状态栏图标绑定按钮 / 标题的 onCoverColor：按钮白 → 图标白，按钮深 → 图标深，
     // 折叠中随插值同帧翻转。不再用独立的折叠进度阈值，否则会出现
     // 「按钮还偏白、状态栏图标已经变黑」的脱节。
-    val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val themeDefaultLightBars = !themeIsDark
     // 播放列表面板打开时（仅音乐播放页的顶栏控件）：强制暗色模式——
     // 白字 / 白图标 / 状态栏白图标。面板态顶栏是玻璃 band（封面已隐、面板偏暗），
     // 暗色控件最稳；顶栏**按钮的材质**仍按用户设定走（见下方 backdrop / bandBackdrop 拆分）。
     val controlColor = if (programCollapsed) Color.White else onCoverColor
     val slotLightBars = if (programCollapsed) false else lightStatusBars
+    // 只有栈顶页才写状态栏（LocalPageIsTop）：push 子页时共享 topAppBarState 被
+    // resetTopBar 归零，本页折叠派生链跟着变——若不拦住，转场中的旧页会重写状态栏、
+    // 覆盖新页已按封面设置的值；转场结束卸载时也不再走"恢复主题默认"的 onDispose
+    // （已删，恢复职责移交 KibaMainScreen 顶层兜底）——否则正是「进入歌曲播放页
+    // 状态栏不随封面、收窄重新展开才恢复」的根因。
+    val pageIsTop = LocalPageIsTop.current
     val activity = remember { (context as? ContextWrapper).findActivity() }
-    LaunchedEffect(activity, slotLightBars) {
+    LaunchedEffect(activity, slotLightBars, pageIsTop) {
+        if (!pageIsTop) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = slotLightBars
-    }
-    DisposableEffect(activity) {
-        onDispose {
-            activity?.window?.let {
-                WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars =
-                    themeDefaultLightBars
-            }
-        }
     }
 
     // ── 程序化折叠（播放列表面板）：不经过滚动，直接驱动折叠状态。

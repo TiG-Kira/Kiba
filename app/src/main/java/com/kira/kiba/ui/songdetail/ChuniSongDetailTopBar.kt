@@ -44,6 +44,7 @@ import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.common.COVER_DARK_FOREGROUND
 import com.kira.kiba.ui.common.COVER_LIGHT_LUMINANCE
 import com.kira.kiba.ui.common.ChuniCoverPlaceholder
+import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalMaterialFamily
@@ -132,21 +133,15 @@ fun ChuniSongDetailTopBarSlot(
     val lightStatusBars by tint.lightStatusBars
 
     // 状态栏图标绑定按钮 / 标题的 onCoverColor，折叠中随插值同帧翻转。
-    val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val themeDefaultLightBars = !themeIsDark
     val activity = remember { (context as? ContextWrapper).chuniFindActivity() }
-    LaunchedEffect(activity, lightStatusBars) {
+    // 只有栈顶页才写状态栏（详见 SongDetailTopBar 同名段）：push/pop 期间旧页的
+    // 折叠派生链随共享 topAppBarState 变化，不拦住会在转场中覆盖新页按封面设置的值。
+    val pageIsTop = LocalPageIsTop.current
+    LaunchedEffect(activity, lightStatusBars, pageIsTop) {
+        if (!pageIsTop) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = lightStatusBars
-    }
-    DisposableEffect(activity) {
-        onDispose {
-            activity?.window?.let {
-                WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars =
-                    themeDefaultLightBars
-            }
-        }
     }
 
     // 液态玻璃模式下：封面还在时按钮保持 miuix，折叠后换成液态玻璃圆钮

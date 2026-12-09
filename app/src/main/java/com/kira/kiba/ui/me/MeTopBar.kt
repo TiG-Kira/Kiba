@@ -50,6 +50,7 @@ import com.kira.kiba.core.model.ScoreSource
 import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.common.COVER_DARK_FOREGROUND
 import com.kira.kiba.ui.common.COVER_LIGHT_LUMINANCE
+import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalMaterialFamily
@@ -199,23 +200,16 @@ fun MeTopBarSlot(
 
     // 状态栏图标绑定刷新按钮的 actionColor（它本身按头像亮度起手、随折叠插值）：
     // 按钮白 → 图标白，按钮深 → 图标深，同帧翻转。文字仍恒用系统 onSurface，不参与。
-    // 离开账户页时恢复主题默认。
+    // 只有栈顶页才写（详见 SongDetailTopBar 同名段）；Tab 切换/进入二级页时本页失权、
+    // 离开时恢复主题默认由 KibaMainScreen 顶层兜底接管。
     val context = LocalContext.current
-    val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val themeDefaultLightBars = !themeIsDark
     val activity = remember { (context as? ContextWrapper).findMeActivity() }
-    LaunchedEffect(activity, lightStatusBars) {
+    val pageIsTop = LocalPageIsTop.current
+    LaunchedEffect(activity, lightStatusBars, pageIsTop) {
+        if (!pageIsTop) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = lightStatusBars
-    }
-    DisposableEffect(activity) {
-        onDispose {
-            activity?.window?.let {
-                WindowCompat.getInsetsController(it, it.decorView).isAppearanceLightStatusBars =
-                    themeDefaultLightBars
-            }
-        }
     }
 
     val liquidSkin = useLiquidBar()
