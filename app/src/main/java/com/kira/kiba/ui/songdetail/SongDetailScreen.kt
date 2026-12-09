@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,6 @@ import com.kira.kiba.ui.common.ChartTypeChip
 import com.kira.kiba.ui.common.DifficultyChip
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.HGap
-import com.kira.kiba.ui.common.InfoRow
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.VGap
 import com.kira.kiba.ui.common.RankBadge
@@ -74,7 +74,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
  * 歌曲详情页（对标 MaimaiData SongDetailActivity + SongLevelFragment，Compose 化）：
- * - 头部：封面 / 标题 / ID / 艺术家 / BPM / 流派 / SD-DX / 版本 / 收藏开关；
+ * - 头部信息卡：类型贴图 + 2×2 信息网格（BPM / 流派 / 版本 / 编号），需解锁仅在锁定时显示；
  * - 别名 chips（alias 表实时刷新）；
  * - 各难度谱面卡（可点击进谱面详情）：定数（含旧定数升降提示）、谱师、notes 构成、
  *   BREAK 扣分线、单曲 Rating 档位表、本地成绩（达成率 / ra / DX 分数 / FC / FS）。
@@ -148,29 +148,31 @@ fun SongDetailScreen(
             contentPadding = pageContentPadding(withNavBar = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // ── 信息列表：类型（SD/DX 贴图）/ ID / BPM / 流派 / 版本 ──
+            // ── 信息卡：类型贴图（maimai 原生 DX/SD 元素）+ 2×2 信息网格 ──
             item(key = "tags") {
                 Card(modifier = (Modifier.fillMaxWidth())) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "类型",
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            Spacer(Modifier.weight(1f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        // 头行：类型贴图 + （仅锁定时显示的）解锁提示——降噪，未锁定不占位
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             ChartTypeChip(type = currentSong.type)
+                            Spacer(Modifier.weight(1f))
+                            if (isLocked) MetaChip("需解锁 · DXRating")
                         }
-                        InfoRow("ID", "${currentSong.id}")
-                        InfoRow("BPM", "${currentSong.bpm}")
-                        InfoRow("流派", currentSong.genre)
-                        InfoRow("版本", currentSong.from)
-                        InfoRow("需解锁", if (isLocked) "是（来自 DXRating）" else "否")
+                        Spacer(Modifier.height(12.dp))
+                        // 2×2 网格：BPM / 流派 / 版本 / 编号——标签上值下，同宽对齐
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InfoTile("BPM", "${currentSong.bpm}", Modifier.weight(1f))
+                            InfoTile("流派", currentSong.genre, Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InfoTile("版本", currentSong.from, Modifier.weight(1f))
+                            InfoTile("编号", "${currentSong.id}", Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -389,8 +391,7 @@ fun SongDetailScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "song id ${currentSong.id} · cat ${currentSong.catCode} · " +
-                        "数据来源：水鱼曲库（diving-fish）",
+                    text = "数据来源：水鱼曲库（diving-fish）",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -558,6 +559,32 @@ private fun RatingTierChip(rank: String, rating: Int) {
             style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.primary,
         )
+    }
+}
+
+/** 信息网格单元：标签（次要色）在上、值（主色）在下，浅色圆角底，2×2 网格用。 */
+@Composable
+private fun InfoTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
