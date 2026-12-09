@@ -138,6 +138,24 @@ fun LiquidNavigationBar(
      * 「多彩选中态」：五个 tab 各一色，未选中仍走中性灰（unselectedTint）。
      */
     selectedColors: List<Color>? = null,
+    /**
+     * 是否显示选中浮标（跟随选中项的液态玻璃胶囊：透镜 + 高光 + 投影 + 手势层）。
+     * 底栏滚动收窄态的单格控件（左 tag / 右账户）传 false —— AM++ 口径：收窄态
+     * 两侧按钮只有玻璃方 + glyph，不显示导航轨浮标。
+     */
+    showIndicator: Boolean = true,
+    /**
+     * 单格复用（收窄态两侧按钮）恒回调 [onSelect]：默认实现「同 index 不回调」
+     * （多格底栏切当前 tab 无意义），单格 selectedIndex 恒等于 0 会让点击永远
+     * 无效 —— 收窄态单格必须传 true（真机踩过的坑）。
+     */
+    alwaysFireOnSelect: Boolean = false,
+    /**
+     * 内容淡出（底栏滚动收窄动画）：只淡 glyph 行与选中液滴，玻璃底板本体不淡
+     * （AM++ 口径：材质不属于任何一层）。lambda 直读动画状态 → draw 相位逐帧生效，
+     * 不触发重组。收窄时调用方传 BarCollapsePolicy.expandedContentAlpha。
+     */
+    contentAlpha: () -> Float = { 1f },
 ) {
     if (items.isEmpty()) return
     val isLightTheme = !isSystemInDarkTheme()
@@ -198,7 +216,7 @@ fun LiquidNavigationBar(
     fun commitSelection(target: Int) {
         val index = target.fastCoerceIn(0, items.size - 1)
         lastAnimatedState.intValue = index
-        if (index != latestSelectedIndexState.value) {
+        if (index != latestSelectedIndexState.value || alwaysFireOnSelect) {
             runCatching {
                 view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
             }
@@ -428,17 +446,20 @@ fun LiquidNavigationBar(
             scaleY = lerp(1f, dragAnimation.scaleY * (1f - stretchY), press)
         }
     }
+    // 内容淡出 lambda 稳定桥接：draw 相位读 .value，动画期不重组
+    val latestContentAlpha = rememberUpdatedState(contentAlpha)
     val pillSurface: DrawScope.() -> Unit = remember(isLightTheme, dragAnimation) {
         {
             val progress = dragAnimation.pressProgress
             // 静止 = 灰色提示；按住/飞行 = 白玻璃气泡（透镜正对图标时也有清晰液滴）
+            val fade = latestContentAlpha.value()
             drawRect(
                 if (isLightTheme) Color.Black.copy(0.1f) else Color.White.copy(0.1f),
-                alpha = 1f - progress,
+                alpha = (1f - progress) * fade,
             )
             drawRect(
                 if (isLightTheme) Color.White.copy(0.38f) else Color.White.copy(0.14f),
-                alpha = progress,
+                alpha = progress * fade,
             )
         }
     }
@@ -618,7 +639,8 @@ fun LiquidNavigationBar(
                     // 玻璃未吸附时暂隐选中内容：玻璃内已有 Row B 的彩色副本，
                     // 两份同形内容并存会在胶囊对齐前短暂错位叠影
                     contentAlpha = if (i == highlightIndex && !capsuleSettled) 0f else 1f,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier.graphicsLayer { alpha = latestContentAlpha.value() }
+                        .weight(1f).fillMaxHeight(),
                     // 指针手势的抬手由上面的 Initial pass 观察器按「液滴最终落点」提交；
                     // 同一个 up 还会走到 clickable 的 onClick，但它的 i 是**按下时**的 tab
                     // （拖动 / 贴边按下时与落点不同），必须认出来并跳过。
@@ -672,7 +694,10 @@ fun LiquidNavigationBar(
                 TabContent(
                     item = item,
                     tint = selectedColors?.getOrNull(i) ?: accentColor,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    // 导出层的淡出同步进录制缓冲：玻璃折射的内容随之淡出，
+                    // 收窄后胶囊里只剩背后页面的倒影（与 AM++ 口径一致）
+                    modifier = Modifier.graphicsLayer { alpha = latestContentAlpha.value() }
+                        .weight(1f).fillMaxHeight(),
                     onClick = null,
                     scale = pressScale,
                 )
@@ -681,6 +706,8 @@ fun LiquidNavigationBar(
 
         // 胶囊：手势 + 高光 + 一切玻璃效果。按住当前 tab 时手指正落在这块上，
         // inspectDragGestures 的 Initial pass 立刻 press() —— 这是本次修复的关键。
+        // 收窄态单格（showIndicator=false）整块跳过：只剩玻璃方 + glyph。
+        if (showIndicator) {
         Box(
             Modifier
                 .padding(horizontal = 4f.dp)
@@ -713,6 +740,7 @@ fun LiquidNavigationBar(
                 .height(height - 8f.dp)
                 .fillMaxWidth(1f / items.size),
         )
+        }
     }
 }
 

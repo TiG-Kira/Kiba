@@ -29,6 +29,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Brush
@@ -65,11 +70,17 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -176,6 +187,15 @@ import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import com.kira.kiba.ui.material.liquid.LiquidNavigationItem
+import com.kira.kiba.ui.material.liquid.LiquidNowPlayingBarHeight
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
+import top.yukonga.miuix.kmp.material.GlassMaterials
+import top.yukonga.miuix.kmp.material.GlassShape
+import top.yukonga.miuix.kmp.material.GlassShadows
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.kira.kiba.ui.icon.*
@@ -754,8 +774,63 @@ fun KibaMainScreen() {
         topAppBarState.heightOffset = 0f
     }
 
+    val density = LocalDensity.current
+    // 隐藏手势提示线后 navigationBars inset 可能为 0，保底 12dp 贴屏幕底边
+    val systemNavBarsHeight = with(density) {
+        maxOf(WindowInsets.navigationBars.getBottom(density), 12.dp.roundToPx()).toDp()
+    }
+
+    // ── 「正在播放」条跟手上拉展开的播放页 sheet（Apple Music 式）──
+    // 上拖迷你条 = 逐帧跟手展开全屏播放页（覆盖层，不走路由压栈，主线的
+    // 「点按进播放页 = 路由返回上个页面」语义原样保留）；松手按「位置过半 /
+    // 速度足够」双阈值落点，甩动动能带进弹簧。点按路径不变。
+    val playerSheet = remember { PlayerSheetState(frameScope) }
+    // ── 底栏滚动收窄（AM++ iOS 底栏动画）状态机 ──
+    // 上滑累计 ≥64dp 收窄成一行（左：当前页 tag 胶囊 / 中：迷你条 / 右：账户控件），
+    // 下滑或点左胶囊展开；点账户控件展开并跳账户页。几何/弹簧口径见 KibaBarCollapse.kt。
+    // 声明位置必须先于 pushPage/popPage（局部函数前向引用局部 val 不被 Kotlin 允许）。
+    val barCollapse = remember { BarCollapseState(frameScope) }
+    // 收窄触发：累计滚动距离（AM++ 口径 64dp 阈值）。方向反转清零；触发后清零
+    // 重新累计 —— 连续上滑只触发一次，回滑要再累计 64dp 才展开。
+    val barCollapseScroll = remember(barCollapse) {
+        object : NestedScrollConnection {
+            private var acc = 0f
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                // 二级页没有导航栏可收；播放页 sheet 激活时不叠加收窄变换
+                if (subStack.isNotEmpty() || playerSheet.effectiveProgress > 0f) {
+                    acc = 0f
+                    return Offset.Zero
+                }
+                val dy = consumed.y + available.y
+                if (dy != 0f) {
+                    if (acc * dy < 0f) acc = 0f
+                    acc += dy
+                    val threshold = with(density) { 64.dp.toPx() }
+                    when {
+                        // 上滑看更多内容（dy<0）→ 收窄成一行；下滑回看（dy>0）→ 展开
+                        acc <= -threshold -> {
+                            acc = 0f
+                            barCollapse.request(true)
+                        }
+                        acc >= threshold -> {
+                            acc = 0f
+                            barCollapse.request(false)
+                        }
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
     fun pushPage(page: KibaSubPage) {
         navForward = true
+        // 压栈离开主页面：底栏收窄态复位（AM++ 同款：换页回两行）
+        barCollapse.expand()
         // 卡片点击路径会在 push 前上报卡片矩形：这里一次性取走（其他入口取到 null，
         // 同时把上一次展开残留的矩形清掉，不会误用到本次）
         expandSourceRect = PageTransitionSource.take()
@@ -796,6 +871,7 @@ fun KibaMainScreen() {
     fun popPage() {
         if (subStack.isNotEmpty()) {
             navForward = false
+            barCollapse.expand()
             // 液态玻璃顶栏高度恒定、不靠收缩，不存在「大标题残影」问题，
         // 也不能用 heightOffset 判定（它只是折叠进度的驱动量）——否则液态模式下
         // 进出二级页会被误判成「从收窄态出发」而退化成纯淡切，丢掉下沉动画。
@@ -1228,17 +1304,9 @@ fun KibaMainScreen() {
     }
 
 
-    val density = LocalDensity.current
-    // 隐藏手势提示线后 navigationBars inset 可能为 0，保底 12dp 贴屏幕底边
-    val systemNavBarsHeight = with(density) {
-        maxOf(WindowInsets.navigationBars.getBottom(density), 12.dp.roundToPx()).toDp()
-    }
+    // （density / systemNavBarsHeight / playerSheet 声明已上移到 pushPage 之前 ——
+    //   底栏收窄状态机 barCollapse 同样声明在那里，局部函数前向引用限制）
 
-    // ── 「正在播放」条跟手上拉展开的播放页 sheet（Apple Music 式）──
-    // 上拖迷你条 = 逐帧跟手展开全屏播放页（覆盖层，不走路由压栈，主线的
-    // 「点按进播放页 = 路由返回上个页面」语义原样保留）；松手按「位置过半 /
-    // 速度足够」双阈值落点，甩动动能带进弹簧。点按路径不变。
-    val playerSheet = remember { PlayerSheetState(frameScope) }
     // sheet 行程兜底：迷你条顶沿 → 屏幕顶沿的像素距离（底栏整栈高度）。
     // 真实值由迷你条的 onGloballyPositioned 注入；这里先给保守估值，
     // 保证首帧拖拽也不会除 0。
@@ -1602,6 +1670,14 @@ fun KibaMainScreen() {
                   // 底栏导航项与切页回调：两套材质共用同一份数据，只换渲染控件
                   // Kiba 页用产品 Logo（按亮/暗色整体重着色：亮色黑、暗色白）
                   val darkTheme = isSystemInDarkTheme()
+                  // 收窄态控件高（48dp）——遮罩层与 mini 槽共用，声明在 bottomBar 槽
+                  // 开头（BottomBarEdgeMask 在 Column 之前就要读）
+                  fun collapseControlPx(): Float = with(density) { BarCollapsePolicy.CONTROL_DP.dp.toPx() }
+                  // 展开态导航栏固有高：mini 槽 / 导航槽 / 渐隐遮罩共用，声明前置
+                  var navFullHeightPx by remember { mutableIntStateOf(0) }
+                  // 迷你条展开态自然高（液态 64dp / 柔光 58dp，实测）：收窄压矮插值起点，
+                  // 渐隐遮罩层的收缩量也由它推导
+                  var miniNaturalPx by remember { mutableIntStateOf(0) }
                   // Kiba 页产品 Logo：裁掉 adaptive-icon 留白并铺满 + 膨胀增粗 + 主题染色，
                   // 让它在 28dp 槽位里与其它线性图层级一致（详见 buildTintedNavLogo）。
                   val kibaLogoPainter = remember(darkTheme) { buildTintedNavLogo(context, darkTheme) }
@@ -1625,6 +1701,36 @@ fun KibaMainScreen() {
                           contentDescription = it.contentDescription,
                       )
                   }
+                  // miuix 玻璃（柔光玻璃+ / 毛玻璃 / 轻透磨砂 / 关高级材质回落）的收窄态
+                  // 单格控件：glassPanel 自绘玻璃方 + glyph —— 官方 GlassNavigationBar 的
+                  // 选中指示泡关不掉（外部库），单格下指示泡就是一整块「浮标」，必须自绘。
+                  // 材质参数与迷你条（NowPlayingBar）完全同源：puredThinGlass + Float 阴影。
+                  @Composable fun CompactGlassCell(
+                      icon: androidx.compose.ui.graphics.vector.ImageVector,
+                      tint: Color,
+                      onClick: () -> Unit,
+                  ) {
+                      val isDark = isSystemInDarkTheme()
+                      val material = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
+                      val stroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
+                      Box(
+                          modifier = Modifier
+                              .fillMaxSize()
+                              .glassPanel(
+                                  backdrop = glassNavBackdrop,
+                                  shape = GlassShape(29.dp),
+                                  style = GlassDefaults.Style,
+                                  material = material,
+                                  stroke = stroke,
+                                  shadow = GlassShadows.Float,
+                                  shading = false,
+                              )
+                              .clickable(onClick = onClick),
+                          contentAlignment = Alignment.Center,
+                      ) {
+                          Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                      }
+                  }
                   val onSelectTab: (Int) -> Unit = { index ->
                       val target = tabs.getOrElse(index) { selectedTab }
                       if (target != selectedTab) {
@@ -1635,6 +1741,8 @@ fun KibaMainScreen() {
                           // 顶栏按钮唤起的弹层跨 Tab 收起，避免切回来时菜单凭空复现
                           agentShowFunctionPopup = false
                           selectedTab = target
+                          // 切 Tab：收窄态复位（新页面从两行开始）
+                          barCollapse.expand()
                           resetTopBar()
                       }
                   }
@@ -1645,11 +1753,41 @@ fun KibaMainScreen() {
                       // 上缘蒙版（柔光+）/ 皮肤蒙版（液态）完全镜像对齐。
                       // 画在 bottomBar 槽内（取景层子树之外），采样页面内容不会成环；
                       // 高度 = 底栏整块区域（matchParentSize），不改变 Scaffold 测量。
-                      BottomBarEdgeMask(
-                          backdrop = glassNavBackdrop,
-                          progressive = advancedMaterial,
-                          modifier = Modifier.matchParentSize(),
-                      )
+                      // 收窄时遮罩层跟随底栏收窄（高度从整栈收缩到「导航行+模糊余量」，
+                      // 仍贴屏幕底边），layout 相位逐帧生效。
+                      Box(modifier = Modifier.matchParentSize()) {
+                          BottomBarEdgeMask(
+                              backdrop = glassNavBackdrop,
+                              progressive = advancedMaterial,
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .layout { measurable, constraints ->
+                                      val pV = BarCollapsePolicy.progress(barCollapse.miniVertical)
+                                      val total = constraints.maxHeight.toFloat()
+                                      // 收窄态迷你行整个空壳化（迷你条已下沉进导航行）：
+                                      // 渐隐带从「迷你行+导航行」收缩到「导航行+模糊余量」，
+                                      // 随纵向弹簧同步过渡（迷你条下沉与遮罩收缩同一节拍）
+                                      val navH = navFullHeightPx.takeIf { it > 0 }
+                                          ?: with(density) { LiquidNavHeight.roundToPx() }
+                                      val target = navH + with(density) { 24.dp.roundToPx() }
+                                      val targetH = BarCollapsePolicy
+                                          .lerp(total, target.toFloat(), pV)
+                                          .roundToInt()
+                                          .coerceAtLeast(0)
+                                      val placeable = measurable.measure(
+                                          Constraints(
+                                              minWidth = constraints.maxWidth,
+                                              maxWidth = constraints.maxWidth,
+                                              minHeight = targetH,
+                                              maxHeight = targetH,
+                                          ),
+                                      )
+                                      layout(constraints.maxWidth, targetH) {
+                                          placeable.place(0, total.roundToInt() - targetH)
+                                      }
+                                  },
+                          )
+                      }
                   // AM 式下沉：上拖迷你条展开播放页 sheet 时，底栏整栈随同一进度
                   // 向下平移沉出屏幕（透过半透明卡片可见），graphicsLayer 逐帧位移不重组
                   var bottomStackPx by remember { mutableIntStateOf(0) }
@@ -1665,27 +1803,119 @@ fun KibaMainScreen() {
                                   .coerceIn(0f, 1f) * bottomStackPx
                           },
                   ) {
+                      // ═══ 底栏收窄（AM++ iOS 底栏动画）═══
+                      // 收窄 = 三个控件一列：左胶囊（当前页 tag，高亮）+ 中迷你条 +
+                      // 右脱离账户控件，底边同线。容器高度钉死在展开态 —— Scaffold
+                      // 内容 padding 不随动画变；全部运动在 layout/draw 相位，零重组。
+                      val hasMini =
+                          (tab == KibaTab.Songs || tab == KibaTab.Listen) && playerState.track != null
+                      // 脱离控件的目标页：账户 tab（主线口径：右侧按钮 = 账户页）
+                      val detachedTab = KibaTab.Me
+                      val detachedIndex = tabs.indexOf(detachedTab)
+                      // 收窄态覆盖层组合门控：progress > 0.5 才组合（compactInteractive 口径，
+                      // 展开态绝不能拦截导航点按）。每次跨越只重组一次，alpha 仍走 draw 相位。
+                      val compactComposed by remember {
+                          derivedStateOf { barCollapse.progress > 0.5f }
+                      }
+                      // 展开态几何测量（冻结：收窄动画期间坐标已是胶囊尺寸，不更新避免反馈）
+                      var navRowWidthPx by remember { mutableIntStateOf(0) }
+                      val gapPx = with(density) { BarCollapsePolicy.GAP_DP.dp.toPx() }
+                      // 收窄态三控件同高（AM++ 口径 CONTROL = MINI 高）：48dp，比展开
+                      // 底栏矮 → 收窄态整行高度下降、底边对齐下沉，互相平行。
+                      fun controlPx(): Float = collapseControlPx()
+                      fun navFullHeight(): Float =
+                          (navFullHeightPx.takeIf { it > 0 }?.toFloat()
+                              ?: with(density) { LiquidNavHeight.toPx() })
+                      fun rowWidthOf(maxWidth: Int): Float =
+                          navRowWidthPx.takeIf { it > 0 }?.toFloat() ?: maxWidth.toFloat()
+                      // 中性 glyph 色（未高亮的 tag），与液态底栏 unselectedTint 同口径
+                      val neutralTint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f)
+
+                      if (hasMini) {
+                      // ── 迷你条槽：横向让位（边距按收窄宽度+gap lerp）+ 纵向下沉
+                      // （错峰弹簧 + sink 过冲），全部 layout/draw 相位；zIndex 高于
+                      // 导航栏 —— 下沉进同一行时浮在玻璃底板之上 ──
+                      Box(
+                          Modifier
+                              .zIndex(1f)
+                              .fillMaxWidth()
+                              .layout { measurable, constraints ->
+                                  val capW = controlPx()
+                                  val f = BarCollapsePolicy.sprungFraction(barCollapse.miniHorizontal)
+                                  val start = BarCollapsePolicy.miniStartMargin(0f, capW, gapPx, f)
+                                  val end = BarCollapsePolicy.miniEndMargin(0f, capW + gapPx, f)
+                                  val width = (constraints.maxWidth - start - end)
+                                      .roundToInt().coerceAtLeast(0)
+                                  // 纵向压矮（AM++ 收窄态：迷你条 = 控件行高）：随纵向弹簧把
+                                  // 高度约束从自然高插值到控件高；槽 report 恒为自然高 ——
+                                  // Column 总高不随动画变，页面零跳动。内容在槽内底对齐，
+                                  // 下沉后底边与两侧控件同线。
+                                  val pV = BarCollapsePolicy.progress(barCollapse.miniVertical)
+                                  val natural = miniNaturalPx.takeIf { it > 0 }
+                                      ?: with(density) { LiquidNowPlayingBarHeight.toPx().roundToInt() }
+                                  val maxH = if (pV <= 0f) {
+                                      natural
+                                  } else {
+                                      BarCollapsePolicy.lerp(
+                                          natural.toFloat(), controlPx(), pV,
+                                      ).roundToInt()
+                                  }
+                                  val placeable = measurable.measure(
+                                      Constraints(
+                                          minWidth = width,
+                                          maxWidth = width,
+                                          minHeight = 0,
+                                          maxHeight = maxH,
+                                      ),
+                                  )
+                                  if (pV <= 0f && placeable.height > 0) {
+                                      miniNaturalPx = placeable.height
+                                  }
+                                  layout(constraints.maxWidth, natural) {
+                                      placeable.place(
+                                          start.roundToInt(),
+                                          natural - placeable.height,
+                                      )
+                                  }
+                              }
+                              .graphicsLayer {
+                                  val travel = gapPx + navFullHeight()
+                                  translationY = travel * BarCollapsePolicy.progress(barCollapse.miniVertical) +
+                                      BarCollapsePolicy.miniSinkOvershoot(
+                                          with(density) { 4.dp.toPx() },
+                                          MiniSinkOvershoot,
+                                          barCollapse.miniVertical,
+                                      )
+                              },
+                      ) {
                       // 「正在播放」悬浮底栏：曲目页 / 听页。放在 bottomBar 槽（取景层子树外）
                       // 而非页面内容里，玻璃采样不会成环。
                       // SOFT 与未开启真·高级材质时**完全同一套控件**（miuix glass，无背景板），
-                      // LIQUID 才切到独立的液态玻璃实现。
-                      if ((tab == KibaTab.Songs || tab == KibaTab.Listen) && playerState.track != null) {
+                      // LIQUID 才切到独立的液态玻璃实现。（hasMini 已含此条件，直接渲染）
                           if (isLiquid) {
                               LiquidNowPlayingBar(
                                   state = playerState,
                                   backdrop = liquidBackdrop,
                                   // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
                                   // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
-                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  onOpenPlayer = { barCollapse.expand(); playerSheet.openLinear() },
                                   // 上拖 = 跟手展开 sheet
-                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandDrag = { barCollapse.expand(); playerSheet.dragBy(it) },
                                   onExpandSettle = { playerSheet.settle(it) },
+                                  // 收窄态封面随行压矮略微缩小（AM++ 视觉，draw 相位零重组）
+                                  coverScale = {
+                                      androidx.compose.ui.util.lerp(
+                                          1f, 0.82f,
+                                          BarCollapsePolicy.progress(barCollapse.miniVertical),
+                                      )
+                                  },
                                   // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
                                   //（迷你条顶沿 → 屏幕顶沿）。sheet 激活期间条正被
                                   // 下沉位移，冻结测量避免反馈。
                                   modifier = Modifier.onGloballyPositioned {
                                       if (!playerSheet.dragging &&
-                                          playerSheet.progress.value <= 0.0001f
+                                          playerSheet.progress.value <= 0.0001f &&
+                                          barCollapse.progress < 0.01f
                                       ) {
                                           playerSheet.travelPx = it.positionInRoot().y
                                           if (it.size.height > 0) {
@@ -1703,14 +1933,22 @@ fun KibaMainScreen() {
                                   backdrop = glassNavBackdrop,
                                   // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
                                   // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
-                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  onOpenPlayer = { barCollapse.expand(); playerSheet.openLinear() },
                                   // 上拖 = 跟手展开 sheet
-                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandDrag = { barCollapse.expand(); playerSheet.dragBy(it) },
                                   onExpandSettle = { playerSheet.settle(it) },
+                                  // 收窄态封面随行压矮略微缩小（AM++ 视觉，draw 相位零重组）
+                                  coverScale = {
+                                      androidx.compose.ui.util.lerp(
+                                          1f, 0.82f,
+                                          BarCollapsePolicy.progress(barCollapse.miniVertical),
+                                      )
+                                  },
                                   // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
                                   modifier = Modifier.onGloballyPositioned {
                                       if (!playerSheet.dragging &&
-                                          playerSheet.progress.value <= 0.0001f
+                                          playerSheet.progress.value <= 0.0001f &&
+                                          barCollapse.progress < 0.01f
                                       ) {
                                           playerSheet.travelPx = it.positionInRoot().y
                                           if (it.size.height > 0) {
@@ -1723,10 +1961,71 @@ fun KibaMainScreen() {
                                   },
                               )
                           }
-                          Spacer(Modifier.height(8.dp))
+                          // Spacer 不能放进上面的 Box（Box 子节点重叠布局，间距失效
+                          // —— 展开态迷你条与导航栏贴死、收窄行程也被它污染），必须
+                          // 放在 mini 槽与导航槽之间作为 Column 的兄弟节点。
                       }
+                      Spacer(Modifier.height(8.dp))
+                      }
+                      // ── 收窄层容器：导航槽与收窄覆盖层**平级**（高度恒 = 导航栏固有高）。
+                      // 覆盖层必须拿到整行 constraints 才能算左胶囊 / 右账户的行内几何；
+                      // 若放进导航槽内部，会被槽的固定胶囊约束一起压扁（账户控件错位
+                      // 到左端、当前页 glyph 被账户控件盖住——真机踩过的坑）。
+                      Box(modifier = Modifier.fillMaxWidth()) {
+                      // ── 导航栏槽：layout 相位动画 —— 宽度从全行收到左端方形胶囊
+                      //（起点锚定左缘，只有终点边移动），底边恒钉在展开底栏的底边。
+                      // 展开态自然测量校准固有高度（glass 导航栏无解析值），
+                      // 槽高恒 report 固有值 → Column 总高不随动画变，页面零跳动。──
+                      Box(
+                          Modifier
+                              .fillMaxWidth()
+                              .layout { measurable, constraints ->
+                                  val p = BarCollapsePolicy.progress(barCollapse.progress)
+                                  if (p <= 0.0001f) {
+                                      // 展开态：自然测量（固有高首帧由此校准进 navFullHeightPx）
+                                      val placeable = measurable.measure(constraints)
+                                      val h = navFullHeightPx.takeIf { it > 0 } ?: placeable.height
+                                      layout(constraints.maxWidth, h) { placeable.place(0, 0) }
+                                  } else {
+                                      val navH = navFullHeight()
+                                      val geom = collapseGeometry(
+                                          p = p,
+                                          rowWidthPx = rowWidthOf(constraints.maxWidth),
+                                          navFullHeightPx = navH,
+                                          controlPx = controlPx(),
+                                          gapPx = gapPx,
+                                          tabsCount = tabs.size,
+                                      )
+                                      val placeable = measurable.measure(
+                                          Constraints(
+                                              minWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              maxWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              minHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                              maxHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                          ),
+                                      )
+                                      layout(constraints.maxWidth, navH.roundToInt()) {
+                                          placeable.place(0, geom.top.roundToInt())
+                                      }
+                                  }
+                              }
+                              .onGloballyPositioned { coords ->
+                                  // 固有高校准：只在展开态更新（收窄后坐标已是胶囊尺寸）
+                                  if (barCollapse.progress < 0.01f && coords.size.height > 0) {
+                                      navFullHeightPx = coords.size.height
+                                  }
+                              },
+                      ) {
                       // Termux Ultra 悬浮底栏：左右各 24dp 内缩成浮动胶囊，贴系统导航栏上边缘
                       if (isLiquid) {
+                          // 液态分支整块交叉淡出：压扁的本体在 48dp 窄形状下液态
+                          // 高光 / lens 会渲染出竖线 artifact（真机实测），且内部固定
+                          // 54dp 高不服从压矮约束 —— 收窄胶囊改由下方单格导航栏接管。
+                          Box(
+                              Modifier.graphicsLayer {
+                                  alpha = BarCollapsePolicy.expandedContentAlpha(barCollapse.progress)
+                              },
+                          ) {
                           LiquidNavigationBar(
                               items = navDestinations,
                               selectedIndex = tab.ordinal,
@@ -1736,7 +2035,15 @@ fun KibaMainScreen() {
                               // 多彩选中态：每个 tab 选中时各自的颜色（液态玻璃导出层同步取色）
                               selectedColors = tabs.map { tabAccentColor(it, darkTheme) },
                           )
+                          }
                       } else {
+                          // miuix glass 导航栏无法单独淡出 glyph：整块交叉淡出，
+                          // 收窄态胶囊由下方同材质单格导航栏接管（AM++ 同款交接窗口）
+                          Box(
+                              Modifier.graphicsLayer {
+                                  alpha = BarCollapsePolicy.expandedContentAlpha(barCollapse.progress)
+                              },
+                          ) {
                           GlassNavigationBar(
                               items = glassNavItems,
                               selectedIndex = tab.ordinal,
@@ -1749,6 +2056,189 @@ fun KibaMainScreen() {
                               // 未选中项继续走默认中性色——即「选中变色、每 tab 不同色」。
                               selectedColor = tabAccentColor(tab, darkTheme),
                           )
+                          }
+                      }
+                      }
+
+                      // ── 收窄态覆盖层（progress > 0.5 才组合；alpha 走 draw 相位）──
+                      if (compactComposed) {
+                          // 左胶囊的「脸」：选中 tab 的 glyph（accent 高亮）；当前页即
+                          // 账户 tab 时回退第一个 tab 的 glyph 且中性色（AM++ CompactSelectionGlyph 口径）
+                          val compactTab = if (tab == detachedTab) tabs.first() else tab
+                          val compactTint =
+                              if (tab == detachedTab) neutralTint else tabAccentColor(tab, darkTheme)
+                          // 收窄胶囊几何（glyph 覆盖层与点按层共用）。navFullHeightPx
+                          // 传固有高：AM++ top 公式（居中 + 下沉），p=1 底边对齐展开底边。
+                          fun compactGeom(constraints: Constraints) = collapseGeometry(
+                              p = BarCollapsePolicy.progress(barCollapse.progress),
+                              rowWidthPx = rowWidthOf(constraints.maxWidth),
+                              navFullHeightPx = navFullHeight(),
+                              controlPx = controlPx(),
+                              gapPx = gapPx,
+                              tabsCount = tabs.size,
+                          )
+                          // 左胶囊：单格导航栏接管（自带玻璃方 + accent glyph 高亮）。
+                          // fillMaxWidth + report 固有高：拿到整行约束、不撑高容器。
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .layout { measurable, constraints ->
+                                      val geom = compactGeom(constraints)
+                                      val placeable = measurable.measure(
+                                          Constraints(
+                                              minWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              maxWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              minHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                              maxHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                          ),
+                                      )
+                                      layout(constraints.maxWidth, navFullHeight().roundToInt()) {
+                                          placeable.place(0, geom.top.roundToInt())
+                                      }
+                                  }
+                                  .graphicsLayer {
+                                      alpha = BarCollapsePolicy.compactContentAlpha(barCollapse.progress)
+                                  },
+                              contentAlignment = Alignment.Center,
+                          ) {
+                              if (isLiquid) {
+                                  // 液态：单格 LiquidNavigationBar 接管左胶囊 —— 自带玻璃方 +
+                                  // accent glyph（当前页 tag 高亮），48dp 方形下液态效果干净，
+                                  // 与右端账户控件同材质同高
+                                  LiquidNavigationBar(
+                                      // 收窄态只显示图标不显示文字（AM++ 口径）：去 label
+                                      items = listOf(
+                                          navDestinations[tabs.indexOf(compactTab).coerceAtLeast(0)]
+                                              .copy(label = null),
+                                      ),
+                                      selectedIndex = 0,
+                                      // 点左胶囊 = 展开回两行（行为挂在单格自身的 onSelect，
+                                      // 内部 clickable 会消费点击 —— 外层 tap 层收不到）
+                                      onSelect = { barCollapse.expand() },
+                                      backdrop = liquidBackdrop,
+                                      height = with(density) { BarCollapsePolicy.CONTROL_DP.dp },
+                                      selectedColors = listOf(compactTint),
+                                      // 收窄态不显示导航轨浮标（AM++ 口径）
+                                      showIndicator = false,
+                                      // 单格恒回调：selectedIndex 恒 0，默认「同 index
+                                      // 不回调」会让 onSelect 永远不触发（点击失效）
+                                      alwaysFireOnSelect = true,
+                                  )
+                              } else {
+                                  // miuix 玻璃（柔光玻璃+ / 毛玻璃 / 轻透磨砂 / 关闭真·高级
+                                  // 材质回落）：glassPanel 自绘玻璃方 + accent glyph
+                                  // （官方 GlassNavigationBar 的指示泡关不掉 —— 外部库）
+                                  CompactGlassCell(
+                                      icon = navDestinations[tabs.indexOf(compactTab).coerceAtLeast(0)].icon,
+                                      tint = compactTint,
+                                      // 点左胶囊 = 展开回两行（行为挂自绘 clickable）
+                                      onClick = { barCollapse.expand() },
+                                  )
+                              }
+                          }
+                          // 点左胶囊 = 展开回两行（不导航）。覆盖层在导航栏之后组合 →
+                          // 命中测试优先，收窄态的压缩 tab 不再接收点按。
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .layout { measurable, constraints ->
+                                      val geom = compactGeom(constraints)
+                                      val placeable = measurable.measure(
+                                          Constraints(
+                                              minWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              maxWidth = geom.capsuleWidth.roundToInt().coerceAtLeast(1),
+                                              minHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                              maxHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                          ),
+                                      )
+                                      layout(constraints.maxWidth, navFullHeight().roundToInt()) {
+                                          placeable.place(0, geom.top.roundToInt())
+                                      }
+                                  }
+                                  .pointerInput(Unit) {
+                                      detectTapGestures { barCollapse.expand() }
+                                  },
+                          )
+                          // 右端脱离账户控件：宽度从 tab 格收成方形（带胶囊的回弹行程），
+                          // searchAlpha 窗口更晚淡入。自带同材质玻璃面板（单格复用），
+                          // 当前页=账户页时高亮。
+                          Box(
+                              Modifier
+                                  .fillMaxWidth()
+                                  .layout { measurable, constraints ->
+                                      val geom = compactGeom(constraints)
+                                      val placeable = measurable.measure(
+                                          Constraints(
+                                              minWidth = geom.searchWidth.roundToInt().coerceAtLeast(1),
+                                              maxWidth = geom.searchWidth.roundToInt().coerceAtLeast(1),
+                                              minHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                              maxHeight = geom.controlHeight.roundToInt().coerceAtLeast(1),
+                                          ),
+                                      )
+                                      layout(constraints.maxWidth, navFullHeight().roundToInt()) {
+                                          placeable.place(
+                                              (constraints.maxWidth - geom.searchWidth).roundToInt(),
+                                              geom.top.roundToInt(),
+                                          )
+                                      }
+                                  }
+                                  .graphicsLayer {
+                                      alpha = BarCollapsePolicy.searchAlpha(barCollapse.progress)
+                                  }
+                                  .pointerInput(Unit) {
+                                      // 点账户控件 = 展开回两行 + 跳账户页
+                                      detectTapGestures {
+                                          barCollapse.expand()
+                                          onSelectTab(detachedIndex)
+                                      }
+                                  },
+                          ) {
+                              if (isLiquid) {
+                                  LiquidNavigationBar(
+                                      // 收窄态只显示图标不显示文字（AM++ 口径）：去 label
+                                      items = listOf(
+                                          navDestinations[detachedIndex.coerceAtLeast(0)]
+                                              .copy(label = null),
+                                      ),
+                                      selectedIndex = 0,
+                                      // 点账户 = 展开回两行 + 跳账户页（挂 onSelect，
+                                      // 内部 clickable 消费点击 —— 外层 tap 层收不到）
+                                      onSelect = {
+                                          barCollapse.expand()
+                                          onSelectTab(detachedIndex)
+                                      },
+                                      backdrop = liquidBackdrop,
+                                      height = with(density) { BarCollapsePolicy.CONTROL_DP.dp },
+                                      // 高亮口径：当前页=账户页 → accent glyph；否则中性
+                                      selectedColors = listOf(
+                                          if (tab == detachedTab) {
+                                              tabAccentColor(detachedTab, darkTheme)
+                                          } else {
+                                              neutralTint
+                                          },
+                                      ),
+                                      // 收窄态不显示导航轨浮标（AM++ 口径）
+                                      showIndicator = false,
+                                      // 单格恒回调（同上，否则点击失效）
+                                      alwaysFireOnSelect = true,
+                                  )
+                              } else {
+                                  // miuix 玻璃：glassPanel 自绘玻璃方 + 账户 glyph
+                                  //（官方 GlassNavigationBar 的指示泡关不掉 —— 外部库）
+                                  CompactGlassCell(
+                                      icon = navDestinations[detachedIndex.coerceAtLeast(0)].icon,
+                                      tint =
+                                          if (tab == detachedTab) tabAccentColor(detachedTab, darkTheme)
+                                          else neutralTint,
+                                      // 点账户 = 展开回两行 + 跳账户页（挂自绘 clickable）
+                                      onClick = {
+                                          barCollapse.expand()
+                                          onSelectTab(detachedIndex)
+                                      },
+                                  )
+                              }
+                          }
+                      }
                       }
                   }
                   }
@@ -1774,16 +2264,24 @@ fun KibaMainScreen() {
                                   backdrop = liquidBackdrop,
                                   // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
                                   // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
-                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  onOpenPlayer = { barCollapse.expand(); playerSheet.openLinear() },
                                   // 上拖 = 跟手展开 sheet
-                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandDrag = { barCollapse.expand(); playerSheet.dragBy(it) },
                                   onExpandSettle = { playerSheet.settle(it) },
+                                  // 收窄态封面随行压矮略微缩小（AM++ 视觉，draw 相位零重组）
+                                  coverScale = {
+                                      androidx.compose.ui.util.lerp(
+                                          1f, 0.82f,
+                                          BarCollapsePolicy.progress(barCollapse.miniVertical),
+                                      )
+                                  },
                                   // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
                                   //（迷你条顶沿 → 屏幕顶沿）。sheet 激活期间条正被
                                   // 下沉位移，冻结测量避免反馈。
                                   modifier = Modifier.onGloballyPositioned {
                                       if (!playerSheet.dragging &&
-                                          playerSheet.progress.value <= 0.0001f
+                                          playerSheet.progress.value <= 0.0001f &&
+                                          barCollapse.progress < 0.01f
                                       ) {
                                           playerSheet.travelPx = it.positionInRoot().y
                                           if (it.size.height > 0) {
@@ -1801,14 +2299,22 @@ fun KibaMainScreen() {
                                   backdrop = glassNavBackdrop,
                                   // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
                                   // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
-                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  onOpenPlayer = { barCollapse.expand(); playerSheet.openLinear() },
                                   // 上拖 = 跟手展开 sheet
-                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandDrag = { barCollapse.expand(); playerSheet.dragBy(it) },
                                   onExpandSettle = { playerSheet.settle(it) },
+                                  // 收窄态封面随行压矮略微缩小（AM++ 视觉，draw 相位零重组）
+                                  coverScale = {
+                                      androidx.compose.ui.util.lerp(
+                                          1f, 0.82f,
+                                          BarCollapsePolicy.progress(barCollapse.miniVertical),
+                                      )
+                                  },
                                   // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
                                   modifier = Modifier.onGloballyPositioned {
                                       if (!playerSheet.dragging &&
-                                          playerSheet.progress.value <= 0.0001f
+                                          playerSheet.progress.value <= 0.0001f &&
+                                          barCollapse.progress < 0.01f
                                       ) {
                                           playerSheet.travelPx = it.positionInRoot().y
                                           if (it.size.height > 0) {
@@ -2134,6 +2640,12 @@ fun KibaMainScreen() {
                       Box(
                           modifier = Modifier
                               .fillMaxSize()
+                              // 底栏滚动收窄触发：累计滚动 dy，≥64dp 收窄 / ≤-64dp 展开。
+                              // consumed + available 一起累计 —— 列表中部滚动给 consumed；
+                              // 顶/底边界的剩余惯性（unconsumed）直接构成 intent，
+                              // 与 AM++ 的「边界 fling」判定等效。只在主 tab 页且
+                              // 播放页 sheet 未激活时响应（见 onPostScroll 内的闸门）。
+                              .nestedScroll(barCollapseScroll)
                               // 内容注册到取景层：顶栏/底栏透过它折射页面内容
                               .layerBackdrop(glassNavBackdrop)
                               // 液态玻璃另注册一条 kyant 取景链（两套 Backdrop 类型不通用）。

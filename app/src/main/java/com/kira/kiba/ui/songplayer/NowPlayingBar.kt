@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,8 @@ fun NowPlayingBar(
     onExpandDrag: ((Float) -> Unit)? = null,
     /** 上拖松手：带速度交给上层决定落点。 */
     onExpandSettle: ((Float) -> Unit)? = null,
+    /** 封面缩放（draw 相位直读，底栏收窄时传「随收窄进度略缩」的 lambda）。 */
+    coverScale: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val track = state.track ?: return
@@ -148,6 +151,11 @@ fun NowPlayingBar(
                 imageUrl = track.imageUrl,
                 genre = track.genre,
                 size = 40.dp,
+                // 收窄态封面随行压矮略微缩小（draw 相位读动画值，不触发重组）
+                modifier = Modifier.graphicsLayer {
+                    scaleX = coverScale()
+                    scaleY = coverScale()
+                },
             )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
