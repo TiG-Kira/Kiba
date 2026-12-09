@@ -48,6 +48,12 @@ UI 采用 [miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 玻璃拟
   机制类问题（定数 / Rating 公式 / 判定档位 / 段位 / 术语）优先查**内置的萌娘百科知识库**
   （舞萌DX / 舞萌系列 / CHUNITHM 三个条目，离线可用、不会编造）。
 - **进度统计**：版本进度 / 等级进度，下钻明细支持判定筛选（极 / 将 / 神 / 评级细档），未完成置顶、已完成垫底。
+- **插件系统**：运行时动态加载的扩展机制（zip + dex，无需改宿主 APK）——
+  官方插件可接管成绩数据流（额外查分源 / 成绩刷新 / 直连账户），社区插件可参与
+  展示类挂接点（账户页条目 / 工具箱 / 谱面详情页按钮 / 全屏插件页），
+  附带曲库检索、谱面定数与物量、机台成绩等只读宿主服务、前台进度通知与崩溃兜底。
+  官方首发插件：[AstroDX-Chart-Player](https://github.com/TiG-Kira/AstroDX-Chart-Player)（谱面游玩器）。
+  开发文档：[docs/plugin-dev.md](docs/plugin-dev.md)。
 - **中二节奏**：平行曲库 / 成绩 / 进度体系（谱面物量补全、落雪封面源），与舞萌侧数据互不干扰。
 - **桌面小组件**：曲库速查。
 - **应用内更新**：检查 GitHub Releases 下载 APK（SHA-256 / 包名 / 版本 / 签名多重校验），Markdown 渲染更新日志。
@@ -71,8 +77,15 @@ cd Kiba
 
 ## 技术栈
 
-Kotlin · Jetpack Compose · miuix 0.9.4（+ vendored miuix-glass 玻璃顶栏/底栏）·
+Kotlin · Jetpack Compose · miuix 0.9.5-rc03（+ vendored miuix-glass 玻璃顶栏/底栏）·
 Room · Coil（256MB 磁盘缓存）· OkHttp · Coroutines · DataStore/SpUtil。
+
+## 插件开发
+
+Kiba 内置一套纯接口的插件契约层（core-host），第三方开发者按
+[docs/plugin-dev.md](docs/plugin-dev.md) 实现一个入口类、打成 zip 包，
+即可在不动宿主代码的前提下扩展功能。仓库自身不含插件实现，
+参考工程见 [AstroDX-Chart-Player](https://github.com/TiG-Kira/AstroDX-Chart-Player)。
 
 ## 数据来源与免责声明
 
