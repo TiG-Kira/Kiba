@@ -63,7 +63,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -130,6 +132,8 @@ import com.kira.kiba.ui.tools.VersionMapScreen
 import com.kira.kiba.ui.songdetail.SongDetailScreen
 import com.kira.kiba.ui.songplayer.NowPlayingBar
 import com.kira.kiba.ui.songplayer.PlayerBarSnapshot
+import com.kira.kiba.ui.songplayer.PlayerSheetOverlay
+import com.kira.kiba.ui.songplayer.PlayerSheetState
 import com.kira.kiba.ui.songplayer.SongPlayerScreen
 import com.kira.kiba.ui.songdetail.CollectionTopBarSlot
 import com.kira.kiba.ui.songdetail.SongDetailTopBarSlot
@@ -679,6 +683,7 @@ fun KibaMainScreen() {
     val topBarMemory = remember { mutableMapOf<Any, Pair<Float, Float>>() }
     val frameScope = rememberCoroutineScope()
 
+
     // SaveableStateProvider 的 key 必须是 Bundle 可存类型（data class 会直接抛
     // IllegalArgumentException 崩溃），所以统一用稳定字符串作页面 key，
     // topBarMemory 也用同一个 key，保证存取一致。
@@ -1201,6 +1206,25 @@ fun KibaMainScreen() {
     val systemNavBarsHeight = with(density) {
         maxOf(WindowInsets.navigationBars.getBottom(density), 12.dp.roundToPx()).toDp()
     }
+
+    // ── 「正在播放」条跟手上拉展开的播放页 sheet（Apple Music 式）──
+    // 上拖迷你条 = 逐帧跟手展开全屏播放页（覆盖层，不走路由压栈，主线的
+    // 「点按进播放页 = 路由返回上个页面」语义原样保留）；松手按「位置过半 /
+    // 速度足够」双阈值落点，甩动动能带进弹簧。点按路径不变。
+    val playerSheet = remember { PlayerSheetState(frameScope) }
+    // sheet 行程兜底：迷你条顶沿 → 屏幕顶沿的像素距离（底栏整栈高度）。
+    // 真实值由迷你条的 onGloballyPositioned 注入；这里先给保守估值，
+    // 保证首帧拖拽也不会除 0。
+    LaunchedEffect(density, systemNavBarsHeight) {
+        if (playerSheet.travelPx <= 0f) {
+            playerSheet.travelPx = with(density) {
+                (systemNavBarsHeight + LiquidNavHeight + 8.dp + 48.dp).toPx()
+            }
+        }
+        if (playerSheet.barHeightPx <= 0f) {
+            playerSheet.barHeightPx = with(density) { 48.dp.toPx() }
+        }
+    }
     // 材质风格 / 液态取景层（isLiquid 已在函数开头算好，供 pushPage/popPage 用）
     // 液态取景层：与 miuix 的 glassNavBackdrop 并存，只在 LIQUID 时才注册到内容 Box
     val liquidBackdrop = rememberLiquidLayerBackdrop()
@@ -1338,10 +1362,22 @@ fun KibaMainScreen() {
                           // 外部曲源（Majdata 自制谱试听：songId 为负数合成 id，曲库查不到）
                           // 标题/副标题/封面全部走 Track 自带值，隐藏收藏 star
                           val external = playingId < 0
+                          // 返回按钮方向语义：栈中下一层是「带迷你播放条的页面」时，
+                          // 返回动作对用户而言是「收起回那条播放条」→ 画下箭头；
+                          // 下一层没有播放条（详情页 / 谱面详情等）→ 常规左向返回箭头。
+                          // 播放页打开时必有 track（没有就不会进播放页），所以 tab 页
+                          // 只需判断是不是曲目 / 畅听页；畅听系子页走 showsNowPlayingBar 口径。
+                          val below = subStack.dropLast(1).lastOrNull() ?: selectedTab
+                          val belowHasPlayerBar = when (below) {
+                              is KibaTab -> below == KibaTab.Songs || below == KibaTab.Listen
+                              is KibaSubPage -> below.showsNowPlayingBar()
+                              else -> false
+                          }
                           SongDetailTopBarSlot(
                               songId = playingId,
                               scrollBehavior = sb,
                               onBack = { popPage() },
+                              backAsDownArrow = belowHasPlayerBar,
                               titleOverride = when {
                                   queuePanelVisible -> "播放列表"
                                   external -> tr?.title
@@ -1587,12 +1623,20 @@ fun KibaMainScreen() {
                           progressive = advancedMaterial,
                           modifier = Modifier.matchParentSize(),
                       )
+                  // AM 式下沉：上拖迷你条展开播放页 sheet 时，底栏整栈随同一进度
+                  // 向下平移沉出屏幕（透过半透明卡片可见），graphicsLayer 逐帧位移不重组
+                  var bottomStackPx by remember { mutableIntStateOf(0) }
                   Column(
                       modifier = Modifier
                           .fillMaxWidth()
                           // 底栏左右留白与柔光玻璃+（24dp）对齐：两套材质的长宽完全一致，
                           // 切换材质时页面布局零跳动。
-                          .padding(start = 24.dp, end = 24.dp, bottom = systemNavBarsHeight),
+                          .padding(start = 24.dp, end = 24.dp, bottom = systemNavBarsHeight)
+                          .onSizeChanged { bottomStackPx = it.height }
+                          .graphicsLayer {
+                              translationY = playerSheet.effectiveProgress
+                                  .coerceIn(0f, 1f) * bottomStackPx
+                          },
                   ) {
                       // 「正在播放」悬浮底栏：曲目页 / 听页。放在 bottomBar 槽（取景层子树外）
                       // 而非页面内容里，玻璃采样不会成环。
@@ -1603,13 +1647,53 @@ fun KibaMainScreen() {
                               LiquidNowPlayingBar(
                                   state = playerState,
                                   backdrop = liquidBackdrop,
-                                  onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
+                                  // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
+                                  // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
+                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  // 上拖 = 跟手展开 sheet
+                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandSettle = { playerSheet.settle(it) },
+                                  // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
+                                  //（迷你条顶沿 → 屏幕顶沿）。sheet 激活期间条正被
+                                  // 下沉位移，冻结测量避免反馈。
+                                  modifier = Modifier.onGloballyPositioned {
+                                      if (!playerSheet.dragging &&
+                                          playerSheet.progress.value <= 0.0001f
+                                      ) {
+                                          playerSheet.travelPx = it.positionInRoot().y
+                                          if (it.size.height > 0) {
+                                              playerSheet.barHeightPx = it.size.height.toFloat()
+                                          }
+                                          if (it.size.width > 0) {
+                                              playerSheet.barWidthPx = it.size.width.toFloat()
+                                          }
+                                      }
+                                  },
                               )
                           } else {
                               NowPlayingBar(
                                   state = playerState,
                                   backdrop = glassNavBackdrop,
-                                  onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
+                                  // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
+                                  // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
+                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  // 上拖 = 跟手展开 sheet
+                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandSettle = { playerSheet.settle(it) },
+                                  // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
+                                  modifier = Modifier.onGloballyPositioned {
+                                      if (!playerSheet.dragging &&
+                                          playerSheet.progress.value <= 0.0001f
+                                      ) {
+                                          playerSheet.travelPx = it.positionInRoot().y
+                                          if (it.size.height > 0) {
+                                              playerSheet.barHeightPx = it.size.height.toFloat()
+                                          }
+                                          if (it.size.width > 0) {
+                                              playerSheet.barWidthPx = it.size.width.toFloat()
+                                          }
+                                      }
+                                  },
                               )
                           }
                           Spacer(Modifier.height(8.dp))
@@ -1661,13 +1745,53 @@ fun KibaMainScreen() {
                               LiquidNowPlayingBar(
                                   state = playerState,
                                   backdrop = liquidBackdrop,
-                                  onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
+                                  // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
+                                  // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
+                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  // 上拖 = 跟手展开 sheet
+                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandSettle = { playerSheet.settle(it) },
+                                  // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
+                                  //（迷你条顶沿 → 屏幕顶沿）。sheet 激活期间条正被
+                                  // 下沉位移，冻结测量避免反馈。
+                                  modifier = Modifier.onGloballyPositioned {
+                                      if (!playerSheet.dragging &&
+                                          playerSheet.progress.value <= 0.0001f
+                                      ) {
+                                          playerSheet.travelPx = it.positionInRoot().y
+                                          if (it.size.height > 0) {
+                                              playerSheet.barHeightPx = it.size.height.toFloat()
+                                          }
+                                          if (it.size.width > 0) {
+                                              playerSheet.barWidthPx = it.size.width.toFloat()
+                                          }
+                                      }
+                                  },
                               )
                           } else {
                               NowPlayingBar(
                                   state = playerState,
                                   backdrop = glassNavBackdrop,
-                                  onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
+                                  // 点按 = 线性匀速展开 sheet（模拟拖拽的恒速手感，
+                                  // 与上拖进入对齐）；详情页「播放乐曲」仍走路由进播放页
+                                  onOpenPlayer = { playerSheet.openLinear() },
+                                  // 上拖 = 跟手展开 sheet
+                                  onExpandDrag = { playerSheet.dragBy(it) },
+                                  onExpandSettle = { playerSheet.settle(it) },
+                                  // 实测迷你条顶沿在根坐标中的 Y = sheet 面板行程
+                                  modifier = Modifier.onGloballyPositioned {
+                                      if (!playerSheet.dragging &&
+                                          playerSheet.progress.value <= 0.0001f
+                                      ) {
+                                          playerSheet.travelPx = it.positionInRoot().y
+                                          if (it.size.height > 0) {
+                                              playerSheet.barHeightPx = it.size.height.toFloat()
+                                          }
+                                          if (it.size.width > 0) {
+                                              playerSheet.barWidthPx = it.size.width.toFloat()
+                                          }
+                                      }
+                                  },
                               )
                           }
                       }
@@ -2111,6 +2235,16 @@ fun KibaMainScreen() {
                   } // 外层：玻璃弹层宿主 Box
           }
       }
+      // 播放页 sheet：盖在 Scaffold（含顶栏/底栏）之上，迷你条上拖跟手展开。
+      // 组合顺序在 Scaffold 之后（最末）→ 其内部预测性返回 handler 优先级最高。
+      // backdrop = 主 Scaffold 的玻璃取景层，卡片拖拽期呈现柔光玻璃观感；
+      // 液态玻璃档 miuix 取景链已摘除，传 null 回落黑底座（展开后本即黑底，观感一致）。
+      PlayerSheetOverlay(
+          state = playerSheet,
+          systemNavBarsHeight = systemNavBarsHeight,
+          modifier = Modifier.fillMaxSize(),
+          backdrop = if (isLiquid) null else glassNavBackdrop,
+      )
     }
       } // 预测性返回预览层 Box
 }
