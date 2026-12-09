@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -266,6 +267,14 @@ fun PlayerSheetOverlay(
     // 材质/描边按主题记忆（与迷你条同口径：对象身份变化会把玻璃拖进重录）
     val sheetMaterial = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
     val sheetStroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
+    // 完全落位（展开动画收尾、非拖拽）即撤掉玻璃框体：glassPanel 的描边 / 边缘光 /
+    // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「框体边」。
+    // 撤除时机取动画完全结束（progress>=0.999 且无拖拽快照），落位瞬间内容 alpha 已到
+    // 1、黑底座已画实，玻璃层直接移除无视觉跳变；derivedStateOf 只在跨阈值时重组，
+    // 拖拽 / 动画逐帧不会触发。收起后 composed=false 整体卸载，重开时自然恢复玻璃。
+    val sheetFullyOpen = remember {
+        derivedStateOf { state.progress.value >= 0.999f && !state.dragging && state.dragValue <= 0.0001f }
+    }
 
     Box(
         modifier = modifier
@@ -330,7 +339,7 @@ fun PlayerSheetOverlay(
                 // + 边缘光），AM++ 用 kyant backdrop 的 vibrancy+blur+lens 同源配方。
                 // 落位后内容完全不透明盖住玻璃层，最终观感不变。
                 .then(
-                    if (backdrop != null) {
+                    if (backdrop != null && !sheetFullyOpen.value) {
                         Modifier.glassPanel(
                             backdrop = backdrop,
                             shape = sheetShape,
