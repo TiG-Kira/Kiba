@@ -24,9 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
@@ -64,6 +67,8 @@ fun LiquidNowPlayingBar(
     onExpandDrag: ((Float) -> Unit)? = null,
     /** 上拖松手：带速度交给上层决定落点。 */
     onExpandSettle: ((Float) -> Unit)? = null,
+    /** 封面缩放（draw 相位直读，底栏收窄时传「随收窄进度略缩」的 lambda）。 */
+    coverScale: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val track = state.track ?: return
@@ -88,7 +93,27 @@ fun LiquidNowPlayingBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(LiquidNowPlayingBarHeight)
+            // 高度自适应：默认 64dp 胶囊；外层（底栏收窄槽）给出更矮的 bounded
+            // 约束时逐帧跟随（AM++ 收窄态迷你条压到控件行高），layout 相位生效，
+            // 内容垂直居中、不重组。
+            .layout { measurable, constraints ->
+                val h = if (constraints.hasBoundedHeight &&
+                    constraints.maxHeight < LiquidNowPlayingBarHeight.roundToPx()
+                ) {
+                    constraints.maxHeight
+                } else {
+                    LiquidNowPlayingBarHeight.roundToPx()
+                }
+                val placeable = measurable.measure(
+                    Constraints(
+                        minWidth = constraints.maxWidth,
+                        maxWidth = constraints.maxWidth,
+                        minHeight = h,
+                        maxHeight = h,
+                    ),
+                )
+                layout(constraints.maxWidth, h) { placeable.place(0, 0) }
+            }
             .then(
                 if (backdrop != null) {
                     Modifier.drawBackdrop(
@@ -130,6 +155,12 @@ fun LiquidNowPlayingBar(
             imageUrl = track.imageUrl,
             genre = track.genre,
             size = 44.dp,
+            // 收窄态封面随行压矮略微缩小（AM++ 收窄态封面更小一号）：
+            // lambda 在 draw 相位读动画值，缩放不触发重组
+            modifier = Modifier.graphicsLayer {
+                scaleX = coverScale()
+                scaleY = coverScale()
+            },
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
