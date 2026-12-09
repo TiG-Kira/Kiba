@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.kira.kiba.core.model.GameType
@@ -199,13 +200,18 @@ fun KibaActionButton(
 @Composable
 fun KibaBackAction(
     tint: Color = MiuixTheme.colorScheme.onSurface,
+    /** true = 画成下箭头（收起语义）：播放页从迷你条展开时，返回动作是「收起」。 */
+    down: Boolean = false,
     onClick: () -> Unit,
 ) {
     KibaActionButton(onClick = onClick) {
         Icon(
             MiuixIcons.ChevronBackward,
-            contentDescription = "返回",
-            modifier = Modifier.size(24.dp),
+            contentDescription = if (down) "收起" else "返回",
+            modifier = Modifier
+                .size(24.dp)
+                // ‹ 逆时针转 90° = ˅：同一枚字形，收起语义不引第二张图
+                .rotate(if (down) -90f else 0f),
             tint = tint,
         )
     }

@@ -82,6 +82,12 @@ fun SongDetailTopBarSlot(
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
     /**
+     * 返回按钮画成下箭头（收起语义）：本页是播放页、且**下一层是带迷你播放条的页面**
+     * （返回 = 收起回那条播放条）时传 true；下一层没有播放条（如从详情页路由进入）
+     * 保持默认 false，画常规左向返回箭头。
+     */
+    backAsDownArrow: Boolean = false,
+    /**
      * 标题 / 副标题覆盖（非空时替换歌名 / 艺术家显示）。
      * 播放页的「播放列表面板」用：顶栏收窄后标题改「播放列表」、副标题改「当前播放: xxx」。
      */
@@ -125,6 +131,7 @@ fun SongDetailTopBarSlot(
             songId = songId,
             scrollBehavior = scrollBehavior,
             onBack = onBack,
+            backAsDownArrow = backAsDownArrow,
             titleOverride = titleOverride,
             subtitleOverride = subtitleOverride,
             externalCovers = externalCovers,
@@ -140,6 +147,7 @@ private fun SongDetailTopBarContent(
     songId: Int,
     scrollBehavior: ScrollBehavior,
     onBack: () -> Unit,
+    backAsDownArrow: Boolean = false,
     titleOverride: String? = null,
     subtitleOverride: String? = null,
     externalCovers: List<String> = emptyList(),
@@ -334,7 +342,7 @@ private fun SongDetailTopBarContent(
             } else {
                 GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
             },
-            navigationIcon = { KibaBackAction(onClick = onBack, tint = controlColor) },
+            navigationIcon = { KibaBackAction(onClick = onBack, tint = controlColor, down = backAsDownArrow) },
             actions = {
                 if (showFavorite) {
                     KibaActionButton(onClick = {

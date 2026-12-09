@@ -5,6 +5,9 @@ package com.kira.kiba.ui.material.liquid
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +60,10 @@ fun LiquidNowPlayingBar(
     backdrop: Backdrop?,
     onOpenPlayer: () -> Unit,
     backgroundBoard: Color? = null,
+    /** Apple Music 式上拖展开：竖直拖动逐帧上报（正方向 = 手指下移）。 */
+    onExpandDrag: ((Float) -> Unit)? = null,
+    /** 上拖松手：带速度交给上层决定落点。 */
+    onExpandSettle: ((Float) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val track = state.track ?: return
@@ -102,6 +109,18 @@ fun LiquidNowPlayingBar(
                 indication = null,
                 role = Role.Button,
                 onClick = onOpenPlayer,
+            )
+            // 上拖展开：draggable 不消费 tap，点按仍走上面的 clickable
+            .then(
+                if (onExpandDrag != null) {
+                    Modifier.draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { onExpandDrag(it) },
+                        onDragStopped = { velocity -> onExpandSettle?.invoke(velocity) },
+                    )
+                } else {
+                    Modifier
+                },
             )
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
