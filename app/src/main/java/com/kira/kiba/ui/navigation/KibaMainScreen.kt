@@ -1892,7 +1892,13 @@ fun KibaMainScreen() {
                                           with(density) { 4.dp.toPx() },
                                           MiniSinkOvershoot,
                                           barCollapse.miniVertical,
-                                      )
+                                      ) -
+                                      // sheet 上滑展开时反向抵消整栈下沉：卡片是从迷你条
+                                      // 原位（travelPx..+barHeightPx）生长的，状态卡必须
+                                      // 视觉钉在原位被卡片原位罩住（AM「迷你条变成卡片」），
+                                      // 否则它随整栈沉走、与生长中的卡片脱节露馅。
+                                      // draw 相位位移，逐帧零重组。
+                                      playerSheet.effectiveProgress.coerceIn(0f, 1f) * bottomStackPx
                               },
                       ) {
                       // 「正在播放」悬浮底栏：曲目页 / 听页。放在 bottomBar 槽（取景层子树外）
