@@ -88,12 +88,17 @@ class MainActivity : ComponentActivity(), NavigationEventDispatcherOwner {
             val advancedOn = remember(grade) {
                 SpUtil.isAdvancedMaterialEnabled() && grade.total >= DeviceGrade.PASS_SCORE
             }
+            // 非混搭（LIQUID / SOFT）时三区域统一跟随全局 family——这是液态玻璃能否生效的关键：
+            // 之前三区域在「非混搭」分支一律回落 SOFT，导致选「液态玻璃」与「柔光玻璃+」
+            // 观感完全相同（严重回归）。仅当真高级材质关闭 / 评分不达标时才统一回落 SOFT
+            // （= 未开启高级材质的原生控件路径）。
+            val zoneFamily = if (advancedOn) family else MaterialFamily.SOFT
             val zoneTopBarDialog =
-                if (advancedOn && family == MaterialFamily.MIX) mix.topBarDialog else MaterialFamily.SOFT
+                if (zoneFamily == MaterialFamily.MIX) mix.topBarDialog else zoneFamily
             val zoneTopBarAction =
-                if (advancedOn && family == MaterialFamily.MIX) mix.topBarAction else MaterialFamily.SOFT
+                if (zoneFamily == MaterialFamily.MIX) mix.topBarAction else zoneFamily
             val zoneNavBar =
-                if (advancedOn && family == MaterialFamily.MIX) mix.navBar else MaterialFamily.SOFT
+                if (zoneFamily == MaterialFamily.MIX) mix.navBar else zoneFamily
             val materialEnabled = advancedOn
             CompositionLocalProvider(
                 LocalAdvancedMaterialEnabled provides materialEnabled,

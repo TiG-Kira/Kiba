@@ -157,6 +157,7 @@ import com.kira.kiba.ui.songdetail.ChuniChartDetailScreen
 import com.kira.kiba.ui.songs.SongGroupScreen
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalNavBarMaterial
+import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LiquidNavHeight
@@ -698,9 +699,12 @@ fun KibaMainScreen() {
     //   区域材质——迷你条与导航栏同栈，统一材质避免半边底栏拼缝；
     // - anyLiquid：任一区域为液态即挂载 kyant 液态取景链（液态控件采样需要）。
     val topBarLiquid = LocalTopBarDialogMaterial.current == MaterialFamily.LIQUID
+    val topBarActionLiquid = LocalTopBarActionMaterial.current == MaterialFamily.LIQUID
     val navLiquid = LocalNavBarMaterial.current == MaterialFamily.LIQUID
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
-    val anyLiquid = topBarLiquid || navLiquid
+    // 任一区域为液态都要挂 kyant 取景链：混搭时若只有「标题栏按钮」为液态，
+    // 液态按钮内部同样要采样 LocalLiquidBackdrop，漏挂会退化成兜底材质。
+    val anyLiquid = topBarLiquid || topBarActionLiquid || navLiquid
 
     // ── 页面状态保留（返回不回顶）──
     // - 页面内容包 SaveableStateProvider：push 子页时列表 state 存入 holder，
