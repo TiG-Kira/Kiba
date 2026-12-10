@@ -41,9 +41,11 @@ import com.kira.kiba.ui.navigation.LocalNavBarBottomPadding
 import com.kira.kiba.ui.navigation.LocalNowPlayingBarInset
 import com.kira.kiba.ui.navigation.LocalSystemNavBarBottom
 import com.kira.kiba.ui.navigation.LocalTopBarClearance
+import com.kira.kiba.ui.theme.KibaAdaptive
 import com.kira.kiba.ui.theme.KibaDimens
 import com.kira.kiba.ui.theme.KibaShapes
 import com.kira.kiba.ui.theme.KibaType
+import com.kira.kiba.ui.theme.kibaCenteredGutter
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -84,16 +86,21 @@ fun pageContentPadding(
     topExtra: androidx.compose.ui.unit.Dp = 8.dp,
     bottomExtra: androidx.compose.ui.unit.Dp = 16.dp,
     withNavBar: Boolean = true,
-): PaddingValues = PaddingValues(
-    start = 16.dp,
-    end = 16.dp,
-    top = LocalTopBarClearance.current + topExtra,
-    bottom = if (withNavBar) {
-        LocalNavBarBottomPadding.current + bottomExtra
-    } else {
-        LocalSystemNavBarBottom.current + LocalNowPlayingBarInset.current + bottomExtra
-    },
-)
+): PaddingValues {
+    // 宽屏适配（平板 / 折叠展开态）：内容超过 KibaAdaptive.listMaxWidth 时水平居中。
+    // 只动 contentPadding（可被滚走），窄屏下 kibaCenteredGutter 恒等于 16dp，零行为变化。
+    val gutter = kibaCenteredGutter(KibaAdaptive.listMaxWidth)
+    return PaddingValues(
+        start = gutter,
+        end = gutter,
+        top = LocalTopBarClearance.current + topExtra,
+        bottom = if (withNavBar) {
+            LocalNavBarBottomPadding.current + bottomExtra
+        } else {
+            LocalSystemNavBarBottom.current + LocalNowPlayingBarInset.current + bottomExtra
+        },
+    )
+}
 
 /** 流派 → 描边色资源（舞萌特色分类色）。 */
 internal fun genreStrokeRes(genre: String): Int = when (genre) {

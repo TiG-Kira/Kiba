@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.ui.common.KibaTextField
 import com.kira.kiba.core.share.ShareService
@@ -88,7 +87,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -102,19 +100,53 @@ import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.icon.*
 import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.kira.kiba.ui.theme.KibaAdaptive
 import com.kira.kiba.ui.theme.KibaMotion
+import com.kira.kiba.ui.theme.kibaCenteredGutter
+import com.kira.kiba.ui.theme.kibaWash
+
+/** 新用户进入 / 清除对话后的欢迎语（落库为一条普通消息，保证会话持久化口径不变）。 */
+private const val WELCOME_TEXT =
+    "点顶栏右侧的「功能」图标按钮即可直接使用全部技能（不消耗 LLM）：\n" +
+        "· 舞萌功能 —— Best 50 / 推分 / 随机选曲 / 查歌 / 运势 / 分数线 / 猜歌\n" +
+        "· 中二节奏功能 —— 中二查歌 / 定数 / 随机 / Rating / 推分\n" +
+        "· 娱乐功能 —— 随机数 / 骰子 / 今日性癖 / 今天吃什么 / 表情包生成器\n" +
+        "· 清除对话 —— 清空聊天记录\n" +
+        "带参数的技能点开后会先弹出输入框填条件。\n" +
+        "配置 LLM 后还可以直接提问，我会自动调用对应技能；\n" +
+        "问「我该怎么推分」这类问题时，我会先读你的 Best 50 再给针对性结论。\n" +
+        "机制类问题（定数 / Rating 公式 / 判定档位 / 段位 / 宴会场 / 术语）我会先查" +
+        "**内置的萌娘百科知识库**（舞萌DX / 舞萌系列 / CHUNITHM），查不到才联网。\n" +
+        "（Best 50 / 推分需要先在「我」页面登录查分器）"
+
+/** 会话里只有这一条欢迎语时，用专属欢迎视图渲染而不是普通气泡。 */
+private fun isWelcomeOnly(messages: List<AgentSession.Turn>): Boolean =
+    messages.size == 1 &&
+        !messages[0].fromUser &&
+        messages[0].text.startsWith("点顶栏右侧的「功能」图标按钮即可直接使用")
+
+/** 欢迎页快捷入口：全部为无参技能（点击即执行，不弹参数输入层）。 */
+private val QUICK_SKILL_IDS = listOf(
+    "best50", "push_rating", "random_song", "fortune",
+    "guess_song", "eat_what", "chuni_best", "chuni_random",
+)
 
 /**
- * Agent 对话页：
+ * Agent 对话页（重构版）：
  * - 引擎 [KibaAgent]：**聊天一律走 LLM**（模型可 tool-call 本地技能）；
- *   本地技能逻辑只在**从「功能」菜单点选**时直接执行（不消耗 LLM）；
- * - 原顶部横滑技能卡已全部迁入**顶栏「功能」按钮**的二级级联弹层
- *   （舞萌功能 / 中二节奏功能 / 娱乐功能 / 清除对话），页内不再放按钮或卡片；
- *   分类只改 UI 入口，[KibaAgent.SKILLS] 仍是完整的 LLM tool 表，模型调用不受影响；
+ *   本地技能逻辑只在**从「功能」菜单点选 / 欢迎页快捷胶囊点选**时直接执行（不消耗 LLM）；
+ * - **欢迎视图**：会话只有欢迎语时显示 Logo + 标语 + 高频技能快捷胶囊，
+ *   让「功能在顶栏里」第一次就被看见；发第一条消息后自然退回普通气泡；
+ * - **消息版式**：Agent 消息整轮挂一颗 Logo 头像，技能调用卡 / 深度思考 / 正文 /
+ *   歌曲卡 / B50 / 图片全部缩进对齐在头像右侧，一轮回复读起来是一个整体；
+ *   用户消息改为**实色主色气泡**右对齐，与弱容器化的 Agent 段拉开角色对比；
+ * - **输入区**：圆角发送钮（主色实底、内容为空时禁用）替代文字按钮；
+ *   猜歌对局中切换成答题卡（歌名 / 别名 / ID），提交走本地判定；
  * - 会话记录持久化（[AgentSession]），重启后恢复；
  * - 布局：与曲目 / 我 / 设置页一致 —— 内容从 y=0 铺满，玻璃顶栏悬浮其上；
  *   顶部留白放在消息列表的 contentPadding（初始防遮挡、滚动时可被滚走，
- *   文字能从顶栏下穿过产生玻璃/折叠效果）+ 底部输入栏（含悬浮底栏留白与键盘避让）。
+ *   文字能从顶栏下穿过产生玻璃/折叠效果）+ 底部输入栏（含悬浮底栏留白与键盘避让）；
+ * - 宽屏（平板 / 折叠展开态）：消息流与输入栏约束到 [KibaAdaptive.chatMaxWidth] 居中。
  *
  * 「功能」按钮位于 [com.kira.kiba.ui.navigation.KibaMainScreen] 的顶栏动作区
  * （与曲目页排序 / 搜索按钮同款 KibaActionButton），开关由外层持有；
@@ -142,8 +174,11 @@ fun AgentScreen(
     var showMemePicker by remember { mutableStateOf(false) }
     // 「功能」弹层开关由顶栏所在的外层持有（见 showFunctionPopup 参数）
 
-    // 会话持久化：首次进入恢复历史
+    // 会话持久化：首次进入恢复历史。
+    // hadHistory 必须在播种欢迎语**之前**取：迁移提示只给有历史的老用户看，
+    // 新用户的欢迎视图本身就是入口说明，不再叠一条「功能卡已迁移」的旧闻。
     AgentSession.ensureLoaded()
+    val hadHistory = AgentSession.turns.value.isNotEmpty()
     val messages by AgentSession.turns.collectAsState()
     // 猜歌对局进行中：底部输入框切换成答题卡（歌名/别名/ID），提交走本地判定
     val guessPending by KibaAgent.pendingGuess.collectAsState()
@@ -169,39 +204,29 @@ fun AgentScreen(
     val llmReady = remember {
         SpUtil.isLlmEnabled() && (SpUtil.getLlmApiKey().isNotBlank() || SpUtil.getLlmBaseUrl().isNotBlank())
     }
+    // 宽屏（平板 / 折叠展开态）：对话流居中约束；窄屏下恒等于标准 16dp 页边距
+    val chatGutter = kibaCenteredGutter(KibaAdaptive.chatMaxWidth)
+    val showWelcome = isWelcomeOnly(messages)
 
     LaunchedEffect(Unit) {
-        if (AgentSession.turns.value.isEmpty()) {
-            AgentSession.add(
-                AgentSession.Turn(
-                    fromUser = false,
-                    text = "点顶栏右侧的「功能」图标按钮即可直接使用（不消耗 LLM）：\n" +
-                        "· 舞萌功能 —— Best 50 / 推分 / 随机选曲 / 查歌 / 运势 / 分数线 / 猜歌\n" +
-                        "· 中二节奏功能 —— 中二查歌 / 定数 / 随机 / Rating / 推分\n" +
-                        "· 娱乐功能 —— 随机数 / 骰子 / 今日性癖 / 今天吃什么 / 表情包生成器（含低情商高情商、gocho 等模板）\n" +
-                        "· 清除对话 —— 清空聊天记录\n" +
-                        "带参数的技能点开后会先弹出输入框填条件。\n" +
-                        "配置 LLM 后还可以直接提问，我会自动调用对应技能；\n" +
-                        "问「我该怎么推分」这类问题时，我会先读你的 Best 50 再给针对性结论。\n" +
-                        "机制类问题（定数 / Rating 公式 / 判定档位 / 段位 / 宴会场 / 术语）我会先查" +
-                        "**内置的萌娘百科知识库**（舞萌DX / 舞萌系列 / CHUNITHM），查不到才联网。\n" +
-                        "（Best 50 / 推分需要先在「我」页面登录查分器）",
-                )
-            )
+        if (!hadHistory) {
+            AgentSession.add(AgentSession.Turn(fromUser = false, text = WELCOME_TEXT))
         }
-        // 技能卡迁移提示：只在对话页出现一次（SP 标记），清除对话后也不会反复刷屏。
-        // 老用户已有历史，不会看到上面改写过的欢迎语，这条提示就是给他们的。
+        // 技能卡迁移提示：只对**已有历史**的老用户显示一次（SP 标记），
+        // 新用户的欢迎视图已经承担了入口说明，不再叠加这条旧闻。
         if (!SpUtil.isAgentToolsMigrationHintShown()) {
             SpUtil.setAgentToolsMigrationHintShown()
-            AgentSession.add(
-                AgentSession.Turn(
-                    fromUser = false,
-                    text = "功能卡已迁移到顶栏右侧的「功能」图标按钮里了：\n" +
-                        "点开后按「舞萌功能 / 中二节奏功能 / 娱乐功能 / 清除对话」分类查找，" +
-                        "原来的横滑技能卡不再显示。\n" +
-                        "所有技能都还在，直接打字提问时我照样会自动调用，功能没有减少。",
+            if (hadHistory) {
+                AgentSession.add(
+                    AgentSession.Turn(
+                        fromUser = false,
+                        text = "功能卡已迁移到顶栏右侧的「功能」图标按钮里了：\n" +
+                            "点开后按「舞萌功能 / 中二节奏功能 / 娱乐功能 / 清除对话」分类查找，" +
+                            "原来的横滑技能卡不再显示。\n" +
+                            "所有技能都还在，直接打字提问时我照样会自动调用，功能没有减少。",
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -388,17 +413,12 @@ fun AgentScreen(
         if (skill.params.isEmpty()) runSkill(skill) else paramSkill = skill
     }
 
-    /** 清除对话（原技能卡区末尾那张卡的动作）。 */
+    /** 清除对话（原技能卡区末尾那张卡的动作）：清空后补一条新欢迎语，欢迎视图自然回归。 */
     fun clearChat() {
         onDismissFunctionPopup()
         AgentSession.clear()
         scope.launch {
-            AgentSession.add(
-                AgentSession.Turn(
-                    fromUser = false,
-                    text = "对话已清除。点顶栏「功能」按钮重新开始，或直接提问。",
-                )
-            )
+            AgentSession.add(AgentSession.Turn(fromUser = false, text = WELCOME_TEXT))
         }
     }
 
@@ -582,8 +602,8 @@ fun AgentScreen(
                             .fillMaxSize()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = chatGutter,
+                            end = chatGutter,
                             top = clearance + 8.dp,
                             bottom = 8.dp,
                         ),
@@ -601,12 +621,14 @@ fun AgentScreen(
                                 6.dp
                             }
                             if (gap > 0.dp) Spacer(Modifier.height(gap))
-                            ChatBubble(messages[index], onOpenSong = onOpenSong)
+                            if (index == 0 && showWelcome) {
+                                AgentWelcome(llmReady = llmReady, onSkill = { openSkill(it) })
+                            } else {
+                                ChatBubble(messages[index], onOpenSong = onOpenSong)
+                            }
                         }
                         if (thinking) {
-                            item {
-                                ChatBubble(AgentSession.Turn(text = "思考中…"), onOpenSong = onOpenSong)
-                            }
+                            item { ThinkingBubble() }
                         }
                     }
 
@@ -625,9 +647,11 @@ fun AgentScreen(
                             modifier = Modifier
                                 .padding(end = 16.dp, bottom = 12.dp)
                                 .size(40.dp)
-                                .shadow(6.dp, CircleShape)
+                                .shadow(4.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.primary)
+                                // 回底是「视图导航」不是「发送」语义：中性浮层底，
+                                // 把页面唯一的主色动作留给发送钮。
+                                .background(MiuixTheme.colorScheme.surfaceContainer)
                                 .clickable { jumpToBottom() },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -639,7 +663,7 @@ fun AgentScreen(
                                 modifier = Modifier
                                     .size(22.dp)
                                     .rotate(90f),
-                                tint = MiuixTheme.colorScheme.onPrimary,
+                                tint = MiuixTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -648,12 +672,7 @@ fun AgentScreen(
                 // ── 底部输入区：猜歌对局中 → 答题卡（无需 LLM）；
                 //    否则已配置 LLM 才是聊天输入框；都没有则提示走「功能」按钮 ──
                 when {
-                    guessing -> Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inputRowBottom),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    guessing -> InputRow(bottom = inputRowBottom, gutter = chatGutter) {
                         KibaTextField(
                             value = input,
                             onValueChange = { input = it },
@@ -665,16 +684,9 @@ fun AgentScreen(
                         // 放弃：直接公布答案、结束对局（输入「放弃 / 不猜了」等效）
                         KibaTextButton(text = "放弃", onClick = { send("放弃") })
                         Spacer(Modifier.width(4.dp))
-                        KibaButton(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
-                            Text(text = if (thinking) "…" else "猜猜看")
-                        }
+                        SendButton(enabled = !thinking, onSend = { send(input) })
                     }
-                    llmReady -> Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inputRowBottom),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    llmReady -> InputRow(bottom = inputRowBottom, gutter = chatGutter) {
                         KibaTextField(
                             value = input,
                             onValueChange = { input = it },
@@ -683,9 +695,10 @@ fun AgentScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        KibaButton(onClick = { send(input) }, colors = ButtonDefaults.buttonColorsPrimary()) {
-                            Text(text = if (thinking) "…" else "发送")
-                        }
+                        SendButton(
+                            enabled = !thinking && input.isNotBlank(),
+                            onSend = { send(input) },
+                        )
                     }
                     else -> Text(
                         text = "未配置 LLM · 点顶栏「功能」按钮可直接使用（设置 → Agent 模型配置 可开启对话）",
@@ -693,7 +706,11 @@ fun AgentScreen(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = navBarBottom + 16.dp),
+                            .padding(
+                                start = chatGutter,
+                                end = chatGutter,
+                                bottom = navBarBottom + 16.dp,
+                            ),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -828,121 +845,353 @@ private fun chatBlocks(msg: AgentSession.Turn): List<ChatBlock> {
     }
 }
 
-/** 消息气泡（用户右 / Agent 左），按发生时序依次铺开进度段与卡片。 */
+/**
+ * 消息整轮（用户右 / Agent 左）。
+ *
+ * Agent 轮：一颗 Logo 头像领起，技能调用卡 / 深度思考 / 正文 / 歌曲卡 / B50 / 图片
+ * 全部缩进对齐在头像右侧 —— 一轮回复（可能含多段过程与结果）读起来是一个整体，
+ * 头像只在轮首出现一次。流式刚开（还没有任何块）时显示「思考中」占位。
+ */
 @Composable
 private fun ChatBubble(msg: AgentSession.Turn, onOpenSong: (Int, String) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // 关键：逐段铺开，而不是「技能卡整块 + 思考整块 + 正文整块」。
-        // 于是一次回复里的「查了再说 → 又说要再查 → 最终答复」各占一段，
-        // 技能卡天然夹在相邻两段进展之间，顺序就是真实发生顺序。
-        val blocks = remember(msg) { chatBlocks(msg) }
-        blocks.forEachIndexed { index, block ->
-            // 「进行中」动效只给最后一段，前面的进度段已经定型
-            val live = msg.streaming && index == blocks.lastIndex
-            when (block) {
-                is ChatBlock.Calls -> SkillInvocationCard(calls = block.calls, streaming = live)
-                is ChatBlock.Reasoning -> ReasoningCard(text = block.text, streaming = live)
-                is ChatBlock.Text -> ChatTextBubble(text = block.text, fromUser = msg.fromUser)
+    val blocks = remember(msg) { chatBlocks(msg) }
+    if (msg.fromUser) {
+        // 用户消息：实色主色气泡右对齐，按内容收宽（短句不再撑成整行大块）。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            blocks.forEach { block ->
+                if (block is ChatBlock.Text) {
+                    UserTextBubble(
+                        text = block.text,
+                        // 按内容收宽（Row 里的 weight(1f, fill = false)），短句右对齐贴话感更强
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
             }
-            if (index != blocks.lastIndex) Spacer(Modifier.height(6.dp))
         }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            AgentAvatar()
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                if (blocks.isEmpty() && msg.streaming) {
+                    Text(
+                        text = "思考中…",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+                // 关键：逐段铺开，而不是「技能卡整块 + 思考整块 + 正文整块」。
+                // 于是一次回复里的「查了再说 → 又说要再查 → 最终答复」各占一段，
+                // 技能卡天然夹在相邻两段进展之间，顺序就是真实发生顺序。
+                blocks.forEachIndexed { index, block ->
+                    // 「进行中」动效只给最后一段，前面的进度段已经定型
+                    val live = msg.streaming && index == blocks.lastIndex
+                    when (block) {
+                        is ChatBlock.Calls -> SkillInvocationCard(calls = block.calls, streaming = live)
+                        is ChatBlock.Reasoning -> ReasoningCard(text = block.text, streaming = live)
+                        is ChatBlock.Text -> AgentTextBubble(text = block.text)
+                    }
+                    if (index != blocks.lastIndex) Spacer(Modifier.height(6.dp))
+                }
 
-        // 歌曲卡：点击进入歌曲详情
-        msg.songs.forEach { song ->
-            Spacer(Modifier.height(6.dp))
-            SongAgentCard(song = song, onClick = { onOpenSong(song.id, song.game) })
-        }
+                // 歌曲卡：点击进入歌曲详情
+                msg.songs.forEach { song ->
+                    Spacer(Modifier.height(6.dp))
+                    SongAgentCard(song = song, onClick = { onOpenSong(song.id, song.game) })
+                }
 
-        // 技能卡：点击直接执行
-        msg.skills.forEach { skill ->
-            Spacer(Modifier.height(6.dp))
-            SkillAgentCard(skill = skill)
-        }
+                // 技能卡：点击直接执行
+                msg.skills.forEach { skill ->
+                    Spacer(Modifier.height(6.dp))
+                    SkillAgentCard(skill = skill)
+                }
 
-        // B50 卡：总分 + 旧曲 35 / 新曲 15
-        msg.b50?.let { b50 ->
-            Spacer(Modifier.height(6.dp))
-            Best50AgentCard(info = b50)
-        }
+                // B50 卡：总分 + 旧曲 35 / 新曲 15
+                msg.b50?.let { b50 ->
+                    Spacer(Modifier.height(6.dp))
+                    Best50AgentCard(info = b50)
+                }
 
-        // 梗图：技能产出的图片（缓存里，可长按保存 / 复制 / 分享）
-        if (msg.imageUri.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            AgentImage(uri = msg.imageUri)
+                // 梗图：技能产出的图片（缓存里，可长按保存 / 复制 / 分享）
+                if (msg.imageUri.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    AgentImage(uri = msg.imageUri)
+                }
+            }
         }
     }
 }
 
 /**
- * 单段文本气泡。长按复制只复制这一段（进度段 / 最终答复各自可复制）。
+ * 用户文本气泡：实色主色底 + onPrimary 文字，尾部圆角收小指向发言侧。
+ * 长按复制只复制这一段。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatTextBubble(text: String, fromUser: Boolean) {
+private fun UserTextBubble(text: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    Box(
+        modifier = modifier
+            .combinedClickable(
+                onClick = {},
+                onLongClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (cm == null) {
+                        Toast.makeText(context, "剪贴板不可用", Toast.LENGTH_SHORT).show()
+                    } else {
+                        cm.setPrimaryClip(ClipData.newPlainText("Kiba", text))
+                        Toast.makeText(context, "已复制这段文字", Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+            .background(
+                MiuixTheme.colorScheme.primary,
+                RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = 18.dp,
+                    bottomEnd = 6.dp,
+                ),
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        // 用户消息保持原样（原文本，不做 markdown 解析）
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+/**
+ * Agent 文本气泡：surfaceContainer 浮起卡片，尾部圆角收小指向头像侧。
+ * Agent 回复是 Markdown 长文，保持定宽保证标题/表格/代码块有排版空间；
+ * Markdown 内部的 surfaceVariant 代码底比气泡再高一档，形成第三层级。
+ * 长按复制只复制这一段。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AgentTextBubble(text: String) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (cm == null) {
+                        Toast.makeText(context, "剪贴板不可用", Toast.LENGTH_SHORT).show()
+                    } else {
+                        cm.setPrimaryClip(ClipData.newPlainText("Kiba", text))
+                        Toast.makeText(context, "已复制这段文字", Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+            .background(
+                MiuixTheme.colorScheme.surfaceContainer,
+                RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = 6.dp,
+                    bottomEnd = 18.dp,
+                ),
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        // Agent 回复走 GFM 渲染：标题 / 列表 / 表格 / 代码块 / 粗斜体等
+        MarkdownContent(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            bodyFontSizeSp = 15,
+        )
+    }
+}
+
+/** Agent 消息的 Logo 头像（整轮一颗，所有块缩进对齐到它右侧）。 */
+@Composable
+private fun AgentAvatar() {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(kibaWash(MiuixTheme.colorScheme.primary, strong = true)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            MiuixIcons.KibaLogo,
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = MiuixTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** 「思考中…」占位：与 Agent 消息同一版式（头像 + 弱容器），只是没有正文。 */
+@Composable
+private fun ThinkingBubble() {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top,
     ) {
+        AgentAvatar()
+        Spacer(Modifier.width(10.dp))
         Box(
             modifier = Modifier
-                // 用户气泡**按内容收宽**（短句不再撑成整行大块，右对齐的贴话感更强）；
-                // Agent 回复是 Markdown 长文，保持定宽保证标题/表格/代码块有排版空间。
-                .then(
-                    if (fromUser) {
-                        Modifier.weight(1f, fill = false)
-                    } else {
-                        Modifier.fillMaxWidth(0.92f)
-                    },
-                )
-                // 长按整段气泡复制文本：模型给的答案经常要粘到别处，之前只能手拖选中
-                .combinedClickable(
-                    onClick = {},
-                    onLongClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                            as? ClipboardManager
-                        if (cm == null) {
-                            Toast.makeText(context, "剪贴板不可用", Toast.LENGTH_SHORT).show()
-                        } else {
-                            cm.setPrimaryClip(ClipData.newPlainText("Kiba", text))
-                            Toast.makeText(context, "已复制这段文字", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-                .background(
-                    if (fromUser) {
-                        MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    } else {
-                        // surfaceContainer 比页面背景高一档：气泡是「浮起的卡片」，
-                        // 与背景拉开对比（对齐设计书「图形—背景清晰边界」），Markdown
-                        // 内部的 surfaceVariant 代码底仍能再高一档形成第三层
-                        MiuixTheme.colorScheme.surfaceContainer
-                    },
+                .clip(
                     RoundedCornerShape(
-                        topStart = 14.dp,
-                        topEnd = 14.dp,
-                        bottomStart = if (fromUser) 14.dp else 4.dp,
-                        bottomEnd = if (fromUser) 4.dp else 14.dp,
+                        topStart = 18.dp,
+                        topEnd = 18.dp,
+                        bottomStart = 6.dp,
+                        bottomEnd = 18.dp,
                     ),
                 )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .background(MiuixTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            if (fromUser) {
-                // 用户消息保持原样（原文本，不做 markdown 解析）
-                Text(
-                    text = text,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-            } else {
-                // Agent 回复走 GFM 渲染：标题 / 列表 / 表格 / 代码块 / 粗斜体等
-                MarkdownContent(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    bodyFontSizeSp = 15,
-                )
+            Text(
+                text = "思考中…",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+/**
+ * 欢迎视图：会话只有欢迎语时替代普通气泡。
+ *
+ * 单一视觉焦点（Logo 徽章）→ 标语 → 高频技能快捷胶囊 → 配置提示，
+ * 自上而下一条视线；快捷胶囊只放**无参技能**（[QUICK_SKILL_IDS]，点击即执行），
+ * 全量技能入口仍收敛在顶栏「功能」按钮。
+ */
+@Composable
+private fun AgentWelcome(
+    llmReady: Boolean,
+    onSkill: (KibaAgent.AgentSkill) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(40.dp))
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(kibaWash(MiuixTheme.colorScheme.primary, strong = true)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                MiuixIcons.KibaLogo,
+                contentDescription = null,
+                modifier = Modifier.size(38.dp),
+                tint = MiuixTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "你好，我是 Kiba",
+            style = MiuixTheme.textStyles.title1,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "舞萌 DX · 中二节奏的口袋助手",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.height(20.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QUICK_SKILL_IDS.forEach { id ->
+                val skill = KibaAgent.SKILLS.firstOrNull { it.id == id } ?: return@forEach
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(kibaWash(MiuixTheme.colorScheme.primary))
+                        .clickable { onSkill(skill) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = skill.title,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = if (llmReady) {
+                "也可以直接打字提问，我会自动调用对应技能"
+            } else {
+                "点顶栏「功能」图标查看全部技能 · 配置 LLM 后可自由对话"
+            },
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** 输入行骨架：左右 gutter（宽屏居中）+ 底部让位统一，内容由调用点给。 */
+@Composable
+private fun InputRow(
+    bottom: androidx.compose.ui.unit.Dp,
+    gutter: androidx.compose.ui.unit.Dp,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = gutter, end = gutter, top = 4.dp, bottom = bottom),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/**
+ * 圆角发送钮：40dp 主色实底圆 + 上行箭头（右向 chevron 逆时针转 90°）。
+ * 内容为空 / 思考中时整钮禁用（40% 透明度），不再用「…」文字占位——
+ * 状态变化发生在同一颗按钮上，位置零跳动。
+ */
+@Composable
+private fun SendButton(enabled: Boolean, onSend: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(
+                if (enabled) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.primary.copy(alpha = 0.4f)
+                },
+            )
+            .clickable(enabled = enabled) { onSend() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            MiuixIcons.ChevronForward,
+            contentDescription = "发送",
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(-90f),
+            tint = MiuixTheme.colorScheme.onPrimary,
+        )
     }
 }
 
@@ -976,10 +1225,11 @@ private fun SkillInvocationCard(
                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "技",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.primary,
+                    Icon(
+                        MiuixIcons.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = MiuixTheme.colorScheme.primary,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
