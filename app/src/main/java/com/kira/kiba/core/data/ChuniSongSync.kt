@@ -21,18 +21,30 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * 中二节奏曲库同步（对标 [SongDataSync]，但走水鱼 chunithmprober/music_data）。
+ * 中二节奏曲库同步（对标 [SongDataSync]）。
  *
- * 与舞萌不同：中二节奏没有 update.json 版本号，music_data 是一次性全量 JSON，
+ * ## 数据源：落雪 lxns（2026-12 起从水鱼切换）
+ * 主源改为落雪公共曲库 `GET /api/v0/chunithm/song/list?notes=true`（无需 token，约 1.4 MB）：
+ * - 覆盖 1484 首 vs 水鱼 1366 首，更新更及时（水鱼长期不更新新曲）；
+ * - 一次请求即带全量字段：标题 / 艺术家 / 流派(已中文化) / BPM / 版本编码 /
+ *   release_date / 每难度等级 / 定数(level_value) / 谱师(note_designer) /
+ *   物量细分(notes) / 谱面版本(version)，无需再靠水鱼兜底；
+ * - 曲目 id 与水鱼同源（标准曲 3..2895、World's End 8000+ 段完全一致），
+ *   故成绩同步 `songId*10+level_index` 的匹配口径不变。
+ *
+ * 旧主源水鱼 `chunithmprober/music_data` 已废弃；[ChuniNotesSync] 保留为兜底增强
+ * （本源已自带物量，正常情况下补不到东西，仅在落雪个别谱面缺数据时生效）。
+ *
+ * 与舞萌不同：中二节奏没有 update.json 版本号，全量 JSON 一次性拉取，
  * 故这里不做版本比较，直接「拉取 → 解析 → 入库」，版本字段复用 dataVersion 思路存最后同步时间。
  */
 object ChuniSongSync {
 
     private const val TAG = "ChuniSongSync"
 
-    /** 中二节奏全量歌曲数据（水鱼 chunithmprober/music_data）。 */
+    /** 中二节奏全量歌曲数据（落雪 lxns song/list，公共 API 无需 token）。 */
     private const val MUSIC_DATA_URL =
-        "https://www.diving-fish.com/api/chunithmprober/music_data"
+        "https://maimai.lxns.net/api/v0/chunithm/song/list?notes=true"
 
     /** 常规浏览器 UA：部分站点会拒绝 OkHttp 默认 UA（okhttp/x.y）。 */
     private const val UA =
@@ -45,7 +57,7 @@ object ChuniSongSync {
     /** 阶段：正在解析入库（Room 事务整体替换）。 */
     const val STAGE_IMPORT = 1
 
-    /** 阶段：正在用落雪 lxns 补齐谱面物量。 */
+    /** 阶段：正在用落雪 lxns 兜底补齐谱面物量（主源已是落雪，正常无新增）。 */
     const val STAGE_NOTES = 2
 
     sealed class SyncState {
@@ -78,7 +90,7 @@ object ChuniSongSync {
 
     fun isEmpty(): Boolean = SpUtil.getChuniDataVersion().isBlank()
 
-    /** 立即同步：下载 music_data → 解析入库 → 补落雪物量。重复调用由 [SyncState] 守门。 */
+    /** 立即同步：下载落雪曲库 → 解析入库 → 兜底补物量 → 重算 Rating。重复调用由 [SyncState] 守门。 */
     suspend fun forceSync(context: Context) {
         if (_state.value is SyncState.Syncing) return
         _state.value = SyncState.Syncing(STAGE_DOWNLOAD)
@@ -89,10 +101,10 @@ object ChuniSongSync {
                 val (songs, charts) = parseMusicData(json)
                 if (songs.isEmpty()) throw IllegalStateException("曲库数据为空或解析失败")
                 val dao = AppDataBase.getInstance().chuniSongWithChartDao()
-                // 谱面版本编码（当前 / 非当前版本的判定依据）只有落雪提供，水鱼 music_data 里没有。
-                // 全量替换会清空 chuni_chart，若此时落雪物量同步又失败，版本标记就全丢了 →
-                // Rating 滑回 best30 均值口径、Best 页「当前 TOP20」永远是 0.00。
-                // 故入库前先把上一轮的版本捞出来，随新数据一起写回去。
+                // 谱面版本编码（当前 / 非当前版本判定依据）由落雪主源直接解析写入 chart.version。
+                // 全量替换会清空 chuni_chart；若个别谱面落雪没给 version（chart.version<=0），
+                // 保留上一轮已打过的标记兜底，避免 Rating 滑回 best30 均值口径、
+                // Best 页「当前 TOP20」永远 0.00。正常谱面 version 来自新数据，不受影响。
                 val previousVersions = dao.getChartVersions()
                     .associate { ChuniRating.chartKey(it.songId, it.difficultyIndex) to it.version }
                 val chartsWithVersion = if (previousVersions.isEmpty()) {
@@ -112,8 +124,8 @@ object ChuniSongSync {
                 if (!ok) throw IllegalStateException("曲库入库失败")
                 val version = java.time.LocalDate.now().toString()
                 SpUtil.setChuniDataVersion(version)
-                // 落雪物量是**增强项**：水鱼约 1/3 谱面缺 combo，用它补齐满连击与
-                // 音符构成。失败不影响曲库同步本身（内部已吞掉异常）。
+                // 落雪兜底补物量：主源已自带 notes 全量字段，正常无需补；此处仅针对
+                // 落雪个别谱面缺数据时兜底（ChuniNotesSync 内部已吞异常，不影响同步）。
                 _state.value = SyncState.Syncing(STAGE_NOTES)
                 ChuniNotesSync.sync()
                 // 版本标记补齐后重算 Rating / 两个枠：成绩往往早于曲库入库，
@@ -131,9 +143,9 @@ object ChuniSongSync {
     }
 
     /**
-     * 流式下载 music_data 并上报字节进度。
+     * 流式下载落雪曲库 JSON 并上报字节进度。
      *
-     * 用 ByteArrayOutputStream 攒字符串（曲库约 1 MB）；gzip 场景下
+     * 用 ByteArrayOutputStream 攒字符串（曲库约 1.4 MB）；gzip 场景下
      * contentLength 为 -1，此时 [SyncState.Syncing.total] 传 -1，UI 退化成不定态进度条。
      */
     private suspend fun downloadMusicData(): String = withContext(Dispatchers.IO) {
@@ -162,62 +174,85 @@ object ChuniSongSync {
     }
 
     /**
-     * 解析 chunithmprober/music_data JSON 数组。
-     * 每个元素：id / title / ds[] / level[] / cids[] / charts[]{combo,charter} / basic_info{title,artist,genre,bpm,from}。
+     * 解析落雪 `song/list?notes=true` 响应。
      *
-     * **World's End 谱面**：标题形如 `[X]歌名`（X 为一个字/字母），等级为汉字（如 嘘/狂/止/！/？），
-     * 无定数（ds 0.0）。数据有两种形态：
-     * - 单条：level = ["嘘"]（真谱面在 BASIC 位）；
-     * - 六条：level = ["-","-","-","-","-","狂"]（前五位为 "-" 占位，真谱面在末位）。
-     * 统一处理：跳过 "-" 占位，World's End 谱面全部归入 [ChuniDiffType.WORLD_END] 难度位。
+     * 顶层：songs[] / versions[]（{id,title,version}，version 数字→版本名）/ genres[]。
+     * 每首歌：id / title / artist / genre(已中文) / bpm / version(数字) / release_date / difficulties[]。
+     * 每难度：difficulty(0..4 标准, 5=World's End) / level / level_value(定数) /
+     *   note_designer(谱师) / version / kanji(WE 汉字等级) / notes{total,tap,hold,slide,air,flick}。
+     *
+     * 映射要点（对齐水鱼旧口径，保证成绩 / Rating 不回归）：
+     * - `from`（版本名）：versions 里 version 数字 → title，如 24500 → "CHUNITHM X-VERSE-X"；
+     * - `combo`（满连击）= notes.total（落雪物量口径与水鱼 combo 100% 一致）；
+     * - `ds` = level_value；`charter` = note_designer；谱面 version 直接写入供 Rating 分池；
+     * - World's End：difficulty=5，等级取 `kanji`（水鱼是标题前缀汉字，落雪独立成字段），
+     *   无定数（level_value=0，官方本就没有），归入 [ChuniDiffType.WORLD_END]。
      */
     private fun parseMusicData(json: String): Pair<List<ChuniSongEntity>, List<ChuniChartEntity>> {
-        val root = JsonParser.parseString(json)
-        val array = if (root is JsonArray) root else JsonArray()
+        val root = runCatching { JsonParser.parseString(json) }.getOrNull()
+        val obj = root?.takeIf { it.isJsonObject }?.asJsonObject ?: return emptyList<ChuniSongEntity>() to emptyList()
+
+        // version 数字 → 版本名（用于 song.from，详情页「版本」字段）
+        val versionNames = HashMap<Int, String>()
+        obj.getAsJsonArray("versions")?.forEach { el ->
+            if (el is JsonObject) {
+                val code = el.get("version")?.takeIf { !it.isJsonNull }?.asInt
+                val title = el.get("title")?.takeIf { !it.isJsonNull }?.asString
+                if (code != null && title != null) versionNames[code] = title
+            }
+        }
+
+        val array = obj.getAsJsonArray("songs") ?: return emptyList<ChuniSongEntity>() to emptyList()
         val songs = mutableListOf<ChuniSongEntity>()
         val charts = mutableListOf<ChuniChartEntity>()
-        val normalLevel = Regex("^\\d+\\+?$")
+        val worldEnd = ChuniDiffType.WORLD_END.ordinal
+
         for (elem in array) {
             if (elem !is JsonObject) continue
             val id = elem.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: continue
-            val basic = elem.getAsJsonObject("basic_info") ?: continue
-            val title = basic.get("title")?.takeIf { !it.isJsonNull }?.asString ?: continue
-            val artist = basic.get("artist")?.takeIf { !it.isJsonNull }?.asString ?: ""
-            val genre = basic.get("genre")?.takeIf { !it.isJsonNull }?.asString ?: ""
-            val bpm = basic.get("bpm")?.takeIf { !it.isJsonNull }?.asInt ?: 0
-            val from = basic.get("from")?.takeIf { !it.isJsonNull }?.asString ?: ""
+            val title = elem.get("title")?.takeIf { !it.isJsonNull }?.asString ?: continue
+            val artist = elem.get("artist")?.takeIf { !it.isJsonNull }?.asString ?: ""
+            val genre = elem.get("genre")?.takeIf { !it.isJsonNull }?.asString ?: ""
+            val bpm = elem.get("bpm")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+            val versionCode = elem.get("version")?.takeIf { !it.isJsonNull }?.asInt ?: 0
+            val from = versionNames[versionCode] ?: ""
             songs.add(
                 ChuniSongEntity(
                     id = id, title = title, titleKana = "",
                     artist = artist, imageUrl = "", genre = genre, bpm = bpm, from = from,
                 )
             )
-            val dsArr = elem.getAsJsonArray("ds")
-            val levelArr = elem.getAsJsonArray("level")
-            val chartsArr = elem.getAsJsonArray("charts")
-            val levels = levelArr?.mapNotNull { it.takeIf { v -> !v.isJsonNull }?.asString } ?: emptyList()
-            // World's End 判定：存在非数字、非 "-" 占位的等级（如 嘘/狂/止/！/？）
-            val isWorldsEnd = levels.any { it.isNotBlank() && it != "-" && !normalLevel.matches(it) }
-            val count = minOf(dsArr?.size() ?: 0, levelArr?.size() ?: 0, chartsArr?.size() ?: 0)
-            for (i in 0 until count) {
-                val ds = dsArr!![i].takeIf { !it.isJsonNull }?.asDouble ?: 0.0
-                val level = levelArr!![i].takeIf { !it.isJsonNull }?.asString ?: ""
-                // "-" 为无谱面占位（World's End 六条形态的前五位），跳过
-                if (level.isBlank() || level == "-") continue
-                val chartObj = chartsArr!![i].takeIf { it is JsonObject } as? JsonObject
-                val combo = chartObj?.get("combo")?.takeIf { !it.isJsonNull }?.asInt ?: 0
-                val charter = chartObj?.get("charter")?.takeIf { !it.isJsonNull }?.asString ?: ""
-                val diffIndex = if (isWorldsEnd) ChuniDiffType.WORLD_END.ordinal else i
+
+            elem.getAsJsonArray("difficulties")?.forEach { dElem ->
+                if (dElem !is JsonObject) return@forEach
+                val diffIdx = dElem.get("difficulty")?.takeIf { !it.isJsonNull }?.asInt ?: return@forEach
+                if (diffIdx !in 0..worldEnd) return@forEach
+                val isWorldsEnd = diffIdx == worldEnd
+                // World's End 的 level 是 "0"，汉字等级在 kanji 字段（如 止/戻/改）
+                val normalLevel = dElem.get("level")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                val kanji = dElem.get("kanji")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                val level = if (isWorldsEnd) kanji.ifBlank { normalLevel } else normalLevel
+                val ds = dElem.get("level_value")?.takeIf { !it.isJsonNull }?.asDouble ?: 0.0
+                val charter = dElem.get("note_designer")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                val chartVersion = dElem.get("version")?.takeIf { !it.isJsonNull }?.asInt ?: versionCode
+                val notes = dElem.getAsJsonObject("notes")
+                val total = notes?.get("total")?.takeIf { !it.isJsonNull }?.asInt ?: 0
                 charts.add(
                     ChuniChartEntity(
                         songId = id,
-                        difficultyIndex = diffIndex,
-                        difficulty = ChuniDiffType.fromIndex(diffIndex).label,
+                        difficultyIndex = diffIdx,
+                        difficulty = ChuniDiffType.fromIndex(diffIdx).label,
                         level = level,
                         levelLabel = null,
                         ds = ds,
                         charter = charter,
-                        combo = combo,
+                        combo = total,
+                        notesTap = notes?.get("tap")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                        notesHold = notes?.get("hold")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                        notesSlide = notes?.get("slide")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                        notesAir = notes?.get("air")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                        notesFlick = notes?.get("flick")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                        version = chartVersion,
                     )
                 )
             }

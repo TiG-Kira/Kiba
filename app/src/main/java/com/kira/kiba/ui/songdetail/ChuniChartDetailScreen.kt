@@ -71,11 +71,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - 谱面头 hero：难度色渐变底 + 大定数 + 难度 chip + 歌名/艺术家 + 发丝线 +
  *   「谱师 / 谱面满连击」LabeledValue（复用舞萌主视觉语言）；
  * - 我的成绩（若有）：分数（0–1010000）大字 + FC 徽章 + 分数进度条 + 双 stat tile；
- * - notes 构成：堆叠条 + 图例（落雪 lxns 补齐才有），与舞萌 NotesCard 同一视觉；
+ * - notes 构成：堆叠条 + 图例（落雪曲库自带物量细分），与舞萌 NotesCard 同一视觉；
  * - 谱面信息：InfoTile 网格。
  *
  * 注意：「谱面满连击」是谱面物量（所有人一样），不是玩家自己的连击 —— 中二体系不记录
- * 玩家单次连击；水鱼曲库约 1/3 谱面缺 combo（ULTIMA 达 83%），显示「暂缺」而非 0。
+ * 玩家单次连击；主源切落雪后谱面普遍带物量，个别谱面缺 combo 时显示「暂缺」而非 0。
  * 中二无 BREAK 扣分机制、无 Rating 档位表、不支持分享，故不展示舞萌对应区块。
  */
 @OptIn(ExperimentalLayoutApi::class)

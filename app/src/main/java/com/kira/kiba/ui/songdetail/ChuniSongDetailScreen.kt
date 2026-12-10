@@ -148,7 +148,7 @@ fun ChuniSongDetailScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "song id $songId · 数据来源：水鱼曲库（diving-fish）",
+                    text = "song id $songId · 数据来源：落雪曲库（lxns）",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier

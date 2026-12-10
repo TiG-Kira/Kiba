@@ -67,7 +67,7 @@ import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedRectangle
 import com.kira.kiba.ui.material.liquid.LiquidBarHighlight
 import com.kira.kiba.ui.material.liquid.LiquidBarShadow
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
@@ -297,29 +297,6 @@ fun PlayerSheetOverlay(
     // 材质/描边按主题记忆（与迷你条同口径：对象身份变化会把玻璃拖进重录）
     val sheetMaterial = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
     val sheetStroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
-    // 液态玻璃卡片的形体 / 效果 lambda 一律 remember：kyant drawBackdrop 的节点元素
-    // 按 lambda 身份判等，每次重组新建会触发整套取景重录（滚动细抖，见 LiquidGlassPill）。
-    // 卡片本体是动态圆角（胶囊→设备圆角），但玻璃质感只需贴近形体；落位后玻璃层
-    // 整体撤掉，用固定 Capsule 不会在终态残留描边。
-    val liquidCardShape: () -> androidx.compose.ui.graphics.Shape = remember { { Capsule() } }
-    val liquidCardEffects: BackdropEffectScope.() -> Unit = remember { { liquidBarEffects() } }
-    val liquidCardHighlight = remember { { LiquidBarHighlight } }
-    val liquidCardShadow = remember { { LiquidBarShadow } }
-    // 液态卡片的表面色：跟随主题（亮/暗），与液态迷你条同口径——拉伸期透出的是
-    // 底层主屏内容经 vibrancy+blur+lens 的质感，而不是一层不透明纯白。
-    val liquidCardSurfaceTint = remember(isDark) {
-        if (isDark) Color(0xFF121212).copy(alpha = 0.40f) else Color(0xFFFAFAFA).copy(alpha = 0.40f)
-    }
-    val liquidCardOnDraw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit =
-        remember(liquidCardSurfaceTint) { { drawRect(liquidCardSurfaceTint) } }
-    // 完全落位（展开动画收尾、非拖拽）即撤掉玻璃框体：glassPanel 的描边 / 边缘光 /
-    // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「框体边」。
-    // 撤除时机取动画完全结束（progress>=0.999 且无拖拽快照），落位瞬间内容 alpha 已到
-    // 1、黑底座已画实，玻璃层直接移除无视觉跳变；derivedStateOf 只在跨阈值时重组，
-    // 拖拽 / 动画逐帧不会触发。收起后 composed=false 整体卸载，重开时自然恢复玻璃。
-    val sheetFullyOpen = remember {
-        derivedStateOf { state.progress.value >= 0.999f && !state.dragging && state.dragValue <= 0.0001f }
-    }
 
     // 设备屏幕圆角（API 31+ 系统回报；拿不到时回落卡片基准 24dp）。
     // 卡片圆角随生长进度从底栏圆角 24dp 平滑过渡到设备圆角——落位时四角贴合
@@ -339,6 +316,40 @@ fun PlayerSheetOverlay(
             0
         }
         if (radiusPx > 0) (radiusPx / view.resources.displayMetrics.density).dp else 24.dp
+    }
+
+    // 液态玻璃卡片的形体 / 效果 lambda 一律 remember：kyant drawBackdrop 的节点元素
+    // 按 lambda 身份判等，每次重组新建会触发整套取景重录（滚动细抖，见 LiquidGlassPill）。
+    // 玻璃层圆角必须与卡片本体同源——始终跟随设备圆角，绝不能写死固定值：
+    //  - 原用 Capsule()：圆角恒为 min(宽,高)/2，展开后卡片接近全屏 → 被裁成「巨大椭圆」、
+    //    左右露灰底（仅液态档可见；miuix 档用固定 GlassShape 故无此问题）。
+    //  - 与外层 graphicsLayer 同口径做 lerp(迷你条胶囊圆角 → deviceCornerDp)：起跳吻合
+    //    迷你条、展开全程不成椭圆，终态 p=1 严格贴合设备物理圆角（用户明确要求跟随）。
+    //  - 用 kyant RoundedRectangle 而非 Compose RoundedCornerShape：透镜 shader 要从形状取角半径。
+    val liquidCardShape: () -> androidx.compose.ui.graphics.Shape = remember {
+        {
+            val p = state.effectiveProgress.coerceIn(0f, 1f)
+            val miniCorner = with(density) { (state.barHeightPx / 2f).toDp() }.coerceAtLeast(24.dp)
+            RoundedRectangle(lerp(miniCorner, deviceCornerDp, p))
+        }
+    }
+    val liquidCardEffects: BackdropEffectScope.() -> Unit = remember { { liquidBarEffects() } }
+    val liquidCardHighlight = remember { { LiquidBarHighlight } }
+    val liquidCardShadow = remember { { LiquidBarShadow } }
+    // 液态卡片的表面色：跟随主题（亮/暗），与液态迷你条同口径——拉伸期透出的是
+    // 底层主屏内容经 vibrancy+blur+lens 的质感，而不是一层不透明纯白。
+    val liquidCardSurfaceTint = remember(isDark) {
+        if (isDark) Color(0xFF121212).copy(alpha = 0.40f) else Color(0xFFFAFAFA).copy(alpha = 0.40f)
+    }
+    val liquidCardOnDraw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit =
+        remember(liquidCardSurfaceTint) { { drawRect(liquidCardSurfaceTint) } }
+    // 完全落位（展开动画收尾、非拖拽）即撤掉玻璃框体：glassPanel 的描边 / 边缘光 /
+    // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「框体边」。
+    // 撤除时机取动画完全结束（progress>=0.999 且无拖拽快照），落位瞬间内容 alpha 已到
+    // 1、黑底座已画实，玻璃层直接移除无视觉跳变；derivedStateOf 只在跨阈值时重组，
+    // 拖拽 / 动画逐帧不会触发。收起后 composed=false 整体卸载，重开时自然恢复玻璃。
+    val sheetFullyOpen = remember {
+        derivedStateOf { state.progress.value >= 0.999f && !state.dragging && state.dragValue <= 0.0001f }
     }
 
     Box(
