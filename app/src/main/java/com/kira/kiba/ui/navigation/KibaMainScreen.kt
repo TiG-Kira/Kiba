@@ -1375,6 +1375,12 @@ fun KibaMainScreen() {
                       } else {
                           null
                       },
+                  // 状态栏栈顶闸门必须在这里也 provide：本函数由「顶栏槽」的 AnimatedContent
+                  // 组合（2632），不在页面内容层那个 provide（2822）的作用域内——此前顶栏读到
+                  // 的恒是默认 { true }，退场旧页 effect 重启后按封面白字覆盖顶层兜底的主题
+                  // 默认色（歌曲详情返回曲库后状态栏卡白字）。用 topPage（本槽 target）实时
+                  // 比对当前栈顶：退场旧页失权放弃写入，入场新页正常按封面写。
+                  LocalPageIsTop provides { topPage == (subStack.lastOrNull() ?: selectedTab) },
               ) {
                   // ExtPage 顶栏可见性由插件按 route 写入（core-host 双亲委派共享同一 State）：
                   // 游玩页请求全屏沉浸 → false → 置空顶栏；其余页 true → 走正常可折叠顶栏。
