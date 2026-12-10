@@ -311,11 +311,12 @@ fun PlayerSheetOverlay(
                 state.screenW = it.width.toFloat()
             },
     ) {
-        // 面板外露背景：随进度暗化，点击收起
+        // 面板外露背景：随进度压暗聚焦（配合材质本色底板收轻到 0.32，避免
+        // 展开过程整体过暗），点击收起
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = (state.effectiveProgress * 0.45f).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = (state.effectiveProgress * 0.32f).coerceIn(0f, 1f) }
                 .background(Color.Black)
                 .pointerInput(Unit) {
                     detectTapGestures { state.collapse() }
@@ -387,10 +388,11 @@ fun PlayerSheetOverlay(
                         Modifier
                     },
                 )
-                // 卡片底：回到固定 0.25 通透黑底（原逻辑）。真迷你条已在 sheet 组合
-                // 瞬间隐藏（见 KibaMainScreen），不会再透出「第二个控件」露馅，因此无需
-                // 在起跳时把底快速收成黑色主题色——保留玻璃的通透观感与跟手变化方式。
-                .background(Color.Black.copy(alpha = 0.25f))
+                // 卡片底：材质本色（主题背景色），不再压 25% 黑 —— 展开过程底板
+                // 保持玻璃材质的通透本色，逐步过渡给播放页（黑底座由内容层
+                // drawBehind 延后渐入承担）。真迷你条已在 sheet 组合瞬间隐藏
+                //（见 KibaMainScreen），不会透出「第二个控件」。
+                .background(MiuixTheme.colorScheme.background)
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { state.dragBy(it) },
@@ -401,12 +403,14 @@ fun PlayerSheetOverlay(
             // 越出卡片的部分被卡片裁掉——封面天然骑在卡片上部（AM 同款）。
             // 内容透明度：行程前段交给下方迷你条内容镜像（播放栏承接），中段起
             // 才渐入接管（late-fade，避免播放页大封面在早期叠在迷你条上穿帮）；
-            // 黑色底座同步变实——播放页模糊背景图加载失败时，落位仍是纯黑底
-            //（drawBehind 在 draw 相位读快照，逐帧更新零重组）。
+            // 黑色底座同步变实 —— 但**延后起坡**（前 45% 行程保持材质本色，
+            // 后 55% 才过渡到播放页黑底），展开过程底色从玻璃本色平滑渐暗，
+            // 落位仍是纯黑（播放页模糊背景图加载失败时兜底）。
             Box(
                 Modifier
                     .drawBehind {
-                        drawRect(Color.Black.copy(alpha = state.effectiveProgress.coerceIn(0f, 1f)))
+                        val p = state.effectiveProgress.coerceIn(0f, 1f)
+                        drawRect(Color.Black.copy(alpha = ((p - 0.45f) / 0.55f).coerceIn(0f, 1f)))
                     }
                     .graphicsLayer {
                         val p = state.effectiveProgress.coerceIn(0f, 1f)
