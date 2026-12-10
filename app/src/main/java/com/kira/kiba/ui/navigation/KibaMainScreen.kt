@@ -979,7 +979,18 @@ fun KibaMainScreen() {
         }
         c as? android.app.Activity
     }
-    val themeIsDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    // 明暗判定必须与 KibaTheme 的 colorSchemeMode 同源。此前读
+    // `colorScheme.background.luminance()`：该 token 在浅色主题下也可能是深色底，
+    // 会误判为暗 → 状态栏恒白字、切换亮暗主题也不变（混搭自定义标题栏后暴露）。
+    // 改回主题模式源头：Light 恒亮 / Dark 恒暗 / System 跟随系统，与 KibaTheme
+    // 的 ColorSchemeMode.Light/Dark/System 完全一致（dynamicColor 只换配色不改明暗）。
+    val themeMode by KibaState.themeMode.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val themeIsDark = when (themeMode) {
+        KibaState.ThemeMode.Light -> false
+        KibaState.ThemeMode.Dark -> true
+        KibaState.ThemeMode.System -> systemDark
+    }
     LaunchedEffect(statusActivity, themeIsDark, subStack, selectedTab) {
         val window = statusActivity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =

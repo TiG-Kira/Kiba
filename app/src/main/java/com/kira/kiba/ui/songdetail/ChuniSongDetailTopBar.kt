@@ -183,6 +183,9 @@ fun ChuniSongDetailTopBarSlot(
             } else {
                 LocalGlassTopAppBarBackdrop.current
             },
+            // band 渐进模糊取景源独立于按钮材质：混搭「标题栏柔光 + 按钮液态」下
+            // backdrop=null，若 band 复用它会退化成只剩渐隐。
+            bandBackdrop = LocalGlassTopAppBarBackdrop.current.takeIf { !liquidSkin },
                 progressiveBlur = !liquidSkin,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
             scrollBehavior = scrollBehavior,

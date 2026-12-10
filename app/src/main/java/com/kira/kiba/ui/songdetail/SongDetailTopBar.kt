@@ -336,8 +336,12 @@ private fun SongDetailTopBarContent(
             // 与设备评分（KibaMainScreen 已对 SongPlayer 页无条件提供取景层），
             // 即使液态皮肤在（面板态 soft band 画在液态皮肤之上接管底板）。
             // 面板关闭时 null → band 与按钮共用 backdrop，行为与改动前完全一致。
-            bandBackdrop = if (programCollapsed) LocalGlassTopAppBarBackdrop.current else null,
-                progressiveBlur = !liquidSkin,
+            // band 渐进模糊取景源独立于按钮材质：渐进模糊属于 band，不能被
+            // 「液态按钮 → backdrop=null」连累（混搭「标题栏柔光 + 按钮液态」下
+            // 渐进模糊会退化成只剩渐隐）。标题栏柔光（!liquidSkin，需渐进模糊）
+            // 或播放面板态（强制柔光 band）都要给 band 独立取景源。
+            bandBackdrop = LocalGlassTopAppBarBackdrop.current.takeIf { programCollapsed || !liquidSkin },
+            progressiveBlur = !liquidSkin,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
             scrollBehavior = scrollBehavior,
             bandBrush = if (liquidSkin && !programCollapsed) {

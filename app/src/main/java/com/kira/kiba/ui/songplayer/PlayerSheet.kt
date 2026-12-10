@@ -387,14 +387,10 @@ fun PlayerSheetOverlay(
                         Modifier
                     },
                 )
-                // 卡片底：起跳时与迷你条同款通透（0.25f），随展开快速变实——
-                // 不能让背后歌曲列表透过半透明卡片清晰可见（否则一眼看出是「盖了张
-                // 玻璃卡片」而非「迷你条本身长成播放页」，用户实证「玻璃底板揭露
-                // 动画不是迷你控件接手」）。前 30% 行程就把底收实，之后维持。
-                .drawBehind {
-                    val p = state.effectiveProgress.coerceIn(0f, 1f)
-                    drawRect(Color.Black.copy(alpha = 0.25f + 0.75f * (p / 0.3f).coerceAtMost(1f)))
-                }
+                // 卡片底：回到固定 0.25 通透黑底（原逻辑）。真迷你条已在 sheet 组合
+                // 瞬间隐藏（见 KibaMainScreen），不会再透出「第二个控件」露馅，因此无需
+                // 在起跳时把底快速收成黑色主题色——保留玻璃的通透观感与跟手变化方式。
+                .background(Color.Black.copy(alpha = 0.25f))
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { state.dragBy(it) },
