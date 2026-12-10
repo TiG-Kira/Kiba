@@ -321,9 +321,13 @@ private fun SongDetailTopBarContent(
             titleColor = controlColor,
             largeTitleColor = controlColor,
             subtitleColor = controlColor.copy(alpha = 0.72f),
-            // 按钮材质链：完全按用户设定（真·高级材质关闭时为 null → 裸图标；
-            // 液态玻璃下 liquidSkin 时为 null → 液态按钮走 LocalInLiquidTopBar）。
-            backdrop = if (liquidSkin || !LocalAdvancedMaterialEnabled.current) {
+            // 按钮材质链：按「标题栏按钮」区域材质（松绑顶栏本体）——液态圆钮走
+            // LocalInLiquidTopBar 不依赖此链，传 null；柔光按钮需 glass backdrop 取景，
+            // 否则变实底白按钮。真·高级材质关闭时统一 null → 裸图标（与改动前一致）。
+            backdrop = if (
+                LocalTopBarActionMaterial.current == MaterialFamily.LIQUID ||
+                !LocalAdvancedMaterialEnabled.current
+            ) {
                 null
             } else {
                 LocalGlassTopAppBarBackdrop.current

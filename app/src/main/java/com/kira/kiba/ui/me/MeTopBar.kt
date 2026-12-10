@@ -244,7 +244,13 @@ fun MeTopBarSlot(
                 titleColor = onSurface,
                 largeTitleColor = onSurface,
                 subtitleColor = onSurface.copy(alpha = 0.72f),
-                backdrop = if (liquidSkin) null else LocalGlassTopAppBarBackdrop.current,
+                // 按「标题栏按钮」区域材质：液态圆钮传 null；柔光按钮需 glass
+                // backdrop 取景，否则实底白（松绑顶栏本体 liquidSkin）。
+                backdrop = if (LocalTopBarActionMaterial.current == MaterialFamily.LIQUID) {
+                    null
+                } else {
+                    LocalGlassTopAppBarBackdrop.current
+                },
                 progressiveBlur = !liquidSkin,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
                 scrollBehavior = scrollBehavior,

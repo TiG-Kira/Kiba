@@ -358,11 +358,15 @@ fun PlayerSheetOverlay(
                     }
                 }
                 .graphicsLayer {
-                    // 圆角随生长进度从底栏圆角 24dp 过渡到设备屏幕圆角（draw/layer
-                    // 相位逐帧更新，不重组）；收起动画反向自动回到 24dp。
-                    shape = RoundedCornerShape(
-                        lerp(24.dp, deviceCornerDp, state.effectiveProgress.coerceIn(0f, 1f)),
-                    )
+                    // 圆角起跳值 = 迷你条**胶囊圆角**（实测高度一半：柔光 58dp→29dp、
+                    // 液态 64dp→32dp），必须逐像素吻合——写死 24dp 会让起跳瞬间卡片
+                    // 四角比迷你条方一圈，「一圈方角一下露馅」（用户实证）。随展开
+                    // 过渡到设备屏幕物理圆角，收起动画反向自动回到胶囊。
+                    // draw/layer 相位逐帧读快照更新，零重组。
+                    val p = state.effectiveProgress.coerceIn(0f, 1f)
+                    val miniCorner = with(density) { (state.barHeightPx / 2f).toDp() }
+                        .coerceAtLeast(24.dp)
+                    shape = RoundedCornerShape(lerp(miniCorner, deviceCornerDp, p))
                     clip = true
                 }
                 // 液态玻璃卡片：与迷你条完全同款材质（layerBackdrop 模糊 + 折射着色器
@@ -383,7 +387,14 @@ fun PlayerSheetOverlay(
                         Modifier
                     },
                 )
-                .background(Color.Black.copy(alpha = 0.25f))
+                // 卡片底：起跳时与迷你条同款通透（0.25f），随展开快速变实——
+                // 不能让背后歌曲列表透过半透明卡片清晰可见（否则一眼看出是「盖了张
+                // 玻璃卡片」而非「迷你条本身长成播放页」，用户实证「玻璃底板揭露
+                // 动画不是迷你控件接手」）。前 30% 行程就把底收实，之后维持。
+                .drawBehind {
+                    val p = state.effectiveProgress.coerceIn(0f, 1f)
+                    drawRect(Color.Black.copy(alpha = 0.25f + 0.75f * (p / 0.3f).coerceAtMost(1f)))
+                }
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { state.dragBy(it) },

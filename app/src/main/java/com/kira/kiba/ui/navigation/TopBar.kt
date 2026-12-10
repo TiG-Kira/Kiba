@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
+import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LiquidIconButton
@@ -112,24 +114,32 @@ fun KibaTopBar(
     minExpansionPx: Int = 0,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    if (useLiquidBar()) {
+    // 顶栏本体材质（标题栏和对话框区域）：决定骨架是否走液态皮肤。
+    val liquidBar = useLiquidBar()
+    // 按钮材质（标题栏按钮区域）：独立于顶栏本体——松绑「按钮被标题栏绑死」。
+    // 需要在两条骨架分支之外单独算出，混搭下「顶栏柔光 + 按钮液态」才不会漏。
+    val liquidButtonMaterial =
+        LocalTopBarActionMaterial.current == MaterialFamily.LIQUID &&
+            LocalAdvancedMaterialEnabled.current &&
+            LocalLiquidBackdrop.current != null
+    // 按钮材质与 miuix 骨架的 `isContentScrolled` **同源**（contentOffset < 0）：
+    // 内容没滚到顶栏下时按钮是裸图标，滚离原位即换成液态圆钮。
+    //
+    // 不能用 collapsedFraction：它的分母 heightOffsetLimit 是 TopAppBarState 的普通字段
+    // （非 snapshot state），封面详情页的 limit 远大于列表页。从详情页返回时 limit 变小
+    // 却不会广播失效，restoreTopBar 的同值补写也救不回来，这个 derivedStateOf 会永久
+    // 卡在 false —— 表现成「返回后上一级按钮变回 miuix-glass 圆底」（用户实证）。
+    // BlurTopAppBar 内部用 heightOffsetLimitVersion 修了自己的 smallTitleVisible，
+    // 但那枚计数器是它的局部变量，外部读不到；contentOffset 是 snapshot state，
+    // 页面切换恢复时一定触发重算，与骨架的 floating / 按钮底板严格同步。
+    val liquidButtons by remember(scrollBehavior, liquidButtonMaterial) {
+        derivedStateOf { liquidButtonMaterial && scrollBehavior.state.contentOffset < 0f }
+    }
+    if (liquidBar) {
         // 液态：miuix-glass 骨架（折叠逻辑 / 大标题左对齐 / 小标题居中 / 按钮槽）+
         // 液态皮肤（折叠时整块玻璃包住状态栏与标题栏、底部 28dp 圆角）+ 液态圆钮。
         // 骨架的 backdrop 传 null：miuix 自己的玻璃与按钮材质不渲染，band 笔刷透明化，
         // 内容之下只剩液态皮肤；KibaActionButton 经 LocalInLiquidTopBar 渲染为液态圆钮。
-        // 按钮材质与 miuix 骨架的 `isContentScrolled` **同源**（contentOffset < 0）：
-        // 内容没滚到顶栏下时按钮是裸图标，滚离原位即换成液态圆钮。
-        //
-        // 不能用 collapsedFraction：它的分母 heightOffsetLimit 是 TopAppBarState 的普通字段
-        // （非 snapshot state），封面详情页的 limit 远大于列表页。从详情页返回时 limit 变小
-        // 却不会广播失效，restoreTopBar 的同值补写也救不回来，这个 derivedStateOf 会永久
-        // 卡在 false —— 表现成「返回后上一级按钮变回 miuix-glass 圆底」（用户实证）。
-        // BlurTopAppBar 内部用 heightOffsetLimitVersion 修了自己的 smallTitleVisible，
-        // 但那枚计数器是它的局部变量，外部读不到；contentOffset 是 snapshot state，
-        // 页面切换恢复时一定触发重算，与骨架的 floating / 按钮底板严格同步。
-        val liquidButtons by remember(scrollBehavior) {
-            derivedStateOf { scrollBehavior.state.contentOffset < 0f }
-        }
         Box(modifier.fillMaxWidth()) {
             LiquidTopBarSkin(
                 backdrop = LocalLiquidBackdrop.current,
@@ -142,7 +152,10 @@ fun KibaTopBar(
                     largeTitle = largeTitle,
                     subtitle = subtitle,
                     smallSubtitle = collapsedSubtitle,
-                    backdrop = null,
+                    // 混搭「顶栏液态 + 按钮柔光」：按钮走柔光玻璃（需 glass backdrop 取景），
+                    // 否则实底白按钮。band 靠透明 bandBrush + LiquidTopBarSkin 遮住，不渲染。
+                    // 按钮液态时保持 null——液态圆钮采样 LocalLiquidBackdrop，不依赖此链。
+                    backdrop = if (liquidButtons) null else LocalGlassTopAppBarBackdrop.current,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = navigationIcon,
                     largeTitleTrailing = titleTrailing,
@@ -155,21 +168,27 @@ fun KibaTopBar(
             }
         }
     } else {
-        GlassTopAppBar(
-            title = title,
-            largeTitle = largeTitle,
-            subtitle = subtitle,
-            smallSubtitle = collapsedSubtitle,
-            modifier = modifier,
-            backdrop = LocalGlassTopAppBarBackdrop.current,
-            progressiveBlur = true,
-            visualContentOffset = { scrollBehavior.state.visualContentOffset },
-            scrollBehavior = scrollBehavior,
-            navigationIcon = navigationIcon,
-            largeTitleTrailing = titleTrailing,
-            actions = actions,
-            minExpansionPx = minExpansionPx,
-        )
+        // 柔光骨架下按钮仍按「标题栏按钮」区域材质分派：混搭「顶栏柔光 + 按钮液态」时
+        // liquidButtons 仍可为 true → KibaActionButton 渲染液态圆钮（采样 LocalLiquidBackdrop，
+        // 与骨架的 miuix backdrop 是两套取景链，可并存）。真·高级材质关闭时
+        // liquidButtonMaterial 必为 false，行为与改动前完全一致。
+        CompositionLocalProvider(LocalInLiquidTopBar provides liquidButtons) {
+            GlassTopAppBar(
+                title = title,
+                largeTitle = largeTitle,
+                subtitle = subtitle,
+                smallSubtitle = collapsedSubtitle,
+                modifier = modifier,
+                backdrop = LocalGlassTopAppBarBackdrop.current,
+                progressiveBlur = true,
+                visualContentOffset = { scrollBehavior.state.visualContentOffset },
+                scrollBehavior = scrollBehavior,
+                navigationIcon = navigationIcon,
+                largeTitleTrailing = titleTrailing,
+                actions = actions,
+                minExpansionPx = minExpansionPx,
+            )
+        }
     }
 }
 

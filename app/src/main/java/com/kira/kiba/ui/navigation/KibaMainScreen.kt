@@ -1915,6 +1915,14 @@ fun KibaMainScreen() {
                                       // 否则它随整栈沉走、与生长中的卡片脱节露馅。
                                       // draw 相位位移，逐帧零重组。
                                       playerSheet.effectiveProgress.coerceIn(0f, 1f) * bottomStackPx
+                                  // sheet 一组合，真迷你条**立即**隐藏，把视觉整个交给从
+                                  // 它原位长出、逐像素同构的卡片内镜像（NowPlayingBarContent）。
+                                  // 不能用 1-p 渐隐：起跳前段真身与镜像同时半亮，液态玻璃很透
+                                  // 会直接透出底下这个真迷你条的封面/文字/播放键 → 重影露馅
+                                  //（用户实证「液态太透看到原本控件」「玻璃底板揭露不是迷你
+                                  // 控件接手」）。瞬时隐藏靠「卡片原位罩住 + 镜像逐像素同构」
+                                  // 保证无缝；收起卸载瞬间镜像与真身同构交接，同样无跳变。
+                                  alpha = if (playerSheet.composed) 0f else 1f
                               },
                       ) {
                       // 「正在播放」悬浮底栏：曲目页 / 听页。放在 bottomBar 槽（取景层子树外）
