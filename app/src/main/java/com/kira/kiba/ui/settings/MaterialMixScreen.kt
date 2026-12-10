@@ -123,7 +123,7 @@ fun MaterialMixScreen(
                     zoneSpinner(
                         title = "导航栏",
                         summary = "含迷你条状态卡与收窄态控件 · ${mix.navBar.summary}",
-                        icon = MiuixIcons.AutoDashboard,
+                        icon = MiuixIcons.Tune,
                         tint = KibaIconTint.ORANGE,
                         current = mix.navBar,
                         onPick = {

@@ -287,17 +287,19 @@ fun PlayerSheetOverlay(
     // 屏幕物理圆角，上滑过程不再出现「小圆角卡片突然扩满圆角屏幕」的突兀切换。
     val view = LocalView.current
     val deviceCornerDp = remember {
-        val radiusPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // radius 是 Int px：显式按 Int 兜底（混入 Float 会把类型推成
+        // Number & Comparable<*> 星投影，后续除法报错）
+        val radiusPx: Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             listOf(
                 android.view.RoundedCorner.POSITION_TOP_LEFT,
                 android.view.RoundedCorner.POSITION_TOP_RIGHT,
                 android.view.RoundedCorner.POSITION_BOTTOM_LEFT,
                 android.view.RoundedCorner.POSITION_BOTTOM_RIGHT,
-            ).mapNotNull { view.rootWindowInsets?.getRoundedCorner(it)?.radius }.minOrNull() ?: 0f
+            ).mapNotNull { view.rootWindowInsets?.getRoundedCorner(it)?.radius }.minOrNull() ?: 0
         } else {
-            0f
+            0
         }
-        if (radiusPx > 0f) (radiusPx / view.resources.displayMetrics.density).dp else 24.dp
+        if (radiusPx > 0) (radiusPx / view.resources.displayMetrics.density).dp else 24.dp
     }
 
     Box(

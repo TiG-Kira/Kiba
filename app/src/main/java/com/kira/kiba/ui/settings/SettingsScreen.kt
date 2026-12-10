@@ -287,7 +287,7 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = "配置混搭材质",
                             summary = "标题栏和对话框 / 标题栏按钮 / 导航栏 各选一种材质",
-                            startAction = { PrefIcon(MiuixIcons.AutoDashboard, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
+                            startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                             onClick = onOpenMaterialMix,
                         )
                     }
