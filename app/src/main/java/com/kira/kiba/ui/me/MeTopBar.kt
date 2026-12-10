@@ -204,9 +204,9 @@ fun MeTopBarSlot(
     // 离开时恢复主题默认由 KibaMainScreen 顶层兜底接管。
     val context = LocalContext.current
     val activity = remember { (context as? ContextWrapper).findMeActivity() }
-    val pageIsTop = LocalPageIsTop.current
-    LaunchedEffect(activity, lightStatusBars, pageIsTop) {
-        if (!pageIsTop) return@LaunchedEffect
+    val isPageTop = LocalPageIsTop.current
+    LaunchedEffect(activity, lightStatusBars) {
+        if (!isPageTop()) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = lightStatusBars

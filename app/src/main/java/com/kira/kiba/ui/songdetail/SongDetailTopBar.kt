@@ -246,10 +246,12 @@ private fun SongDetailTopBarContent(
     // 覆盖新页已按封面设置的值；转场结束卸载时也不再走"恢复主题默认"的 onDispose
     // （已删，恢复职责移交 KibaMainScreen 顶层兜底）——否则正是「进入歌曲播放页
     // 状态栏不随封面、收窄重新展开才恢复」的根因。
-    val pageIsTop = LocalPageIsTop.current
+    val isPageTop = LocalPageIsTop.current
     val activity = remember { (context as? ContextWrapper).findActivity() }
-    LaunchedEffect(activity, slotLightBars, pageIsTop) {
-        if (!pageIsTop) return@LaunchedEffect
+    LaunchedEffect(activity, slotLightBars) {
+        // 实时查询「我还是不是栈顶」：effect 因共享 topAppBarState 变化在转场中重启时，
+        // 旧页必须读到失权并放弃写入，否则白字会覆盖顶层兜底刚写的主题默认色。
+        if (!isPageTop()) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = slotLightBars

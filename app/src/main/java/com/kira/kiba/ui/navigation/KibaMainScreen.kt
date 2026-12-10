@@ -2514,7 +2514,7 @@ fun KibaMainScreen() {
                       LocalSystemNavBarBottom provides systemNavBarsHeight,
                       LocalNowPlayingBarInset provides previewNowPlayingInset,
                       // 预测性返回的下层预览不是真栈顶：预览里的封面顶栏不得写状态栏
-                      LocalPageIsTop provides false,
+                      LocalPageIsTop provides { false },
                   ) {
                       Box(modifier = Modifier.fillMaxSize()) {
                           pageStateHolder.SaveableStateProvider(pageKey(preview)) {
@@ -2814,11 +2814,13 @@ fun KibaMainScreen() {
                   ) { target ->
                       // 按页面隔离保存状态：push 子页时当前页 state 存入 holder，
                       // 返回时恢复（滚动位置/输入内容不丢）；切 Tab 时已在 onSelect 清空目标页。
-                      // 栈顶判定喂给 LocalPageIsTop：AnimatedContent 的 outgoing 内容在转场期间
-                      // 仍以旧 target 组合，此时栈顶已是新页——旧页的封面顶栏借此立即失权，
-                      // 不再与转场中的新页抢写状态栏（见 KibaMainScreen 顶层状态栏兜底注释）。
+                      // 栈顶判定喂给 LocalPageIsTop（实时 lambda）：AnimatedContent 的 outgoing
+                      // 内容在转场期间仍以旧 target 组合，但 lambda 每次调用都读当前 subStack，
+                      // 旧页的封面顶栏 effect 一旦因共享 topAppBarState 变化在转场中重启，
+                      // 就能读到「已失权」并放弃写状态栏——不再覆盖顶层兜底的主题默认色。
+                      // （快照 Boolean 会被冻结在进入时的 true，正是返回后状态栏卡白字的根因。）
                       CompositionLocalProvider(
-                          LocalPageIsTop provides (target == (subStack.lastOrNull() ?: selectedTab)),
+                          LocalPageIsTop provides { target == (subStack.lastOrNull() ?: selectedTab) },
                       ) {
                           pageStateHolder.SaveableStateProvider(pageKey(target)) {
                               renderPage(target, false)

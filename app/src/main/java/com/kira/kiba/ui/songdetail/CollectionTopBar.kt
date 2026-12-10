@@ -130,9 +130,9 @@ fun CollectionTopBarSlot(
     val activity = remember { (context as? ContextWrapper).findActivityOrNull() }
     // 只有栈顶页才写状态栏（详见 SongDetailTopBar 同名段）：push/pop 期间旧页的
     // 折叠派生链随共享 topAppBarState 变化，不拦住会在转场中覆盖新页按封面设置的值。
-    val pageIsTop = LocalPageIsTop.current
-    LaunchedEffect(activity, lightStatusBars, pageIsTop) {
-        if (!pageIsTop) return@LaunchedEffect
+    val isPageTop = LocalPageIsTop.current
+    LaunchedEffect(activity, lightStatusBars) {
+        if (!isPageTop()) return@LaunchedEffect
         val controller = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
             ?: return@LaunchedEffect
         controller.isAppearanceLightStatusBars = lightStatusBars
