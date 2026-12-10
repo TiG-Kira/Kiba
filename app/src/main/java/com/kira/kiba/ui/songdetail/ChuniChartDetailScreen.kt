@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.asFlow
 import com.kira.kiba.core.db.AppDataBase
+import com.kira.kiba.core.stats.ChuniPushRecommender
 import com.kira.kiba.core.db.entity.ChuniChartEntity
 import com.kira.kiba.core.db.entity.ChuniRecordEntity
 import com.kira.kiba.core.db.entity.ChuniSongEntity
@@ -69,7 +70,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 内容：
  * - 谱面头 hero：难度色渐变底 + 大定数 + 难度 chip + 歌名/艺术家 + 发丝线 +
  *   「谱师 / 谱面满连击」LabeledValue（复用舞萌主视觉语言）；
- * - 我的成绩（若有）：分数（0–1009000）大字 + FC 徽章 + 分数进度条 + 双 stat tile；
+ * - 我的成绩（若有）：分数（0–1010000）大字 + FC 徽章 + 分数进度条 + 双 stat tile；
  * - notes 构成：堆叠条 + 图例（落雪 lxns 补齐才有），与舞萌 NotesCard 同一视觉；
  * - 谱面信息：InfoTile 网格。
  *
@@ -274,7 +275,7 @@ private fun ChuniLabeledValue(label: String, value: String, modifier: Modifier =
 /** 我的成绩：分数大字 + FC 徽章 + 分数进度条 + 双 stat tile（版式对齐舞萌 RecordCard）。 */
 @Composable
 private fun ChuniRecordCard(chart: ChuniChartEntity, record: ChuniRecordEntity, accent: Color) {
-    val maxScore = 1009000
+    val maxScore = ChuniPushRecommender.MAX_SCORE
     KibaPanel {
         Column(modifier = Modifier.padding(16.dp)) {
             // 小屏 / 大字号自适应：把本行可用宽度折算成 sp 后与设计预算比对，不足时等比收缩

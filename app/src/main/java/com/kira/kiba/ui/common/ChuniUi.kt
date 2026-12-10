@@ -108,17 +108,17 @@ fun ChuniCoverPlaceholder(stroke: Color, size: Dp, modifier: Modifier) {
 /**
  * 中二节奏难度索引 → 配色（社区惯例：绿 / 橙 / 粉红 / MASTER 紫 / **ULTIMA 黑红**；World's End 灰）。
  *
- * ULTIMA 官方是黑 / 红混搭，且必须与 EXPERT 的亮粉（0xFFF2547C）拉开距离——两档若都偏红
- * 会混淆。这里 ULTIMA 取近黑的暗红（0xFF3A0C14）：明度远低于 EXPERT，实心 chip 配白字
- * 仍清晰，难度色块「亮粉 vs 黑红」一眼可分。hero / 大字的可读强调色见
- * [chuniDifficultyAccent]（单独给正红，不走通用提亮，避免又变回粉色）。
+ * ULTIMA 官方配色 = 黑色标签底 + 深红斜纹点缀（见官方游戏截图）。故 ULTIMA 主色取**近黑**
+ * （0xFF2A0C12，带一丝红味但不离黑），与 EXPERT 亮粉（0xFFF2547C）明度差极大，实心 chip
+ * 配白字清晰。「红」的那部分由 [chuniDifficultyAccent] 承担：取官方斜纹的深绯红 0xFFB3394A，
+ * 是暗红而非亮粉/亮正红，避免又被误认成 EXPERT。
  */
 fun chuniDifficultyColor(index: Int): Color = when (index) {
     0 -> Color(0xFF4FC26B)
     1 -> Color(0xFFFF8F3C)
     2 -> Color(0xFFF2547C)
     3 -> Color(0xFFB452E8)
-    4 -> Color(0xFF3A0C14)
+    4 -> Color(0xFF2A0C12)
     5 -> Color(0xFF757575)
     else -> Color(0xFF9E9E9E)
 }
@@ -177,7 +177,7 @@ fun ChuniFcBadge(label: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 中二节奏分数（0–1009000）千分位格式化。 */
+/** 中二节奏分数（0–1010000）千分位格式化。 */
 fun chuniScoreText(score: Int): String = String.format("%,d", score)
 
 /**
@@ -217,13 +217,13 @@ fun ChuniRatingTag(rating: Double, modifier: Modifier = Modifier) {
  * 中二难度色的「可读」版本（对标舞萌详情 hero 直接拿难度色当强调色）。
  *
  * 舞萌难度色都是高亮色（绿/黄/粉/紫），直接当文字色没问题；中二的 MASTER 紫也还好，
- * 但 ULTIMA 的基础色是近黑的暗红（0xFF3A0C14），暗色主题下放到渐变 hero / 大字上会糊。
- * ULTIMA 单独走一支**正红**（0xFFE53935，偏正红 / 微橘）：明度够在暗色主题读清，色相又与
- * EXPERT 的亮粉（0xFFF2547C）区分开——两档不会都「红成一片」。其余低亮度色（如 World's End
- * 灰）仍走通用提亮兜底。
+ * 但 ULTIMA 的基础色是近黑（0xFF2A0C12），暗色主题下放到渐变 hero / 大字上会糊。
+ * ULTIMA 单独走官方斜纹那支**深绯红**（0xFFB3394A）：暗红而非亮粉/亮正红，比 EXPERT 亮粉
+ * （0xFFF2547C）暗一档、色相偏暗红，不会被误认成 EXPERT，又在暗色主题够读清。其余低亮度色
+ * （如 World's End 灰）仍走通用提亮兜底。
  */
 fun chuniDifficultyAccent(index: Int): Color {
-    if (index == 4) return Color(0xFFE53935)
+    if (index == 4) return Color(0xFFB3394A)
     val base = chuniDifficultyColor(index)
     return if (base.luminance() < 0.12f) lerp(base, Color.White, 0.55f) else base
 }
