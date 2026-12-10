@@ -109,6 +109,7 @@ import com.kira.kiba.ui.common.pageContentPadding
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.SongCardMenuHost
 import com.kira.kiba.ui.common.rememberSongCardMenuState
+import com.kira.kiba.ui.navigation.LocalHomeBarCollapsedFraction
 import com.kira.kiba.ui.navigation.PageTransitionSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
@@ -393,6 +394,9 @@ fun SongsScreen(
 
     // 底部垫高两阶段：无播放底栏 = 悬浮导航栏一档；正在播放 = 再让出 NowPlayingBar
     // （66dp 胶囊 + 间距），否则列表尾部被底栏+导航栏双层遮挡。播放态切换时平滑过渡。
+    // 底栏收窄后迷你条下沉进导航行，播放条那段让位按收窄进度收缩回「正常底栏让位」，
+    // 与收窄弹簧同节拍逐帧过渡（不突变）。
+    val barCollapsed = LocalHomeBarCollapsedFraction.current
     val bottomBarPlayerState by SongPlaybackController.state.collectAsState()
     val songsBottomExtra by animateDpAsState(
         targetValue = if (bottomBarPlayerState.track != null) {
@@ -401,6 +405,7 @@ fun SongsScreen(
         animationSpec = KibaMotion.snapOr(spring()),
         label = "songsBottomExtra",
     )
+    val songsEffectiveExtra = 16.dp + (songsBottomExtra - 16.dp) * (1f - barCollapsed)
 
     Scaffold(
         modifier = Modifier
@@ -413,7 +418,7 @@ fun SongsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = pageContentPadding(bottomExtra = songsBottomExtra),
+            contentPadding = pageContentPadding(bottomExtra = songsEffectiveExtra),
             // 4.0：列表主体是卡片行，行间 8dp 缝隙；与顶栏/底栏的留白走 contentPadding。
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

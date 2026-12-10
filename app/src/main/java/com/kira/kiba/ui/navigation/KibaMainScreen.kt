@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -270,8 +271,22 @@ val LocalNowPlayingBarInset = staticCompositionLocalOf<Dp> { 0.dp }
  * 本值叠进输入栏 bottom 与消息列表 contentPadding。二级页不用（它们走
  * [LocalNowPlayingBarInset]，播放条直接坐在底栏位置、占高已由 Scaffold 现算）。
  * 值由 MainScreen 统一动画后下发，各页读现值即可，无需自带播放态侦听。
+ *
+ * ⚠️ 用 `compositionLocalOf`（动态）而非 `staticCompositionLocalOf`：本值随底栏
+ * 收窄进度逐帧变化，动态 Local 只重组真正读取它的 composable（页面的
+ * contentPadding），静态 Local 会让整个 provider 内容每帧全量重组。
  */
-val LocalHomeMiniPlayerInset = staticCompositionLocalOf<Dp> { 0.dp }
+val LocalHomeMiniPlayerInset = compositionLocalOf { 0.dp }
+
+/**
+ * 主页底栏收窄进度（0 = 两行展开态 → 1 = 一行收窄态，随收窄弹簧逐帧变化）。
+ *
+ * 收窄后迷你播放条下沉进导航行、不再额外占高，页面底部「播放条让位」必须同步
+ * 收缩回「正常底栏让位」，否则内容尾部会多留一条空白。各页只需把播放条那段
+ * 让位乘 `(1 - 本值)`：展开态保持原让位、收窄态归零，切换与收窄动画同节拍，
+ * 不会突然跳空。逐帧变化，同样是动态 Local（理由见上）。
+ */
+val LocalHomeBarCollapsedFraction = compositionLocalOf { 0f }
 
 enum class KibaTab(val title: String) {
     Songs("曲库"),
@@ -2697,20 +2712,30 @@ fun KibaMainScreen() {
           // 主页迷你播放条让位量：主页五 Tab 常驻播放条（正在播放即可）出现时统一
           // 垫高（胶囊 66dp + 间距），动画过渡与 Songs/Listen 的两阶段垫高同节拍。
           // 二级页恒 0（它们的播放条占高走 LocalNowPlayingBarInset）。
+          //
+          // 收窄联动：底栏收窄后迷你条下沉进导航行、不再额外占高，让位按收窄进度
+          // 逐帧收缩回「正常底栏让位」（0）；反向展开时再逐帧涨回去。收窄进度是
+          // 弹簧动画值，读它即每帧重组本 lambda，过渡与底栏几何同节拍、不跳空。
           val playbackForInset by SongPlaybackController.state.collectAsState()
-          val homeMiniInset by animateDpAsState(
+          val playingInset by animateDpAsState(
             targetValue = if (subStack.isEmpty() && playbackForInset.track != null) {
                 NOW_PLAYING_BAR_CLEARANCE + 12.dp
             } else 0.dp,
             animationSpec = KibaMotion.snapOr(spring()),
             label = "homeMiniInset",
           )
+          // 收窄进度（含弹簧过冲 → 钳到 0..1，避免让位出现负值）。
+          // 乘 (1 - 进度)：展开态给足迷你条那一段，收窄态归零回到「正常底栏让位」，
+          // 与底栏几何共用同一条纵向弹簧 —— 逐帧变化，过渡自然不跳空。
+          val homeBarCollapsed = BarCollapsePolicy.progress(barCollapse.miniVertical)
+          val homeMiniInset = playingInset * (1f - homeBarCollapsed)
           CompositionLocalProvider(
               LocalTopBarClearance provides topBarClearance,
               LocalNavBarBottomPadding provides navBarBottomPadding,
               LocalSystemNavBarBottom provides systemNavBarsHeight,
               LocalNowPlayingBarInset provides nowPlayingInset,
               LocalHomeMiniPlayerInset provides homeMiniInset,
+              LocalHomeBarCollapsedFraction provides homeBarCollapsed,
           ) {
               // 玻璃弹层宿主必须与内容取景层是**兄弟**（同一个 Box 的两个子节点）：
               // GlassPopup 系原地渲染并采样内容层，若宿主挂在被 layerBackdrop 录制的

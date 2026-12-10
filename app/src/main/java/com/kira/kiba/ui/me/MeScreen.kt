@@ -196,6 +196,7 @@ fun MeScreen(
                 .fillMaxSize()
                 .padding(padding),
             // 主页迷你播放条常驻（正在播放即可）：底部垫高随 MainScreen 统一动画过渡
+            // —— 那一段在底栏收窄态归零（迷你条下沉进导航行），切换逐帧同步、不跳空。
             contentPadding = pageContentPadding(
                 bottomExtra = 16.dp + LocalHomeMiniPlayerInset.current,
             ),

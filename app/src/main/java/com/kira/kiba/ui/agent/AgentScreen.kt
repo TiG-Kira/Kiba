@@ -199,7 +199,12 @@ fun AgentScreen(
     // 主页迷你播放条让位量（MainScreen 统一动画下发）：输入栏与消息列表底部都要
     // 站到播放条上沿 —— 播放条悬浮在底栏导航上方一行。
     val miniInset = LocalHomeMiniPlayerInset.current
-    val inputRowBottom = (navBarBottom + 22.dp + miniInset - imeBottomDp).coerceAtLeast(12.dp)
+    // 页面底部「完整让位」= 导航行 + 迷你条那一段。底栏展开态这段最大，收窄后迷你条
+    // 下沉进导航行，miniInset 逐帧收缩回 0（由 MainScreen 统一动画下发）。
+    // 底部锚定的东西（输入栏、未配置 LLM 的提示、列表尾部）一律用它，不能只用
+    // navBarBottom —— 后者只够收窄态的导航行，展开态会被迷你条挡住。
+    val bottomClearance = navBarBottom + miniInset
+    val inputRowBottom = (bottomClearance + 22.dp - imeBottomDp).coerceAtLeast(12.dp)
     // 已配置 LLM 才允许自由提问；否则只能从「功能」按钮点技能
     val llmReady = remember {
         SpUtil.isLlmEnabled() && (SpUtil.getLlmApiKey().isNotBlank() || SpUtil.getLlmBaseUrl().isNotBlank())
@@ -709,7 +714,9 @@ fun AgentScreen(
                             .padding(
                                 start = chatGutter,
                                 end = chatGutter,
-                                bottom = navBarBottom + 16.dp,
+                                // 与输入栏同一口径：底栏展开态必须站到迷你条上沿，
+                                // 否则这行说明会被迷你条整块盖住（收窄态才刚好露出来）
+                                bottom = bottomClearance + 16.dp,
                             ),
                         textAlign = TextAlign.Center,
                     )

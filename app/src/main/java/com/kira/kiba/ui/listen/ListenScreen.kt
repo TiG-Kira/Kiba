@@ -58,6 +58,7 @@ import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.songplayer.NOW_PLAYING_BAR_CLEARANCE
+import com.kira.kiba.ui.navigation.LocalHomeBarCollapsedFraction
 import com.kira.kiba.ui.common.pageContentPadding
 import com.kira.kiba.ui.material.KibaGlassDialog
 import com.kira.kiba.ui.songs.SongsListCache
@@ -223,6 +224,9 @@ fun ListenScreen(
 
     // 底部垫高两阶段：无播放底栏 = 悬浮导航栏一档；正在播放 = 再让出 NowPlayingBar
     // （66dp 胶囊 + 间距），否则列表尾部被底栏+导航栏双层遮挡。播放态切换时平滑过渡。
+    // 底栏收窄后迷你条下沉进导航行，播放条那段让位按收窄进度收缩回「正常底栏让位」，
+    // 与收窄弹簧同节拍逐帧过渡（不突变）。
+    val barCollapsed = LocalHomeBarCollapsedFraction.current
     val playerState by SongPlaybackController.state.collectAsState()
     val listenBottomExtra by animateDpAsState(
         targetValue = if (playerState.track != null) {
@@ -231,6 +235,7 @@ fun ListenScreen(
         animationSpec = KibaMotion.snapOr(spring()),
         label = "listenBottomExtra",
     )
+    val listenEffectiveExtra = 16.dp + (listenBottomExtra - 16.dp) * (1f - barCollapsed)
 
     Scaffold(
         modifier = Modifier
@@ -242,7 +247,7 @@ fun ListenScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = pageContentPadding(bottomExtra = listenBottomExtra),
+            contentPadding = pageContentPadding(bottomExtra = listenEffectiveExtra),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // ══ 智能推荐（横向分栏：每栏 5 首）══
