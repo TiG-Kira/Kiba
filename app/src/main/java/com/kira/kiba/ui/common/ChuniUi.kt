@@ -3,9 +3,12 @@ package com.kira.kiba.ui.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,7 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,13 +105,20 @@ fun ChuniCoverPlaceholder(stroke: Color, size: Dp, modifier: Modifier) {
     }
 }
 
-/** 中二节奏难度索引 → 配色（社区惯例：绿 / 橙 / 粉红 / **MASTER 紫 / ULTIMA 黑**；World's End 灰）。 */
+/**
+ * 中二节奏难度索引 → 配色（社区惯例：绿 / 橙 / 粉红 / MASTER 紫 / **ULTIMA 黑红**；World's End 灰）。
+ *
+ * ULTIMA 官方是黑 / 红混搭，且必须与 EXPERT 的亮粉（0xFFF2547C）拉开距离——两档若都偏红
+ * 会混淆。这里 ULTIMA 取近黑的暗红（0xFF3A0C14）：明度远低于 EXPERT，实心 chip 配白字
+ * 仍清晰，难度色块「亮粉 vs 黑红」一眼可分。hero / 大字的可读强调色见
+ * [chuniDifficultyAccent]（单独给正红，不走通用提亮，避免又变回粉色）。
+ */
 fun chuniDifficultyColor(index: Int): Color = when (index) {
     0 -> Color(0xFF4FC26B)
     1 -> Color(0xFFFF8F3C)
     2 -> Color(0xFFF2547C)
     3 -> Color(0xFFB452E8)
-    4 -> Color(0xFF2B2B2B)
+    4 -> Color(0xFF3A0C14)
     5 -> Color(0xFF757575)
     else -> Color(0xFF9E9E9E)
 }
@@ -197,5 +210,49 @@ fun ChuniRatingTag(rating: Double, modifier: Modifier = Modifier) {
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.primary,
         )
+    }
+}
+
+/**
+ * 中二难度色的「可读」版本（对标舞萌详情 hero 直接拿难度色当强调色）。
+ *
+ * 舞萌难度色都是高亮色（绿/黄/粉/紫），直接当文字色没问题；中二的 MASTER 紫也还好，
+ * 但 ULTIMA 的基础色是近黑的暗红（0xFF3A0C14），暗色主题下放到渐变 hero / 大字上会糊。
+ * ULTIMA 单独走一支**正红**（0xFFE53935，偏正红 / 微橘）：明度够在暗色主题读清，色相又与
+ * EXPERT 的亮粉（0xFFF2547C）区分开——两档不会都「红成一片」。其余低亮度色（如 World's End
+ * 灰）仍走通用提亮兜底。
+ */
+fun chuniDifficultyAccent(index: Int): Color {
+    if (index == 4) return Color(0xFFE53935)
+    val base = chuniDifficultyColor(index)
+    return if (base.luminance() < 0.12f) lerp(base, Color.White, 0.55f) else base
+}
+
+/**
+ * 中二详情信息网格单元（对标舞萌 SongDetailScreen 的 InfoTile）：
+ * 标签（次要色）在上、值（主色）在下，浅色圆角底，2×2 / 3×2 网格用。
+ */
+@Composable
+fun ChuniInfoTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

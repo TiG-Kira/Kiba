@@ -1,16 +1,19 @@
 package com.kira.kiba.ui.songdetail
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,15 +31,15 @@ import com.kira.kiba.core.db.entity.ChuniRecordEntity
 import com.kira.kiba.core.db.entity.ChuniSongEntity
 import com.kira.kiba.ui.common.ChuniDifficultyChip
 import com.kira.kiba.ui.common.ChuniFcBadge
+import com.kira.kiba.ui.common.ChuniInfoTile
 import com.kira.kiba.ui.common.ChuniMetaChip
 import com.kira.kiba.ui.common.EmptyStateCard
 import com.kira.kiba.ui.common.HGap
-import com.kira.kiba.ui.common.InfoRow
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.VGap
-import com.kira.kiba.ui.common.chuniDifficultyColor
-import com.kira.kiba.ui.common.chuniDifficultyLabel
 import com.kira.kiba.ui.common.chuniComboText
+import com.kira.kiba.ui.common.chuniDifficultyAccent
+import com.kira.kiba.ui.common.chuniDifficultyLabel
 import com.kira.kiba.ui.common.chuniFcDisplay
 import com.kira.kiba.ui.common.chuniRatingText
 import com.kira.kiba.ui.common.chuniScoreText
@@ -49,14 +52,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
- * 中二节奏歌曲详情页（对标舞萌 [SongDetailScreen]，复用结构换中二节奏数据）。
+ * 中二节奏歌曲详情页（UI 版式对齐舞萌 [SongDetailScreen]，数据换中二节奏）。
  *
  * 内容：
- * - 信息列表：ID / BPM / 流派 / 版本（中二节奏无 SD/DX 区分、无 catcode）；
- * - 各难度谱面卡（可点击进谱面详情）：定数 / 谱师 / 历史游玩最大连击（替代舞萌的
- *   notes 构成；**只有玩家打过的谱面才显示数值，未打过显示「暂未游玩」**）/
- *   本地成绩（分数 / FC 徽章 / 本谱面 Rating 贡献）；
- * - 中二节奏不支持分享，由 MainScreen 顶栏逻辑统一控制（详情顶栏不提供分享入口）。
+ * - 信息卡：2×2 网格（BPM / 流派 / 版本 / 编号），与头部信息卡同一 InfoTile 语言；
+ *   （中二无 SD/DX 区分、无 catcode、无 alias，故不做类型贴图与别名区）
+ * - 各难度谱面卡（可点击进谱面详情）：头部（难度 chip + 定数 + 满连击）→ 谱师脚注 →
+ *   notes 构成网格（仅落雪补齐时展示，复用头部 InfoTile 语言）→ 本地成绩（难度色容器归组；
+ *   **只有打过的谱面才显示数值，未打过显示「暂未游玩」占位卡**）；
+ * - 中二节奏不支持分享 / 播放，由 MainScreen 顶栏逻辑统一控制（详情顶栏不提供相应入口）。
  */
 @Composable
 fun ChuniSongDetailScreen(
@@ -109,14 +113,23 @@ fun ChuniSongDetailScreen(
             contentPadding = pageContentPadding(withNavBar = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // ── 信息列表：ID / BPM / 流派 / 版本 ──
+            // ── 信息卡：2×2 网格 BPM / 流派 / 版本 / 编号（与舞萌头部信息卡同一语言）──
             item(key = "tags") {
-                Card(modifier = (Modifier.fillMaxWidth())) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        InfoRow("ID", "$songId")
-                        InfoRow("BPM", "${currentSong.bpm}")
-                        InfoRow("流派", currentSong.genre)
-                        InfoRow("版本", currentSong.from)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChuniInfoTile("BPM", "${currentSong.bpm}", Modifier.weight(1f))
+                            ChuniInfoTile("流派", currentSong.genre, Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChuniInfoTile("版本", currentSong.from, Modifier.weight(1f))
+                            ChuniInfoTile("编号", "$songId", Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -148,7 +161,13 @@ fun ChuniSongDetailScreen(
     }
 }
 
-/** 单谱面卡（简略）：定数 / 谱师 / 连击 / 本地成绩。点击进谱面详情。 */
+/**
+ * 单谱面卡（版式对齐舞萌 ChartCard）：头部（难度 chip + 定数 + 满连击构成）→
+ * 谱师 footnote → notes 构成网格（落雪补齐时，InfoTile 语言）→
+ * 本地成绩（难度色容器归组；未游玩给「暂未游玩」占位）。点击进谱面详情。
+ *
+ * 中二节奏无 BREAK 扣分 / Rating 档位表，故不展示舞萌的推分参考区。
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChuniChartCard(
@@ -156,18 +175,18 @@ private fun ChuniChartCard(
     record: ChuniRecordEntity?,
     onClick: () -> Unit,
 ) {
-    val diffColor = chuniDifficultyColor(chart.difficultyIndex)
+    val accent = chuniDifficultyAccent(chart.difficultyIndex)
     Card(
-        modifier = (Modifier.fillMaxWidth()),
+        modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // 定数行
+            // ── 头部（主重心）：难度 chip + 定数 + 满连击构成 ──
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ChuniDifficultyChip(
                     text = "${chuniDifficultyLabel(chart.difficultyIndex)} ${chart.level}",
-                    color = diffColor,
+                    color = accent,
                 )
                 HGap()
                 Text(
@@ -176,56 +195,84 @@ private fun ChuniChartCard(
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${chuniComboText(chart.combo)} 物量",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
-            VGap(8.dp)
-
-            // 谱师
+            // 谱师紧贴头部（次级，footnote 弱化），不再独立成组
+            VGap(4.dp)
             Text(
-                text = "谱师：${chart.charter}",
-                style = MiuixTheme.textStyles.body2,
+                text = "谱师 ${chart.charter}",
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            VGap(8.dp)
 
-            // 等级 / 历史游玩最大连击
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ChuniMetaChip("等级 ${chart.level}")
-                // 连击只在玩家真打过该谱面时展示。数值是**谱面满连击**（查分器曲目页
-                // 显示的那个）：查分器不记录玩家单次游玩的实际连击，
-                // 玩家 FC 时该值才等于自己的最大连击，否则它只是该谱面的理论上限。
-                // 曲库缺 combo 时不显示 0，明确写「连击数据暂缺」。
-                when {
-                    record == null -> ChuniMetaChip("暂未游玩")
-                    chart.combo > 0 -> ChuniMetaChip("最大连击 ${chuniComboText(chart.combo)}")
-                    else -> ChuniMetaChip("连击数据暂缺")
+            // ── 构成网格：落雪 lxns 补齐才有，3 列 × 2 行（与头部信息卡同一 InfoTile 语言）──
+            if (chart.hasNotesBreakdown) {
+                VGap(12.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChuniInfoTile("TAP", "${chart.notesTap}", Modifier.weight(1f))
+                    ChuniInfoTile("HOLD", "${chart.notesHold}", Modifier.weight(1f))
+                    ChuniInfoTile("SLIDE", "${chart.notesSlide}", Modifier.weight(1f))
+                }
+                VGap(8.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChuniInfoTile("AIR", "${chart.notesAir}", Modifier.weight(1f))
+                    ChuniInfoTile("FLICK", "${chart.notesFlick}", Modifier.weight(1f))
+                    ChuniInfoTile("合计", "${chart.notesTap + chart.notesHold + chart.notesSlide + chart.notesAir + chart.notesFlick}", Modifier.weight(1f))
                 }
             }
 
-            // 本地成绩
-            record?.let { r ->
-                VGap(10.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = chuniScoreText(r.score),
-                        style = MiuixTheme.textStyles.title1,
-                        color = diffColor,
-                    )
-                }
-                // 成绩的下一行：连击徽章 + 本谱面 Rating 贡献
-                VGap(6.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    chuniFcDisplay(r.fc)?.let { label ->
-                        ChuniFcBadge(label)
-                        HGap(6.dp)
+            // ── 本地成绩：难度色容器归组强调（若有成绩）；未游玩给占位 ──
+            VGap(12.dp)
+            if (record != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = chuniScoreText(record.score),
+                            style = MiuixTheme.textStyles.title1,
+                            color = accent,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "Rating ${chuniRatingText(record.ra)}",
+                            style = MiuixTheme.textStyles.subtitle,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
                     }
-                    Spacer(Modifier.weight(1f))
+                    VGap(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        chuniFcDisplay(record.fc)?.let { ChuniFcBadge(it) }
+                        if (chart.ds > 0.0) {
+                            ChuniMetaChip("定数 %.1f".format(chart.ds))
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                            RoundedCornerShape(10.dp),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "Rating ${chuniRatingText(r.ra)}",
-                        style = MiuixTheme.textStyles.subtitle,
-                        color = MiuixTheme.colorScheme.primary,
+                        text = "暂未游玩",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
