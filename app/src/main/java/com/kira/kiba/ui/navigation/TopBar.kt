@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.kira.kiba.ui.material.LocalMaterialFamily
+import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LiquidIconButton
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
@@ -57,7 +57,8 @@ import com.kira.kiba.ui.theme.KibaMotion
  */
 @Composable
 internal fun useLiquidBar(): Boolean =
-    LocalMaterialFamily.current == MaterialFamily.LIQUID &&
+    // 混搭口径：顶栏本体（含对话框等弹层控件）跟「标题栏和对话框」区域材质
+    LocalTopBarDialogMaterial.current == MaterialFamily.LIQUID &&
         LocalGlassTopAppBarBackdrop.current != null &&
         LocalLiquidBackdrop.current != null
 

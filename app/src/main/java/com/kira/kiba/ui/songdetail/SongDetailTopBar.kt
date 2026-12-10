@@ -46,7 +46,7 @@ import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.coverCandidateUrls
 import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
-import com.kira.kiba.ui.material.LocalMaterialFamily
+import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
 import com.kira.kiba.ui.navigation.KibaActionButton
@@ -295,7 +295,8 @@ private fun SongDetailTopBarContent(
     val liquidSkin = useLiquidBar()
     // 折叠态顶栏真实高度（含副标题行，px）：液态皮肤底板用它对齐 miuix 骨架的底边
     var liquidSkinCollapsedPx by remember { mutableIntStateOf(0) }
-    val liquidActions = LocalMaterialFamily.current == MaterialFamily.LIQUID &&
+    val liquidActions = // 混搭口径：顶栏按钮跟「标题栏按钮」区域材质
+        LocalTopBarActionMaterial.current == MaterialFamily.LIQUID &&
         LocalAdvancedMaterialEnabled.current && systemAppearance
 
     Box {

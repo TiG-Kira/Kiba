@@ -5,6 +5,7 @@
 
 package com.kira.kiba.ui.songplayer
 
+import android.os.Build
 import android.util.Log
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,8 +45,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import kotlin.math.roundToInt
 import com.kira.kiba.ui.navigation.LocalSystemNavBarBottom
 import com.kira.kiba.ui.navigation.LocalTopBarClearance
@@ -227,6 +231,8 @@ class PlayerSheetState(private val scope: CoroutineScope) {
 fun PlayerSheetOverlay(
     state: PlayerSheetState,
     systemNavBarsHeight: androidx.compose.ui.unit.Dp,
+    /** 导航栏区域是否液态玻璃（混搭口径）：决定承接层迷你条内容镜像的渲染口径。 */
+    miniLiquid: Boolean = false,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
 ) {
@@ -274,6 +280,24 @@ fun PlayerSheetOverlay(
     // 拖拽 / 动画逐帧不会触发。收起后 composed=false 整体卸载，重开时自然恢复玻璃。
     val sheetFullyOpen = remember {
         derivedStateOf { state.progress.value >= 0.999f && !state.dragging && state.dragValue <= 0.0001f }
+    }
+
+    // 设备屏幕圆角（API 31+ 系统回报；拿不到时回落卡片基准 24dp）。
+    // 卡片圆角随生长进度从底栏圆角 24dp 平滑过渡到设备圆角——落位时四角贴合
+    // 屏幕物理圆角，上滑过程不再出现「小圆角卡片突然扩满圆角屏幕」的突兀切换。
+    val view = LocalView.current
+    val deviceCornerDp = remember {
+        val radiusPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            listOf(
+                android.view.RoundedCorner.POSITION_TOP_LEFT,
+                android.view.RoundedCorner.POSITION_TOP_RIGHT,
+                android.view.RoundedCorner.POSITION_BOTTOM_LEFT,
+                android.view.RoundedCorner.POSITION_BOTTOM_RIGHT,
+            ).mapNotNull { view.rootWindowInsets?.getRoundedCorner(it)?.radius }.minOrNull() ?: 0f
+        } else {
+            0f
+        }
+        if (radiusPx > 0f) (radiusPx / view.resources.displayMetrics.density).dp else 24.dp
     }
 
     Box(
@@ -332,7 +356,11 @@ fun PlayerSheetOverlay(
                     }
                 }
                 .graphicsLayer {
-                    shape = RoundedCornerShape(24.dp)
+                    // 圆角随生长进度从底栏圆角 24dp 过渡到设备屏幕圆角（draw/layer
+                    // 相位逐帧更新，不重组）；收起动画反向自动回到 24dp。
+                    shape = RoundedCornerShape(
+                        lerp(24.dp, deviceCornerDp, state.effectiveProgress.coerceIn(0f, 1f)),
+                    )
                     clip = true
                 }
                 // 液态玻璃卡片：与迷你条完全同款材质（layerBackdrop 模糊 + 折射着色器
@@ -362,7 +390,8 @@ fun PlayerSheetOverlay(
         ) {
             // 内容按全屏测量（row 0 = 顶栏槽 = 封面顶沿），从卡片顶沿向下铺开、
             // 越出卡片的部分被卡片裁掉——封面天然骑在卡片上部（AM 同款）。
-            // 内容透明度随进度提升：拖拽前段玻璃层清晰可见，落位时内容完全覆盖；
+            // 内容透明度：行程前段交给下方迷你条内容镜像（播放栏承接），中段起
+            // 才渐入接管（late-fade，避免播放页大封面在早期叠在迷你条上穿帮）；
             // 黑色底座同步变实——播放页模糊背景图加载失败时，落位仍是纯黑底
             //（drawBehind 在 draw 相位读快照，逐帧更新零重组）。
             Box(
@@ -370,7 +399,10 @@ fun PlayerSheetOverlay(
                     .drawBehind {
                         drawRect(Color.Black.copy(alpha = state.effectiveProgress.coerceIn(0f, 1f)))
                     }
-                    .graphicsLayer { alpha = 0.35f + 0.65f * state.effectiveProgress.coerceIn(0f, 1f) }
+                    .graphicsLayer {
+                        val p = state.effectiveProgress.coerceIn(0f, 1f)
+                        alpha = ((p - 0.2f) / 0.8f).coerceIn(0f, 1f)
+                    }
                     .layout { measurable, constraints ->
                     val fullH = if (state.screenPx > 0f) {
                         state.screenPx.roundToInt()
@@ -440,6 +472,30 @@ fun PlayerSheetOverlay(
                         )
                     }
                 }
+            }
+
+            // ── 迷你条内容镜像：播放栏承接动画 ──
+            // 卡片从迷你条矩形原位生长，起点内容直接呈现迷你条自身布局（封面/文字/
+            // 按钮与真实迷你条逐像素同构，起跳瞬间完全重合、零跳变）；随卡片拉开
+            // 内容随之拉伸（文字列 weight 撑满、按钮滑向右端），同时按进度渐出，
+            // 交叉过渡给下方 late-fade 的全屏播放页内容（AM「播放栏变成播放页」）。
+            // alpha 全在 draw 相位逐帧更新零重组；落位后整层卸载（derivedStateOf
+            // 只跨阈值重组一次），不残留可点击的镜像。
+            val miniMirrorVisible by remember {
+                derivedStateOf { state.effectiveProgress < 0.999f }
+            }
+            if (miniMirrorVisible) {
+                NowPlayingBarContent(
+                    state = PlayerBarSnapshot.of(playingState),
+                    liquid = miniLiquid,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(with(density) { state.barHeightPx.toDp().coerceAtLeast(48.dp) })
+                        .graphicsLayer {
+                            alpha = (1f - state.effectiveProgress.coerceIn(0f, 1f))
+                        },
+                )
             }
         }
     }

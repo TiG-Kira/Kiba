@@ -950,6 +950,37 @@ object SpUtil {
         userInfoPrefs.edit { putString(KEY_MATERIAL_FAMILY, family) }
     }
 
+    // ---- 混搭（MaterialFamily.MIX）区域配置 ----
+    // 三个区域各存一个 key（枚举名，与全局 family 同口径），逐项容错回落 SOFT。
+
+    private const val KEY_MIX_TOPBAR_DIALOG = "material_mix_topbar_dialog"
+    private const val KEY_MIX_TOPBAR_ACTION = "material_mix_topbar_action"
+    private const val KEY_MIX_NAVBAR = "material_mix_navbar"
+
+    /** 当前混搭配置（[com.kira.kiba.ui.material.MaterialMix] 三区域逐项读取）。 */
+    fun getMaterialMix(): com.kira.kiba.ui.material.MaterialMix = com.kira.kiba.ui.material.MaterialMix(
+        topBarDialog = com.kira.kiba.ui.material.MaterialFamily.of(
+            userInfoPrefs.getString(KEY_MIX_TOPBAR_DIALOG, "SOFT") ?: "SOFT",
+        ),
+        topBarAction = com.kira.kiba.ui.material.MaterialFamily.of(
+            userInfoPrefs.getString(KEY_MIX_TOPBAR_ACTION, "SOFT") ?: "SOFT",
+        ),
+        navBar = com.kira.kiba.ui.material.MaterialFamily.of(
+            userInfoPrefs.getString(KEY_MIX_NAVBAR, "SOFT") ?: "SOFT",
+        ),
+    )
+
+    /** 写入单个区域的混搭材质（zone: topbar_dialog / topbar_action / navbar）。 */
+    fun setMaterialMixZone(zone: String, family: String) {
+        val key = when (zone) {
+            "topbar_dialog" -> KEY_MIX_TOPBAR_DIALOG
+            "topbar_action" -> KEY_MIX_TOPBAR_ACTION
+            "navbar" -> KEY_MIX_NAVBAR
+            else -> return
+        }
+        userInfoPrefs.edit { putString(key, family) }
+    }
+
     /** 最近一次设备评分结果（用于设置页展示；-1 表示从未评过）。 */
     fun getDeviceScore(): Int = userInfoPrefs.getInt(KEY_DEVICE_SCORE, -1)
 

@@ -129,6 +129,7 @@ import com.kira.kiba.ui.me.PlateQueryStateCache
 import com.kira.kiba.ui.settings.AboutScreen
 import com.kira.kiba.ui.settings.AvatarCropScreen
 import com.kira.kiba.ui.settings.DeviceScoreScreen
+import com.kira.kiba.ui.settings.MaterialMixScreen
 import com.kira.kiba.ui.settings.SettingsScreen
 import com.kira.kiba.ui.share.ShareImageAction
 import com.kira.kiba.ui.songdetail.ChartDetailScreen
@@ -155,7 +156,8 @@ import com.kira.kiba.ui.songdetail.ChuniSongDetailScreen
 import com.kira.kiba.ui.songdetail.ChuniChartDetailScreen
 import com.kira.kiba.ui.songs.SongGroupScreen
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
-import com.kira.kiba.ui.material.LocalMaterialFamily
+import com.kira.kiba.ui.material.LocalNavBarMaterial
+import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LiquidNavHeight
 import com.kira.kiba.ui.material.liquid.LiquidNavigationBar
@@ -451,6 +453,11 @@ sealed interface KibaSubPage {
         override val title: String = "设备性能评分"
     }
 
+    /** 混搭材质配置（设置 → 材质风格「混搭」→「配置混搭材质」）。 */
+    data object MaterialMix : KibaSubPage {
+        override val title: String = "配置混搭材质"
+    }
+
     /** 自定义头像（设置页点击进入）：选图 → 1:1 裁切 → 落盘，账户页顶栏立刻生效。 */
     data object AvatarCrop : KibaSubPage {
         override val title: String = "自定义头像"
@@ -684,13 +691,16 @@ fun KibaMainScreen() {
         }
     }
 
-    // 材质风格：LIQUID（液态玻璃）走 Kyant0/AndroidLiquidGlass 的独立控件；
-    // SOFT（柔光玻璃+，默认）沿用 miuix-glass，与「未开启真·高级材质」时完全同一套控件。
-    // 必须同时满足「高级材质开关打开」——否则液态玻璃会在开关关闭时仍然生效。
-    // 提前到这里是因为下面的 pushPage/popPage 需要它判断转场动画。
-    val materialFamily = LocalMaterialFamily.current
+    // 材质区域（混搭 MIX 口径）：区域 CompositionLocal 已在 MainActivity 提供时做过
+    // 「真·高级材质开启」闸门（关闭时全 SOFT = 未开启的原生控件路径），此处直接比较。
+    // - topBarLiquid：顶栏本体（含转场收窄口径），跟「标题栏和对话框」区域材质；
+    // - navLiquid：底部导航栏 / 迷你条状态卡 / 导航栏收窄态控件，跟「导航栏」
+    //   区域材质——迷你条与导航栏同栈，统一材质避免半边底栏拼缝；
+    // - anyLiquid：任一区域为液态即挂载 kyant 液态取景链（液态控件采样需要）。
+    val topBarLiquid = LocalTopBarDialogMaterial.current == MaterialFamily.LIQUID
+    val navLiquid = LocalNavBarMaterial.current == MaterialFamily.LIQUID
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
-    val isLiquid = materialFamily == MaterialFamily.LIQUID && advancedMaterial
+    val anyLiquid = topBarLiquid || navLiquid
 
     // ── 页面状态保留（返回不回顶）──
     // - 页面内容包 SaveableStateProvider：push 子页时列表 state 存入 holder，
@@ -740,7 +750,7 @@ fun KibaMainScreen() {
         val sinkWithCover = out is KibaSubPage.SongDetail ||
             out is KibaSubPage.ChuniSongDetail ||
             out is KibaSubPage.SongPlayer
-        return if (isLiquid) {
+        return if (topBarLiquid) {
             sinkWithCover && topAppBarState.contentOffset < 0f
         } else {
             topAppBarState.heightOffset < -1f
@@ -1187,6 +1197,7 @@ fun KibaMainScreen() {
                 onOpenPlayer = { pushPage(KibaSubPage.SongPlayer) },
             )
             is KibaSubPage.DeviceScore -> DeviceScoreScreen(scrollBehavior = scrollBehavior)
+            is KibaSubPage.MaterialMix -> MaterialMixScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.AvatarCrop -> AvatarCropScreen(onDone = { popPage() })
             is KibaSubPage.About -> AboutScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.ExtPage -> {
@@ -1297,6 +1308,7 @@ fun KibaMainScreen() {
                 onOpenAgentMemory = { pushPage(KibaSubPage.AgentMemory) },
                 onOpenAbout = { pushPage(KibaSubPage.About) },
                 onOpenDeviceScore = { pushPage(KibaSubPage.DeviceScore) },
+                onOpenMaterialMix = { pushPage(KibaSubPage.MaterialMix) },
                 onOpenAvatarCrop = { pushPage(KibaSubPage.AvatarCrop) },
             )
         }
@@ -1320,10 +1332,10 @@ fun KibaMainScreen() {
             playerSheet.barHeightPx = with(density) { 48.dp.toPx() }
         }
     }
-    // 材质风格 / 液态取景层（isLiquid 已在函数开头算好，供 pushPage/popPage 用）
-    // 液态取景层：与 miuix 的 glassNavBackdrop 并存，只在 LIQUID 时才注册到内容 Box
+    // 材质风格 / 液态取景层（区域材质已在函数开头算好，供 pushPage/popPage 用）
+    // 液态取景层：与 miuix 的 glassNavBackdrop 并存，任一区域为液态时才注册到内容 Box
     val liquidBackdrop = rememberLiquidLayerBackdrop()
-    val navBarHeight = if (isLiquid) LiquidNavHeight else GLASS_NAV_HEIGHT
+    val navBarHeight = if (navLiquid) LiquidNavHeight else GLASS_NAV_HEIGHT
     val navBarBottomPadding = navBarHeight + systemNavBarsHeight
 
     // 顶栏与底栏共用的取景层（miuix-blur）
@@ -1905,7 +1917,7 @@ fun KibaMainScreen() {
                       // 而非页面内容里，玻璃采样不会成环。
                       // SOFT 与未开启真·高级材质时**完全同一套控件**（miuix glass，无背景板），
                       // LIQUID 才切到独立的液态玻璃实现。（hasMini 已含此条件，直接渲染）
-                          if (isLiquid) {
+                          if (navLiquid) {
                               LiquidNowPlayingBar(
                                   state = playerState,
                                   backdrop = liquidBackdrop,
@@ -2030,7 +2042,7 @@ fun KibaMainScreen() {
                               },
                       ) {
                       // Termux Ultra 悬浮底栏：左右各 24dp 内缩成浮动胶囊，贴系统导航栏上边缘
-                      if (isLiquid) {
+                      if (navLiquid) {
                           // 液态分支整块交叉淡出：压扁的本体在 48dp 窄形状下液态
                           // 高光 / lens 会渲染出竖线 artifact（真机实测），且内部固定
                           // 54dp 高不服从压矮约束 —— 收窄胶囊改由下方单格导航栏接管。
@@ -2114,7 +2126,7 @@ fun KibaMainScreen() {
                                   },
                               contentAlignment = Alignment.Center,
                           ) {
-                              if (isLiquid) {
+                              if (navLiquid) {
                                   // 液态：单格 LiquidNavigationBar 接管左胶囊 —— 自带玻璃方 +
                                   // accent glyph（当前页 tag 高亮），48dp 方形下液态效果干净，
                                   // 与右端账户控件同材质同高
@@ -2206,7 +2218,7 @@ fun KibaMainScreen() {
                                       }
                                   },
                           ) {
-                              if (isLiquid) {
+                              if (navLiquid) {
                                   LiquidNavigationBar(
                                       // 收窄态只显示图标不显示文字（AM++ 口径）：去 label
                                       items = listOf(
@@ -2271,7 +2283,7 @@ fun KibaMainScreen() {
                                   bottom = systemNavBarsHeight + 8.dp,
                               ),
                       ) {
-                          if (isLiquid) {
+                          if (navLiquid) {
                               LiquidNowPlayingBar(
                                   state = playerState,
                                   backdrop = liquidBackdrop,
@@ -2438,7 +2450,8 @@ fun KibaMainScreen() {
     CompositionLocalProvider(
         LocalGlassDialogBackdrop provides glassNavBackdrop,
         // 液态玻璃弹层用同一条内容取景层的 kyant 版本；SOFT 时置 null，弹层回落 miuix glass
-        LocalLiquidBackdrop provides if (isLiquid) liquidBackdrop else null,
+        // 混搭：任一区域为液态就提供液态取景（液态控件自己按区域闸门决定是否用它）
+        LocalLiquidBackdrop provides if (anyLiquid) liquidBackdrop else null,
     ) {
       // 预测性返回下层预览：z 序在 Scaffold（缩小层）之下，手势中随缩小露出。
       // 预览层是目标页的**完整镜像**（独立 Scaffold：顶栏 + 内容 + 底栏），并复用
@@ -2662,8 +2675,9 @@ fun KibaMainScreen() {
                               // 内容注册到取景层：顶栏/底栏透过它折射页面内容
                               .layerBackdrop(glassNavBackdrop)
                               // 液态玻璃另注册一条 kyant 取景链（两套 Backdrop 类型不通用）。
-                              // 只在 LIQUID 时挂载，SOFT 不做二次录制，滚动开销与改动前一致。
-                              .then(if (isLiquid) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
+                              // 任一区域为液态时挂载（液态控件采样需要），全柔光不做二次
+                              // 录制，滚动开销与改动前一致。
+                              .then(if (anyLiquid) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
                       ) {
                   val sub = subStack.lastOrNull()
                   // 页面切换动画：
@@ -2803,8 +2817,12 @@ fun KibaMainScreen() {
       PlayerSheetOverlay(
           state = playerSheet,
           systemNavBarsHeight = systemNavBarsHeight,
+          // 混搭口径：sheet 承接层（迷你条内容镜像）跟「导航栏」区域材质
+          miniLiquid = navLiquid,
           modifier = Modifier.fillMaxSize(),
-          backdrop = if (isLiquid) null else glassNavBackdrop,
+          // 液态玻璃档 miuix 取景链已摘除，传 null 回落黑底座（展开后本即黑底，观感一致）。
+          // 混搭口径：sheet 从迷你条（导航栏区域）生长，跟「导航栏」材质。
+          backdrop = if (navLiquid) null else glassNavBackdrop,
       )
     }
       } // 预测性返回预览层 Box

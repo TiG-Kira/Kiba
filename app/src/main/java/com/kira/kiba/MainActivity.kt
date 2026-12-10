@@ -29,7 +29,11 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalDeviceTier
 import com.kira.kiba.ui.material.LocalMaterialFamily
+import com.kira.kiba.ui.material.LocalNavBarMaterial
+import com.kira.kiba.ui.material.LocalTopBarActionMaterial
+import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.MaterialMix
 import com.kira.kiba.ui.navigation.KibaMainScreen
 import com.kira.kiba.ui.theme.KibaMotion
 import com.kira.kiba.ui.theme.KibaTheme
@@ -77,12 +81,26 @@ class MainActivity : ComponentActivity(), NavigationEventDispatcherOwner {
             // 每次 onCreate 同步一次；设置页重新评分后由评分页再同步。
             remember(grade) { KibaMotion.syncFromScore(grade.total) }
             val family = remember { MaterialFamily.of(SpUtil.getMaterialFamily()) }
-            val materialEnabled = remember(grade) {
+            // 混搭（MIX）：三个区域各自读配置；非混搭时三区域全部跟随全局 family。
+            // 真高级材质关闭（或评分不达标）时统一回落 SOFT——= 未开启高级材质的
+            // 原生控件路径，消费点（顶栏 / 弹层 / 导航栏 / 迷你条）无需重复判断开关。
+            val mix = remember { MaterialMix.current() }
+            val advancedOn = remember(grade) {
                 SpUtil.isAdvancedMaterialEnabled() && grade.total >= DeviceGrade.PASS_SCORE
             }
+            val zoneTopBarDialog =
+                if (advancedOn && family == MaterialFamily.MIX) mix.topBarDialog else MaterialFamily.SOFT
+            val zoneTopBarAction =
+                if (advancedOn && family == MaterialFamily.MIX) mix.topBarAction else MaterialFamily.SOFT
+            val zoneNavBar =
+                if (advancedOn && family == MaterialFamily.MIX) mix.navBar else MaterialFamily.SOFT
+            val materialEnabled = advancedOn
             CompositionLocalProvider(
                 LocalAdvancedMaterialEnabled provides materialEnabled,
                 LocalMaterialFamily provides family,
+                LocalTopBarDialogMaterial provides zoneTopBarDialog,
+                LocalTopBarActionMaterial provides zoneTopBarAction,
+                LocalNavBarMaterial provides zoneNavBar,
                 LocalDeviceTier provides grade.tier,
             ) {
                 KibaTheme {

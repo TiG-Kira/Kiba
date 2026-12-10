@@ -37,7 +37,8 @@ fun KibaGlassBottomSheet(
     val enabled = LocalAdvancedMaterialEnabled.current
     val glassBackdrop = LocalGlassDialogBackdrop.current
     val liquidBackdrop = LocalLiquidBackdrop.current
-    val family = LocalMaterialFamily.current
+    // 混搭口径：底部弹层与对话框同类，跟「标题栏和对话框」区域材质
+    val family = LocalTopBarDialogMaterial.current
 
     // 柔光：需要 miuix backdrop；液态：backdrop 形态不同，暂以 miuix glass 呈现，
     // 只要高级材质开启且存在任一可取景 backdrop 就用玻璃抽屉。

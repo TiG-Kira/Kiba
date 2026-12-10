@@ -82,7 +82,8 @@ fun KibaGlassDialog(
     content: @Composable () -> Unit,
 ) {
     val enabled = LocalAdvancedMaterialEnabled.current && !forceDefault
-    val family = LocalMaterialFamily.current
+    // 混搭口径：对话框跟「标题栏和对话框」区域材质
+    val family = LocalTopBarDialogMaterial.current
     val liquidBackdrop = LocalLiquidBackdrop.current
     val backdrop = LocalGlassDialogBackdrop.current
 

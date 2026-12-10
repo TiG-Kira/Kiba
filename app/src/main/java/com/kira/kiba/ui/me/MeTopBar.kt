@@ -53,7 +53,7 @@ import com.kira.kiba.ui.common.COVER_LIGHT_LUMINANCE
 import com.kira.kiba.ui.common.LocalPageIsTop
 import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
-import com.kira.kiba.ui.material.LocalMaterialFamily
+import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
@@ -214,7 +214,8 @@ fun MeTopBarSlot(
 
     val liquidSkin = useLiquidBar()
     var liquidSkinCollapsedPx by remember { mutableIntStateOf(0) }
-    val liquidActions = LocalMaterialFamily.current == MaterialFamily.LIQUID &&
+    val liquidActions = // 混搭口径：顶栏按钮跟「标题栏按钮」区域材质
+        LocalTopBarActionMaterial.current == MaterialFamily.LIQUID &&
         LocalAdvancedMaterialEnabled.current && systemAppearance
 
     Box {

@@ -91,6 +91,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenDeviceScore: () -> Unit,
     onOpenAvatarCrop: () -> Unit,
+    onOpenMaterialMix: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val themeMode by KibaState.themeMode.collectAsState()
@@ -260,7 +261,8 @@ fun SettingsScreen(
                         enabled = passes,
                         startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                     )
-                    // 风格选择：两档实现差异很大（液态是胶囊 + 透镜着色器，柔光是取景柔化），
+                    // 风格选择：三档（柔光玻璃+ / 液态玻璃 / 混搭），实现差异很大
+                    //（液态是胶囊 + 透镜着色器，柔光是取景柔化，混搭按区域各选一种），
                     // 都涉及全局 CompositionLocal，改完同样走 Activity 重启落地。
                     val families = MaterialFamily.entries
                     OverlaySpinnerPreference(
@@ -279,6 +281,16 @@ fun SettingsScreen(
                             context.restartMainActivity()
                         },
                     )
+                    // 混搭自定义入口：只在选中混搭且高级材质可用时出现。
+                    // 配置页内改动写 SpUtil 后由配置页自行重启落地。
+                    if (passes && advancedOn && MaterialFamily.of(materialFamily) == MaterialFamily.MIX) {
+                        ArrowPreference(
+                            title = "配置混搭材质",
+                            summary = "标题栏和对话框 / 标题栏按钮 / 导航栏 各选一种材质",
+                            startAction = { PrefIcon(MiuixIcons.AutoDashboard, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
+                            onClick = onOpenMaterialMix,
+                        )
+                    }
                 }
             }
 
