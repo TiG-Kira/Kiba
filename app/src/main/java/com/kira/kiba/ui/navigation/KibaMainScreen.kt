@@ -1019,7 +1019,13 @@ fun KibaMainScreen() {
         KibaState.ThemeMode.Dark -> true
         KibaState.ThemeMode.System -> systemDark
     }
-    LaunchedEffect(statusActivity, themeIsDark, subStack, selectedTab) {
+    // 上拉播放页 sheet 走的是独立 PlayerSheetState（不走 subStack）：展开时其内部
+    // SongDetailTopBarSlot 按封面写状态栏白字，收起（collapse）不改 subStack/selectedTab，
+    // 若兜底 key 不含 sheet 状态就不会重启 → 白字残留（实证：拉出播放页再返回仍白）。
+    // 把 composed 作为 snapshot state 纳入 key：sheet 收起动画结束卸载时兜底重启、写回
+    // 主题默认色；展开时兜底先写默认、sheet 顶栏组合更深随后按封面覆盖，时序不变。
+    val playerSheetComposed by remember { derivedStateOf { playerSheet.composed } }
+    LaunchedEffect(statusActivity, themeIsDark, subStack, selectedTab, playerSheetComposed) {
         val window = statusActivity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
             !themeIsDark
