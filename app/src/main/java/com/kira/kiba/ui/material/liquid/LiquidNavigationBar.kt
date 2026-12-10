@@ -311,8 +311,19 @@ fun LiquidNavigationBar(
             val drifted = !dragAnimation.isAnimatingValue &&
                 abs(dragAnimation.value - target.toFloat()) > 0.02f
             if (target != lastAnimatedState.intValue || drifted) {
+                val indexChanged = target != lastAnimatedState.intValue
                 lastAnimatedState.intValue = target
-                dragAnimation.animateToValue(target.toFloat())
+                if (indexChanged) {
+                    // 真·切 tab：完整飞行（press 玻璃浮现 + 果冻弹跳 + release 凝回）。
+                    dragAnimation.animateToValue(target.toFloat())
+                } else {
+                    // 仅位置自愈（折叠态恢复正常后 value 残留微小漂移）：静默对齐，不 press。
+                    // animateToValue 内部的 press() 会把 pressProgress 从 0 弹到 1 再 release 回 0；
+                    // barLayerBlock 让**整条 Row A（五个 tag）**随 pressProgress 放大 16dp，
+                    // 于是折叠恢复后五个 tag 会一起轻微抖一下才收敛（液态专属，miuix 无此
+                    // 状态机）。settleTo 只对齐位置与速度，完全不碰 press / scale 动画。
+                    dragAnimation.settleTo(target.toFloat())
+                }
             }
         }
     }

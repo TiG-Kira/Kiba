@@ -2906,12 +2906,17 @@ fun KibaMainScreen() {
       PlayerSheetOverlay(
           state = playerSheet,
           systemNavBarsHeight = systemNavBarsHeight,
-          // 混搭口径：sheet 承接层（迷你条内容镜像）跟「导航栏」区域材质
+          // 混搭口径：sheet 承接层（迷你条内容镜像 + 卡片展开质感）跟「导航栏」材质
           miniLiquid = navLiquid,
+          // 顶栏液态按钮 / 皮肤取景层：任一区域液态就要注册（混搭时仅按钮区液态也需）
+          sheetAnyLiquid = anyLiquid,
           modifier = Modifier.fillMaxSize(),
-          // 液态玻璃档 miuix 取景链已摘除，传 null 回落黑底座（展开后本即黑底，观感一致）。
-          // 混搭口径：sheet 从迷你条（导航栏区域）生长，跟「导航栏」材质。
-          backdrop = if (navLiquid) null else glassNavBackdrop,
+          // 卡片展开期的玻璃质感采样主屏取景层（透过卡片看到底层曲库页）。柔光档
+          // 走 miuix glassPanel(glassNavBackdrop)，液态档走 kyant drawBackdrop(liquidBackdrop)，
+          // 拉伸时呈现对应材质的模糊/折射，而不是纯白。两条取景层都注册在 Scaffold
+          // 内容层、与本 sheet 是兄弟节点，不成环。
+          backdrop = glassNavBackdrop,
+          liquidCardBackdrop = if (navLiquid) liquidBackdrop else null,
       )
     }
       } // 预测性返回预览层 Box

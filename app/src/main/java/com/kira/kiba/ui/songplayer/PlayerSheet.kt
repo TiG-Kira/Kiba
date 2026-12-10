@@ -61,6 +61,18 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import com.kyant.backdrop.BackdropEffectScope
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.shapes.Capsule
+import com.kira.kiba.ui.material.liquid.LiquidBarHighlight
+import com.kira.kiba.ui.material.liquid.LiquidBarShadow
+import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
+import com.kira.kiba.ui.material.liquid.liquidBarEffects
+import com.kira.kiba.ui.navigation.LocalGlassTopAppBarBackdrop
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShadows
@@ -231,12 +243,24 @@ class PlayerSheetState(private val scope: CoroutineScope) {
 fun PlayerSheetOverlay(
     state: PlayerSheetState,
     systemNavBarsHeight: androidx.compose.ui.unit.Dp,
-    /** 导航栏区域是否液态玻璃（混搭口径）：决定承接层迷你条内容镜像的渲染口径。 */
+    /** 导航栏区域是否液态玻璃（混搭口径）：决定迷你条镜像与卡片展开质感的渲染口径。 */
     miniLiquid: Boolean = false,
+    /** 任一区域是否液态：决定顶栏液态按钮 / 液态皮肤取景层是否注册（与外层 anyLiquid 同口径）。 */
+    sheetAnyLiquid: Boolean = false,
     modifier: Modifier = Modifier,
+    /** 柔光玻璃卡片质感取的主屏取景层（miuix），拉伸期透出底层主屏内容。 */
     backdrop: Backdrop? = null,
+    /** 液态玻璃卡片质感取的主屏取景层（kyant）；非空且 [miniLiquid] 时卡片走液态质感。 */
+    liquidCardBackdrop: com.kyant.backdrop.Backdrop? = null,
 ) {
     if (!state.composed) return
+
+    // sheet 独立取景层：录制播放页自身内容（黑底 + 封面），供顶栏按钮 / band / 液态皮肤
+    // 采样——此前顶栏沿用外层主屏取景层，采到白色曲库页，导致按钮底板显亮（误判为没
+    // 继承暗色）。注册在内容节点、采样在兄弟顶栏槽，避免「祖先取样画进子树」的
+    // RenderNode 成环（历史 SIGSEGV 坑，见 KibaMainScreen 取景层宿主注释）。
+    val sheetGlassBackdrop = rememberLayerBackdrop()
+    val sheetLiquidBackdrop = rememberLiquidLayerBackdrop()
 
     // ── 预测性返回（专门适配）：sheet 全开时接管系统返回手势。
     // 本覆盖层组合在 Scaffold 之后（组合顺序最末）→ 优先级高于路由级预测性返回：
@@ -273,6 +297,21 @@ fun PlayerSheetOverlay(
     // 材质/描边按主题记忆（与迷你条同口径：对象身份变化会把玻璃拖进重录）
     val sheetMaterial = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
     val sheetStroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
+    // 液态玻璃卡片的形体 / 效果 lambda 一律 remember：kyant drawBackdrop 的节点元素
+    // 按 lambda 身份判等，每次重组新建会触发整套取景重录（滚动细抖，见 LiquidGlassPill）。
+    // 卡片本体是动态圆角（胶囊→设备圆角），但玻璃质感只需贴近形体；落位后玻璃层
+    // 整体撤掉，用固定 Capsule 不会在终态残留描边。
+    val liquidCardShape: () -> androidx.compose.ui.graphics.Shape = remember { { Capsule() } }
+    val liquidCardEffects: BackdropEffectScope.() -> Unit = remember { { liquidBarEffects() } }
+    val liquidCardHighlight = remember { { LiquidBarHighlight } }
+    val liquidCardShadow = remember { { LiquidBarShadow } }
+    // 液态卡片的表面色：跟随主题（亮/暗），与液态迷你条同口径——拉伸期透出的是
+    // 底层主屏内容经 vibrancy+blur+lens 的质感，而不是一层不透明纯白。
+    val liquidCardSurfaceTint = remember(isDark) {
+        if (isDark) Color(0xFF121212).copy(alpha = 0.40f) else Color(0xFFFAFAFA).copy(alpha = 0.40f)
+    }
+    val liquidCardOnDraw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit =
+        remember(liquidCardSurfaceTint) { { drawRect(liquidCardSurfaceTint) } }
     // 完全落位（展开动画收尾、非拖拽）即撤掉玻璃框体：glassPanel 的描边 / 边缘光 /
     // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「框体边」。
     // 撤除时机取动画完全结束（progress>=0.999 且无拖拽快照），落位瞬间内容 alpha 已到
@@ -370,29 +409,45 @@ fun PlayerSheetOverlay(
                     shape = RoundedCornerShape(lerp(miniCorner, deviceCornerDp, p))
                     clip = true
                 }
-                // 液态玻璃卡片：与迷你条完全同款材质（layerBackdrop 模糊 + 折射着色器
-                // + 边缘光），AM++ 用 kyant backdrop 的 vibrancy+blur+lens 同源配方。
-                // 落位后内容完全不透明盖住玻璃层，最终观感不变。
+                // 卡片展开期的玻璃质感：拉伸时呈现跟「导航栏材质」一致的模糊 /
+                // 折射，而不是一层纯白背景。采样源必须是**主屏**取景层（透过卡片
+                // 看到底层曲库页，AM 玻璃卡片的观感），且主屏 backdrop 注册在 Scaffold
+                // 内容层、与本卡片是兄弟节点——不会形成「祖先取样画进子树」的成环。
+                // 绝不能用 sheet 自己的取景层（它在卡片子树内，祖先采样必成环 SIGSEGV）。
+                // 落位后（sheetFullyOpen）玻璃层整体撤掉，内容黑底接管，终态观感不变。
                 .then(
-                    if (backdrop != null && !sheetFullyOpen.value) {
-                        Modifier.glassPanel(
-                            backdrop = backdrop,
-                            shape = sheetShape,
-                            style = GlassDefaults.Style,
-                            material = sheetMaterial,
-                            stroke = sheetStroke,
-                            shadow = GlassShadows.Float,
-                            shading = false,
-                        )
+                    if (!sheetFullyOpen.value) {
+                        if (miniLiquid && liquidCardBackdrop != null) {
+                            // 液态档：kyant drawBackdrop + vibrancy+blur+lens 色散，
+                            // 与液态迷你条完全同源的厚玻璃质感。
+                            Modifier.drawBackdrop(
+                                backdrop = liquidCardBackdrop,
+                                shape = liquidCardShape,
+                                effects = liquidCardEffects,
+                                highlight = liquidCardHighlight,
+                                shadow = liquidCardShadow,
+                                onDrawSurface = liquidCardOnDraw,
+                            )
+                        } else if (backdrop != null) {
+                            // 柔光档：miuix glassPanel，puredThinGlass 自带本色底，
+                            // 不再叠不透明纯色 background（那会盖住模糊质感变纯白）。
+                            Modifier.glassPanel(
+                                backdrop = backdrop,
+                                shape = sheetShape,
+                                style = GlassDefaults.Style,
+                                material = sheetMaterial,
+                                stroke = sheetStroke,
+                                shadow = GlassShadows.Float,
+                                shading = false,
+                            )
+                        } else {
+                            // 双取景层都缺（理论不会发生）：半透明本色兜底，仍保留质感余地。
+                            Modifier.background(MiuixTheme.colorScheme.background.copy(alpha = 0.85f))
+                        }
                     } else {
                         Modifier
                     },
                 )
-                // 卡片底：材质本色（主题背景色），不再压 25% 黑 —— 展开过程底板
-                // 保持玻璃材质的通透本色，逐步过渡给播放页（黑底座由内容层
-                // drawBehind 延后渐入承担）。真迷你条已在 sheet 组合瞬间隐藏
-                //（见 KibaMainScreen），不会透出「第二个控件」。
-                .background(MiuixTheme.colorScheme.background)
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { state.dragBy(it) },
@@ -442,16 +497,33 @@ fun PlayerSheetOverlay(
                     }
                 },
             ) {
-                CompositionLocalProvider(
-                    LocalTopBarClearance provides with(density) { headerPx.toDp() },
-                    LocalSystemNavBarBottom provides systemNavBarsHeight,
+                // 播放页内容注册到 sheet 自己的取景层：顶栏按钮 / band / 液态皮肤
+                // 采样它=采样播放页本身（黑底 + 封面），而不是外层主屏的白色曲库页。
+                // 取景层挂在这块（顶栏槽的兄弟节点）→ 顶栏采样是兄弟取样，不成环。
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(sheetGlassBackdrop)
+                        .then(
+                            if (sheetAnyLiquid) Modifier.liquidLayerBackdrop(sheetLiquidBackdrop) else Modifier,
+                        ),
                 ) {
-                    SongPlayerScreen(
-                        scrollBehavior = sheetScrollBehavior,
-                        onBack = { state.collapse() },
-                    )
+                    CompositionLocalProvider(
+                        LocalTopBarClearance provides with(density) { headerPx.toDp() },
+                        LocalSystemNavBarBottom provides systemNavBarsHeight,
+                    ) {
+                        SongPlayerScreen(
+                            scrollBehavior = sheetScrollBehavior,
+                            onBack = { state.collapse() },
+                        )
+                    }
                 }
-                // 顶栏槽：与页面模式同一组件，钉在面板顶沿
+                // 顶栏槽：与页面模式同一组件，钉在面板顶沿。覆盖两条取景层为 sheet
+                // 自己的——此前沿用外层主屏取景层，采到白色曲库页 → 按钮底板显亮。
+                CompositionLocalProvider(
+                    LocalGlassTopAppBarBackdrop provides sheetGlassBackdrop,
+                    LocalLiquidBackdrop provides if (sheetAnyLiquid) sheetLiquidBackdrop else null,
+                ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -485,6 +557,7 @@ fun PlayerSheetOverlay(
                         )
                     }
                 }
+                } // CompositionLocalProvider（顶栏取景层覆盖为 sheet 自身）
             }
 
             // ── 迷你条内容镜像：播放栏承接动画 ──
