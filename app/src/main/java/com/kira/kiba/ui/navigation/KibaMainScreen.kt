@@ -19,6 +19,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -145,6 +146,7 @@ import com.kira.kiba.ui.tools.ToolboxScreen
 import com.kira.kiba.ui.tools.VersionMapScreen
 import com.kira.kiba.ui.songdetail.SongDetailScreen
 import com.kira.kiba.ui.songplayer.NowPlayingBar
+import com.kira.kiba.ui.songplayer.NOW_PLAYING_BAR_CLEARANCE
 import com.kira.kiba.ui.songplayer.PlayerBarSnapshot
 import com.kira.kiba.ui.songplayer.PlayerSheetOverlay
 import com.kira.kiba.ui.songplayer.PlayerSheetState
@@ -259,6 +261,17 @@ val LocalSystemNavBarBottom = staticCompositionLocalOf<Dp> { 0.dp }
  * 因此「有没有播放条」两态都不需要页面自己判断，也不会和系统导航栏重复让位。
  */
 val LocalNowPlayingBarInset = staticCompositionLocalOf<Dp> { 0.dp }
+
+/**
+ * 主页 Tab 底部迷你播放条的让位量（胶囊 66dp + 间距），未在播时为 0（随动画过渡）。
+ *
+ * 主页五个 Tab 播放期间常驻迷你条（底栏导航上方一行），页面内容自行垫高：
+ * Me / Settings 走 `pageContentPadding(bottomExtra = 16 + 本值)`，Agent 聊天页把
+ * 本值叠进输入栏 bottom 与消息列表 contentPadding。二级页不用（它们走
+ * [LocalNowPlayingBarInset]，播放条直接坐在底栏位置、占高已由 Scaffold 现算）。
+ * 值由 MainScreen 统一动画后下发，各页读现值即可，无需自带播放态侦听。
+ */
+val LocalHomeMiniPlayerInset = staticCompositionLocalOf<Dp> { 0.dp }
 
 enum class KibaTab(val title: String) {
     Songs("曲库"),
@@ -1847,8 +1860,10 @@ fun KibaMainScreen() {
                       // 收窄 = 三个控件一列：左胶囊（当前页 tag，高亮）+ 中迷你条 +
                       // 右脱离账户控件，底边同线。容器高度钉死在展开态 —— Scaffold
                       // 内容 padding 不随动画变；全部运动在 layout/draw 相位，零重组。
-                      val hasMini =
-                          (tab == KibaTab.Songs || tab == KibaTab.Listen) && playerState.track != null
+                      // 迷你播放条在主页**五个 Tab** 恒显示（正在播放即可），各页自行
+                      // 让位（Songs/Listen 走各自 bottomExtra；Agent 输入栏 / Me /
+                      // Settings 走 pageContentPadding 垫高）。
+                      val hasMini = playerState.track != null
                       // 脱离控件的目标页：账户 tab（主线口径：右侧按钮 = 账户页）
                       val detachedTab = KibaTab.Me
                       val detachedIndex = tabs.indexOf(detachedTab)
@@ -2679,11 +2694,23 @@ fun KibaMainScreen() {
           } else {
               (padding.calculateBottomPadding() - systemNavBarsHeight).coerceAtLeast(0.dp)
           }
+          // 主页迷你播放条让位量：主页五 Tab 常驻播放条（正在播放即可）出现时统一
+          // 垫高（胶囊 66dp + 间距），动画过渡与 Songs/Listen 的两阶段垫高同节拍。
+          // 二级页恒 0（它们的播放条占高走 LocalNowPlayingBarInset）。
+          val playbackForInset by SongPlaybackController.state.collectAsState()
+          val homeMiniInset by animateDpAsState(
+            targetValue = if (subStack.isEmpty() && playbackForInset.track != null) {
+                NOW_PLAYING_BAR_CLEARANCE + 12.dp
+            } else 0.dp,
+            animationSpec = KibaMotion.snapOr(spring()),
+            label = "homeMiniInset",
+          )
           CompositionLocalProvider(
               LocalTopBarClearance provides topBarClearance,
               LocalNavBarBottomPadding provides navBarBottomPadding,
               LocalSystemNavBarBottom provides systemNavBarsHeight,
               LocalNowPlayingBarInset provides nowPlayingInset,
+              LocalHomeMiniPlayerInset provides homeMiniInset,
           ) {
               // 玻璃弹层宿主必须与内容取景层是**兄弟**（同一个 Box 的两个子节点）：
               // GlassPopup 系原地渲染并采样内容层，若宿主挂在被 layerBackdrop 录制的

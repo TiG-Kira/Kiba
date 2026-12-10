@@ -52,6 +52,7 @@ import com.kira.kiba.ui.common.DxRatingTag
 import com.kira.kiba.ui.common.RatingTrendCard
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
+import com.kira.kiba.ui.navigation.LocalHomeMiniPlayerInset
 import com.kira.kiba.ui.common.KibaIconTint
 import com.kira.kiba.ui.common.KibaPanel
 import com.kira.kiba.ui.common.KibaStatRow
@@ -194,7 +195,10 @@ fun MeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = pageContentPadding(),
+            // 主页迷你播放条常驻（正在播放即可）：底部垫高随 MainScreen 统一动画过渡
+            contentPadding = pageContentPadding(
+                bottomExtra = 16.dp + LocalHomeMiniPlayerInset.current,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // ── 置顶：Rating 主视觉 ──

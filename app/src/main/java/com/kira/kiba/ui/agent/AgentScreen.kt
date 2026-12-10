@@ -81,6 +81,7 @@ import com.kira.kiba.ui.common.difficultyColor
 import com.kira.kiba.ui.common.difficultyLabel
 import com.kira.kiba.ui.material.KibaGlassDialog
 import com.kira.kiba.ui.navigation.LocalNavBarBottomPadding
+import com.kira.kiba.ui.navigation.LocalHomeMiniPlayerInset
 import com.kira.kiba.ui.navigation.LocalTopBarClearance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -160,7 +161,10 @@ fun AgentScreen(
     // 为零， imePadding 顶不动内容，输入框反而沉底撞上悬浮底栏。
     val density = LocalDensity.current
     val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp() }
-    val inputRowBottom = (navBarBottom + 22.dp - imeBottomDp).coerceAtLeast(12.dp)
+    // 主页迷你播放条让位量（MainScreen 统一动画下发）：输入栏与消息列表底部都要
+    // 站到播放条上沿 —— 播放条悬浮在底栏导航上方一行。
+    val miniInset = LocalHomeMiniPlayerInset.current
+    val inputRowBottom = (navBarBottom + 22.dp + miniInset - imeBottomDp).coerceAtLeast(12.dp)
     // 已配置 LLM 才允许自由提问；否则只能从「功能」按钮点技能
     val llmReady = remember {
         SpUtil.isLlmEnabled() && (SpUtil.getLlmApiKey().isNotBlank() || SpUtil.getLlmBaseUrl().isNotBlank())
@@ -583,9 +587,20 @@ fun AgentScreen(
                             top = clearance + 8.dp,
                             bottom = 8.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        // 消息间距分层（亲密性）：换角色 14dp 拉开「一轮对话」的组界，
+                        // 同角色连续（多段进度卡 + 正文）6dp 归组。间距本身表达亲疏，
+                        // 不再全列表均分 10dp。
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(messages.size) { index ->
+                            val gap = if (index == 0) {
+                                0.dp
+                            } else if (messages[index].fromUser != messages[index - 1].fromUser) {
+                                14.dp
+                            } else {
+                                6.dp
+                            }
+                            if (gap > 0.dp) Spacer(Modifier.height(gap))
                             ChatBubble(messages[index], onOpenSong = onOpenSong)
                         }
                         if (thinking) {
@@ -829,30 +844,30 @@ private fun ChatBubble(msg: AgentSession.Turn, onOpenSong: (Int, String) -> Unit
                 is ChatBlock.Reasoning -> ReasoningCard(text = block.text, streaming = live)
                 is ChatBlock.Text -> ChatTextBubble(text = block.text, fromUser = msg.fromUser)
             }
-            if (index != blocks.lastIndex) Spacer(Modifier.height(8.dp))
+            if (index != blocks.lastIndex) Spacer(Modifier.height(6.dp))
         }
 
         // 歌曲卡：点击进入歌曲详情
         msg.songs.forEach { song ->
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             SongAgentCard(song = song, onClick = { onOpenSong(song.id, song.game) })
         }
 
         // 技能卡：点击直接执行
         msg.skills.forEach { skill ->
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             SkillAgentCard(skill = skill)
         }
 
         // B50 卡：总分 + 旧曲 35 / 新曲 15
         msg.b50?.let { b50 ->
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Best50AgentCard(info = b50)
         }
 
         // 梗图：技能产出的图片（缓存里，可长按保存 / 复制 / 分享）
         if (msg.imageUri.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             AgentImage(uri = msg.imageUri)
         }
     }
@@ -871,7 +886,15 @@ private fun ChatTextBubble(text: String, fromUser: Boolean) {
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(if (fromUser) 0.82f else 0.92f)
+                // 用户气泡**按内容收宽**（短句不再撑成整行大块，右对齐的贴话感更强）；
+                // Agent 回复是 Markdown 长文，保持定宽保证标题/表格/代码块有排版空间。
+                .then(
+                    if (fromUser) {
+                        Modifier.weight(1f, fill = false)
+                    } else {
+                        Modifier.fillMaxWidth(0.92f)
+                    },
+                )
                 // 长按整段气泡复制文本：模型给的答案经常要粘到别处，之前只能手拖选中
                 .combinedClickable(
                     onClick = {},
@@ -890,7 +913,10 @@ private fun ChatTextBubble(text: String, fromUser: Boolean) {
                     if (fromUser) {
                         MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
                     } else {
-                        MiuixTheme.colorScheme.surface
+                        // surfaceContainer 比页面背景高一档：气泡是「浮起的卡片」，
+                        // 与背景拉开对比（对齐设计书「图形—背景清晰边界」），Markdown
+                        // 内部的 surfaceVariant 代码底仍能再高一档形成第三层
+                        MiuixTheme.colorScheme.surfaceContainer
                     },
                     RoundedCornerShape(
                         topStart = 14.dp,
@@ -899,7 +925,7 @@ private fun ChatTextBubble(text: String, fromUser: Boolean) {
                         bottomEnd = if (fromUser) 4.dp else 14.dp,
                     ),
                 )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (fromUser) {
                 // 用户消息保持原样（原文本，不做 markdown 解析）
@@ -975,7 +1001,7 @@ private fun SkillInvocationCard(
             }
             if (expanded) {
                 calls.forEach { call ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.Top) {
                         // 状态点：成功 = 主色，失败 = error 色
                         Box(
@@ -1181,7 +1207,7 @@ private fun Best50AgentCard(info: KibaAgent.Best50Info) {
                 color = MiuixTheme.colorScheme.onSurface,
             )
             if (info.entries.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 info.entries.take(6).forEachIndexed { i, r ->
                     Text(
                         text = "${i + 1}. ${r.title} [${difficultyLabel(r.levelIndex)} ${r.level}] " +
