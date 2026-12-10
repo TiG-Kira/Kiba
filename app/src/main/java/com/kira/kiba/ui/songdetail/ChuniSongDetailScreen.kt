@@ -39,6 +39,7 @@ import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.VGap
 import com.kira.kiba.ui.common.chuniComboText
 import com.kira.kiba.ui.common.chuniDifficultyAccent
+import com.kira.kiba.ui.common.chuniDifficultyColor
 import com.kira.kiba.ui.common.chuniDifficultyLabel
 import com.kira.kiba.ui.common.chuniFcDisplay
 import com.kira.kiba.ui.common.chuniRatingText
@@ -148,7 +149,7 @@ fun ChuniSongDetailScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "song id $songId · 数据来源：落雪曲库（lxns）",
+                    text = "数据来源：落雪曲库（lxns）",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -186,7 +187,7 @@ private fun ChuniChartCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ChuniDifficultyChip(
                     text = "${chuniDifficultyLabel(chart.difficultyIndex)} ${chart.level}",
-                    color = accent,
+                    color = chuniDifficultyColor(chart.difficultyIndex),
                 )
                 HGap()
                 Text(

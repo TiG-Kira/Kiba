@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-11 03:28 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.7 / vc201**（tag `v4.2.7` 已发布，CI success）
+> 最后更新：2026-12-11 03:41 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.8 / vc202**（tag `v4.2.8` 已发布，CI success）／本轮 **4.2.9 / vc203** 发版中
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -11,7 +11,7 @@
 - **4.2.7 / vc201** 已发布：中二侧「歌曲详情页 / 谱面详情页」按舞萌侧 4.0 设计语言统一改版（信息网格 InfoTile、谱面 hero 渐变头、成绩卡、notes 堆叠条）。ULTIMA 配色改为近黑暗红 + 正红强调。提交 `feat(ui): 中二详情页按舞萌侧统一 UI 改版`。
 - `ed3923a`：ULTIMA 配色二次对齐官方（主色 `0xFF2A0C12`、强调色 `0xFFB3394A`，黑主+深绯红，勿与 EXPERT 亮粉 `0xFFF2547C` 混淆）；满分口径 1009000 → 1010000（**1009000 是 SSS+ 阈值，不是满分**）。**已编译验证通过**（本轮补跑 `compileDebugKotlin`）。
 
-## 二、本轮会话完成（2026-12-11 03:28，已编译验证，待提交/发版）
+## 二、v4.2.8 会话完成（2026-12-11 03:28，已编译验证，已发版）
 
 两项待办 A、B 都已完成，本地 `compileDebugKotlin` 验证通过（SDK37 环境由 CI 保证；本地用 SDK36 代验代码正确性）。
 
@@ -35,6 +35,17 @@
   - `ChuniNotesSync.sync()` 保留为兜底（主源已自带物量，正常补不到东西）。
 - 来源文案：`ui/songdetail/ChuniSongDetailScreen.kt` 页脚「水鱼曲库（diving-fish）」→「落雪曲库（lxns）」；两处过时注释同步更新。
 - 验证：Python 模拟映射（版本名/WE 汉字/物量全对）+ `compileDebugKotlin` 通过。
+
+---
+
+## 二·补、v4.2.9 收尾改动（2026-12-11 03:41，已编译验证，发版中）
+
+用户「最后一个事情」，两处小 UI 调整，本地 `compileDebugKotlin` 通过：
+
+1. **中二歌曲详情页页脚**：去掉 `song id xxxx`，只保留「数据来源：落雪曲库（lxns）」。`ui/songdetail/ChuniSongDetailScreen.kt` footer。
+2. **ULTIMA 难度 tag 颜色**：全项目难度 chip 统一改用 `chuniDifficultyColor(index)`（ULTIMA = 近黑 `0xFF2A0C12`），把详情页原来误用 `chuniDifficultyAccent`（深绯红 `0xFFB3394A`）的两处 chip 改回黑色，与歌曲卡片/Best 页/曲库页一致（「对齐 tag」）。
+   - 改动文件：`ui/songdetail/ChuniSongDetailScreen.kt`、`ui/songdetail/ChuniChartDetailScreen.kt`（各 1 行 chip color + 1 行 import）。
+   - **ULTIMA 其他颜色全部不动**：hero 渐变 / 定数大字 / 成绩卡高亮仍用 `accent`（深绯红），符合「只把 tag 改黑，别的 ultima 颜色都不动」。其他难度 chip 颜色不变（其 accent == 难度色）。
 
 ---
 

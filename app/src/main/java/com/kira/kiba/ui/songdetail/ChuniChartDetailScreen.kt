@@ -51,6 +51,7 @@ import com.kira.kiba.ui.common.KibaStatTile
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.chuniComboText
 import com.kira.kiba.ui.common.chuniDifficultyAccent
+import com.kira.kiba.ui.common.chuniDifficultyColor
 import com.kira.kiba.ui.common.chuniDifficultyLabel
 import com.kira.kiba.ui.common.chuniFcDisplay
 import com.kira.kiba.ui.common.chuniRatingText
@@ -208,7 +209,7 @@ private fun ChuniChartHeaderCard(chart: ChuniChartEntity, song: ChuniSongEntity?
             Column(modifier = Modifier.weight(1f)) {
                 ChuniDifficultyChip(
                     text = "${chuniDifficultyLabel(chart.difficultyIndex)} ${chart.level}",
-                    color = accent,
+                    color = chuniDifficultyColor(chart.difficultyIndex),
                 )
                 Spacer(Modifier.height(8.dp))
                 song?.let {
