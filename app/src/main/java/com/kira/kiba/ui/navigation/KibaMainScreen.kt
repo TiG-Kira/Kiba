@@ -1780,12 +1780,16 @@ fun KibaMainScreen() {
                       val isDark = isSystemInDarkTheme()
                       val material = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
                       val stroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
+                      // v4.2.10：shape 必须 remember 固定身份。此前每次重组新建
+                      // GlassShape(29.dp)，glassPanel 元素判等失败 → invalidateDrawCache
+                      // → 整套取景重录，收窄态左键视觉微抖（与 NowPlayingBar shape 同口径）。
+                      val shape = remember { GlassShape(29.dp) }
                       Box(
                           modifier = Modifier
                               .fillMaxSize()
                               .glassPanel(
                                   backdrop = glassNavBackdrop,
-                                  shape = GlassShape(29.dp),
+                                  shape = shape,
                                   style = GlassDefaults.Style,
                                   material = material,
                                   stroke = stroke,
@@ -2722,9 +2726,17 @@ fun KibaMainScreen() {
           // 收窄联动：底栏收窄后迷你条下沉进导航行、不再额外占高，让位按收窄进度
           // 逐帧收缩回「正常底栏让位」（0）；反向展开时再逐帧涨回去。收窄进度是
           // 弹簧动画值，读它即每帧重组本 lambda，过渡与底栏几何同节拍、不跳空。
-          val playbackForInset by SongPlaybackController.state.collectAsState()
+          // v4.2.10：这里曾直接 collect 完整 PlayerState，播放中 positionMs 每 500ms
+          // 刷新会重组整块内容区（含下方 .layerBackdrop(glassNavBackdrop) 取景层宿主），
+          // 让底栏两条玻璃每 500ms 重录一次 → 收窄态左键 / 展开态导航栏稳态微抖。
+          // 本处只用到「是否有曲」这一个布尔，投影后 derivedStateOf 结构相等过滤，
+          // 位置刷新不再触发重组（与 7d988a1 对 bottomBar 的修复同一手法，此前漏了这处）。
+          val playbackForInsetSource = SongPlaybackController.state.collectAsState()
+          val hasTrackForInset by remember(playbackForInsetSource) {
+              derivedStateOf { playbackForInsetSource.value.track != null }
+          }
           val playingInset by animateDpAsState(
-            targetValue = if (subStack.isEmpty() && playbackForInset.track != null) {
+            targetValue = if (subStack.isEmpty() && hasTrackForInset) {
                 NOW_PLAYING_BAR_CLEARANCE + 12.dp
             } else 0.dp,
             animationSpec = KibaMotion.snapOr(spring()),

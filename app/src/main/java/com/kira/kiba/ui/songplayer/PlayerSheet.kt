@@ -344,12 +344,18 @@ fun PlayerSheetOverlay(
     val liquidCardOnDraw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit =
         remember(liquidCardSurfaceTint) { { drawRect(liquidCardSurfaceTint) } }
     // 完全落位（展开动画收尾、非拖拽）即撤掉玻璃框体：glassPanel 的描边 / 边缘光 /
-    // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「框体边」。
-    // 撤除时机取动画完全结束（progress>=0.999 且无拖拽快照），落位瞬间内容 alpha 已到
-    // 1、黑底座已画实，玻璃层直接移除无视觉跳变；derivedStateOf 只在跨阈值时重组，
-    // 拖拽 / 动画逐帧不会触发。收起后 composed=false 整体卸载，重开时自然恢复玻璃。
-    val sheetFullyOpen = remember {
-        derivedStateOf { state.progress.value >= 0.999f && !state.dragging && state.dragValue <= 0.0001f }
+    // 阴影画在卡片最外圈，内容层盖不住——落位后四周残留一圈上拖控件时代的「柔光玻璃边」。
+    //
+    // v4.2.10 修正（miuix 档边缘残留）：旧判定用 `progress>=0.999 && !dragging &&
+    // dragValue<=0.0001`，但 settle()/animateTo() 里 dragValue 清零发生在
+    // `progress.animateTo(...)` **结束之后**——spring 收尾瞬间 progress 已到 1、
+    // dragValue 仍是拖拽残留（>0.0001），旧判定在这一帧漏判为 false，玻璃框体继续
+    // 挂在卡片外圈不肯撤。改用**视觉进度 effectiveProgress** 为准并去掉脆弱的
+    // dragValue 归零条件：拖拽中（dragging=true）保留玻璃维持跟手质感，松手落位
+    // （effectiveProgress>=0.99）即移除。此时内容 alpha≈0.99、黑底座≈0.98，玻璃
+    // 层撤掉无跳变；derivedStateOf 跨阈值才重组，逐帧不触发；收起后整体卸载自恢复。
+    val sheetFullyOpen by remember {
+        derivedStateOf { state.effectiveProgress >= 0.99f && !state.dragging }
     }
 
     Box(
@@ -427,7 +433,7 @@ fun PlayerSheetOverlay(
                 // 绝不能用 sheet 自己的取景层（它在卡片子树内，祖先采样必成环 SIGSEGV）。
                 // 落位后（sheetFullyOpen）玻璃层整体撤掉，内容黑底接管，终态观感不变。
                 .then(
-                    if (!sheetFullyOpen.value) {
+                    if (!sheetFullyOpen) {
                         if (miniLiquid && liquidCardBackdrop != null) {
                             // 液态档：kyant drawBackdrop + vibrancy+blur+lens 色散，
                             // 与液态迷你条完全同源的厚玻璃质感。

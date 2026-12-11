@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-11 03:41 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.8 / vc202**（tag `v4.2.8` 已发布，CI success）／本轮 **4.2.9 / vc203** 发版中
+> 最后更新：2026-12-11 14:00 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.9 / vc203**（tag `v4.2.9` 已发布，CI success）／本轮 **4.2.10 / vc204** 发版中
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -46,6 +46,22 @@
 2. **ULTIMA 难度 tag 颜色**：全项目难度 chip 统一改用 `chuniDifficultyColor(index)`（ULTIMA = 近黑 `0xFF2A0C12`），把详情页原来误用 `chuniDifficultyAccent`（深绯红 `0xFFB3394A`）的两处 chip 改回黑色，与歌曲卡片/Best 页/曲库页一致（「对齐 tag」）。
    - 改动文件：`ui/songdetail/ChuniSongDetailScreen.kt`、`ui/songdetail/ChuniChartDetailScreen.kt`（各 1 行 chip color + 1 行 import）。
    - **ULTIMA 其他颜色全部不动**：hero 渐变 / 定数大字 / 成绩卡高亮仍用 `accent`（深绯红），符合「只把 tag 改黑，别的 ultima 颜色都不动」。其他难度 chip 颜色不变（其 accent == 难度色）。
+
+---
+
+## 二·再补、v4.2.10 底栏交互打磨（2026-12-11 14:00，已编译验证，发版中）
+
+用户在 v4.2.9 后又集中反馈 5 个底栏问题，全部修复，本地 `compileDebugKotlin` 通过（SDK36 代验代码，CI 用真实 SDK37）：
+
+1. **miuix 展开后四周残留柔光玻璃边**（`ui/songplayer/PlayerSheet.kt`）：
+   - 根因：`sheetFullyOpen` 旧判定 `progress>=0.999 && !dragging && dragValue<=0.0001`，但 settle/animateTo 里 dragValue 清零在 `progress.animateTo()` **结束之后**——spring 收尾瞬间 progress=1、dragValue 仍是拖拽残留，漏判 false，玻璃框体（描边/边缘光/阴影画在卡片最外圈）不肯撤。
+   - 修复：改用视觉进度 `state.effectiveProgress >= 0.99f && !state.dragging`，去掉脆弱的 dragValue 归零条件。落位即撤玻璃层、黑底接管无跳变。液态档既有行为不变。
+2. **收窄态 miuix 播放卡片第二行被截**（`ui/songplayer/NowPlayingBar.kt`）：原 `.padding(vertical=9.dp)` 让收窄 48dp 时内容区仅 30dp < 40dp 封面+两行文字，被 `.clip()` 截掉。去掉 vertical padding，Box 用 `contentAlignment=CenterStart` 垂直居中（对齐液态档）。
+3. **miuix 收窄态左侧按钮微抖**（`ui/navigation/KibaMainScreen.kt`）：`CompactGlassCell` 的 `shape = GlassShape(29.dp)` 每次重组新建，glassPanel 元素判等失败→取景重录。改用 `remember { GlassShape(29.dp) }` 固定身份。
+4. **液态展开态导航栏微抖**：根因是内容区 `playbackForInset` 直接 collect 完整 PlayerState，positionMs 每 500ms 刷新重组整块内容区（含 glassNavBackdrop 取景宿主）→底栏玻璃每 500ms 重录。改为只投影 `track != null` 布尔 + `derivedStateOf` 结构相等过滤（7d988a1 当年对 bottomBar 修过、此处漏了）。
+5. **长按非当前 tab 液滴约 1s 后自行凝回胶囊**（`ui/material/liquid/DampedDragAnimation.kt` + `LiquidNavigationBar.kt`）：
+   - 根因：`release()` 的 `while (holdPress() && frames < 60)` 60 帧（约 1s）超时强制收起 press，但 pointerInput 仍在等抬手 → 液滴变胶囊而长按未结束。
+   - 修复：去掉 60 帧上限改纯 `while(holdPress())` 状态驱动（按多久保持多久）；按住链用 `try/finally` 保证任何退出路径（抬手/取消/重组）都复位 `holdingOtherTab`，避免玻璃永不凝回。
 
 ---
 

@@ -67,8 +67,8 @@ class DampedDragAnimation(
     /**
      * release 收敛完成后上报最终 tab，仅作位置自愈的观测点。
      *
-     * Kiba 侧**不再用它切页**：release 的时机晚于抬手，且 `holdPress` 有 60 帧
-     * 超时保护，长按未松手时在这里 `onSelect` 会提前把页面切走；而它读到的是
+     * Kiba 侧**不再用它切页**：release 的时机晚于抬手，且 `holdPress` 会把玻璃
+     * 一直维持到松手，长按未松手时在这里 `onSelect` 会提前把页面切走；而它读到的是
      * 飞行中途的 value，拖动后还会把最终落点覆盖成中途 tab。
      * 页面切换统一由抬手出口（onDragStopped / 底栏观察器的 up / 键盘点击）负责。
      */
@@ -158,8 +158,9 @@ class DampedDragAnimation(
      * 松手：等胶囊位置真正接近目标后才凝回灰色提示（而不是抬手瞬间就把玻璃抹掉）。
      * `withFrameNanos` 让第一帧的玻璃稳定可见；`snapshotFlow.first` 等飞行收敛。
      *
-     * [holdPress] 为 true 表示手指仍按在目标 tab 上（旧版「按住期间玻璃保持」）：
-     * 此时继续维持玻璃直到抬手；60 帧兜底防止 up 事件意外丢失导致玻璃永不散。
+     * [holdPress] 为 true 表示手指仍按在目标 tab 上（「按住期间玻璃保持」）：
+     * 此时继续维持玻璃直到抬手——长按多久液滴就保持多久，中途绝不自行凝回。
+     * 标志复位由调用方（LiquidNavigationBar 的 try/finally）保证，up / cancel 一律清。
      */
     private fun release(holdPress: () -> Boolean = { false }) {
         animationScope.launch {
@@ -169,10 +170,12 @@ class DampedDragAnimation(
                 snapshotFlow { valueAnimation.value }
                     .first { abs(it - valueAnimation.targetValue) < threshold }
             }
-            var frames = 0
-            while (holdPress() && frames < 60) {
+            // 旧版 `&& frames < 60`（约 1s）兜底会在长按未松手时强制收起 press：
+            // 液滴凝回灰色胶囊，但手势其实还在继续（pointerInput 仍等抬手），
+            // 就是用户看到的「长按一会儿液滴自己结束、变成选中态胶囊」。
+            // 改为纯按压状态驱动：只要手指还按着就维持液滴，抬手由 finally 复位标志。
+            while (holdPress()) {
                 withFrameNanos { }
-                frames++
             }
             launch { pressAnimation.animateTo(0f, spring(1f, 1000f, 0.001f)) }
             launch { scaleXAnimation.animateTo(1f, spring(0.6f, 250f, 0.001f)) }

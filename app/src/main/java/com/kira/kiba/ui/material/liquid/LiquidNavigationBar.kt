@@ -292,7 +292,7 @@ fun LiquidNavigationBar(
                 }
             },
             // 不再给 onGestureSettled 传切页兜底：release 的收敛时机晚于抬手，
-            // holdPress 还有 60 帧（约 1s）超时保护，长按不松手时若在这里 onSelect
+            // holdPress 会把玻璃一直维持到松手，长按不松手时若在这里 onSelect
             // 就会提前把页面切走；而它读到的是飞行中途的 value，拖动后还可能把
             // 最终落点覆盖成中途 tab。页面切换统一交给抬手出口（onDragStopped /
             // Row A 观察器的 up / TabContent 的键盘无障碍点击）。
@@ -566,38 +566,44 @@ fun LiquidNavigationBar(
                                 var lastX = down.position.x
                                 var dragging = false
                                 var dragBase = 0f
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change =
-                                        event.changes.firstOrNull { it.id == down.id } ?: break
-                                    val dx = change.position.x - lastX
-                                    lastX = change.position.x
-                                    if (!dragging) {
-                                        // 纯点按（含快速点按）抬手：绝不能进拖动分支——
-                                        // 此刻起飞动画可能还在半程，round 会吸附到中途 tab
-                                        if (!change.pressed) break
-                                        if (abs(change.position.x - down.position.x) <=
-                                            viewConfiguration.touchSlop
-                                        ) {
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change =
+                                            event.changes.firstOrNull { it.id == down.id } ?: break
+                                        val dx = change.position.x - lastX
+                                        lastX = change.position.x
+                                        if (!dragging) {
+                                            // 纯点按（含快速点按）抬手：绝不能进拖动分支——
+                                            // 此刻起飞动画可能还在半程，round 会吸附到中途 tab
+                                            if (!change.pressed) break
+                                            if (abs(change.position.x - down.position.x) <=
+                                                viewConfiguration.touchSlop
+                                            ) {
+                                                continue
+                                            }
+                                            dragging = true
+                                            // 首帧从胶囊真实视觉位置起跳：起飞动画可能已飞出半程，
+                                            // 用按下点或 targetValue 起跳都会让液滴当场回跳
+                                            dragBase = dragAnimation.value
                                             continue
                                         }
-                                        dragging = true
-                                        // 首帧从胶囊真实视觉位置起跳：起飞动画可能已飞出半程，
-                                        // 用按下点或 targetValue 起跳都会让液滴当场回跳
-                                        dragBase = dragAnimation.value
-                                        continue
+                                        if (!change.pressed) break
+                                        dragBase = (dragBase + dx / w * dir)
+                                            .fastCoerceIn(0f, (items.size - 1).toFloat())
+                                        dragAnimation.updateValue(dragBase)
+                                        // 整条底栏让位（与胶囊拖动手势同口径）
+                                        metrics.offsetSnapJob?.cancel()
+                                        metrics.offsetSnapJob = scope.launch {
+                                            offsetAnimation.snapTo(offsetAnimation.value + dx)
+                                        }
                                     }
-                                    if (!change.pressed) break
-                                    dragBase = (dragBase + dx / w * dir)
-                                        .fastCoerceIn(0f, (items.size - 1).toFloat())
-                                    dragAnimation.updateValue(dragBase)
-                                    // 整条底栏让位（与胶囊拖动手势同口径）
-                                    metrics.offsetSnapJob?.cancel()
-                                    metrics.offsetSnapJob = scope.launch {
-                                        offsetAnimation.snapTo(offsetAnimation.value + dx)
-                                    }
+                                } finally {
+                                    // 任何退出路径（抬手 / 手势取消 / 协程取消 / 组合销毁）都复位
+                                    // 按压标志。DampedDragAnimation.release() 已改为纯 holdPress
+                                    // 驱动（去掉 60 帧超时），标志不复位会导致玻璃永不凝回。
+                                    metrics.holdingOtherTab = false
                                 }
-                                metrics.holdingOtherTab = false
                                 metrics.offsetSnapJob?.cancel()
                                 metrics.offsetSnapJob = null
                                 scope.launch {

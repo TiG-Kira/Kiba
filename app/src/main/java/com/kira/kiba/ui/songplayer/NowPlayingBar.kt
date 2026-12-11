@@ -143,7 +143,14 @@ fun NowPlayingBar(
                     Modifier
                 },
             )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            // v4.2.10：去掉固定 vertical padding（原 9dp），改为内容垂直居中。
+            // 收窄态迷你条被压到 48dp（CONTROL_DP），原 48−18(padding)=30dp <
+            // 40dp 封面 + 两行文字 → 第二行被 .clip(shape) 截掉一截。改为只留
+            // horizontal padding + CenterVertically：展开态 58dp 时内容居中
+            // （58−40=18dp，上下各 9dp，观感与原来一致），收窄 48dp 时 40dp
+            // 封面 + 两行文字仍完整居中、不裁切（液态档同款 layout 早已如此）。
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CoverFrame(
