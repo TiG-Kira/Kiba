@@ -105,6 +105,8 @@ private fun extMeEntryIcon(
         "sync_upload" -> MiuixIcons.CloudFill to com.kira.kiba.ui.common.KibaIconTint.CYAN
         "advanced" -> MiuixIcons.Tune to com.kira.kiba.ui.common.KibaIconTint.ORANGE
         "keygen" -> MiuixIcons.Lock to com.kira.kiba.ui.common.KibaIconTint.BLUE
+        // Kiba 比赛歌单（独立插件 kiba-contest）
+        "contest_playlist" -> MiuixIcons.Playlist to com.kira.kiba.ui.common.KibaIconTint.PINK
         else -> null
     }
 
