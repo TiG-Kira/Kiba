@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-11 14:00 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.9 / vc203**（tag `v4.2.9` 已发布，CI success）／本轮 **4.2.10 / vc204** 发版中
+> 最后更新：2026-12-11 20:20 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.10 / vc204**（tag `v4.2.10` 已发布，CI success）／本轮 **4.2.11 / vc205** 发版中
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -71,11 +71,29 @@
 - **待办 B（落雪源）**：用户确认走路线2（彻底切主源），已完成，见第二节。
 - **待办 C（任务清单）**：系统任务列表可能不跨会话，以本文件为准。#44/#47 均已完成。
 
+
+---
+
+## 二·四补、v4.2.11 插件接口扩展（2026-12-11 20:20，已编译验证，发版中）
+
+仅扩展插件宿主契约，无 UI / 功能变更：
+
+1. `core-host/AppExtensions.HostServices` 新增 `openSongDetail(songId: Int)`：
+   按本地曲库 id 打开 Kiba 原生歌曲详情页，带默认实现（旧插件零改动仍可加载，
+   跨 dex 二进制兼容铁律）；未装配时静默 no-op。
+2. `core-host/AppExtensions.songDetailOpener` 导航桥：`KibaMainScreen` 在既有
+   `pageOpener` 装配处一并注册，映射到 `pushPage(KibaSubPage.SongDetail(songId))`，
+   与曲库内点击同一路由；`onDispose` 时注销。
+3. 用途：外部插件展示曲目列表时可直接跳进 Kiba 歌曲详情；按 id 打开，
+   插件侧自行判断曲库是否存在。
+
+改动文件：`core-host/.../AppExtensions.kt`、`app/.../KibaMainScreen.kt`。
+本地 `compileReleaseKotlin` 通过。
 ---
 
 ## 四、发版流程备忘
 
-- 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **201 / "4.2.7"**，最新 tag `v4.2.7`。下一版应为 4.2.8/vc202。接续时仍建议再 `grep` 一次确认。
+- 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。
 - 发版步骤：改版本号 → commit → `git tag -a vX.Y.Z -m "vX.Y.Z"` → `git push origin main` → `git push origin vX.Y.Z` → GitHub Actions `release_apk.yml` 自动构建 Release 并产出 `app-release.apk`。
 - `gh` 未登录，用远端 URL 里的 oauth token 查 API：
   `TOKEN=$(git remote get-url origin | sed -n 's#https://oauth2:\([^@]*\)@.*#\1#p')`

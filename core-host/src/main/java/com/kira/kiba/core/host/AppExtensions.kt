@@ -400,6 +400,18 @@ object AppExtensions {
         /** 执行收尾：撤除前台服务与通知。 */
         fun endProgress(context: Context) {}
 
+        /**
+         * 打开 Kiba 原生歌曲详情页（按本地曲库 songId）。
+         *
+         * 典型用途：外部插件展示曲目列表时，点击曲目直接跳进 Kiba 的歌曲详情。
+         * 宿主在 KibaMainScreen 装配 [songDetailOpener]，走与曲库点击相同的 pushPage 路由；
+         * 未装配（旧版宿主 / 子页未挂载）时静默 no-op，调用方应先用 songById 确认存在。
+         * 带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        fun openSongDetail(songId: Int) {
+            AppExtensions.songDetailOpener?.invoke(songId)
+        }
+
         /** 宿主级轻提示。 */
         fun toast(context: Context, message: String) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -460,6 +472,14 @@ object AppExtensions {
      */
     @Volatile
     var pageCloser: (() -> Unit)? = null
+
+    /**
+     * 页面导航：插件请求打开 Kiba 原生的歌曲详情页（曲库 id）。
+     * 宿主在 KibaMainScreen 装配，映射到 pushPage(KibaSubPage.SongDetail)；
+     * 未装配（旧版宿主）时为 null，[HostServices.openSongDetail] 静默 no-op。
+     */
+    @Volatile
+    var songDetailOpener: ((songId: Int) -> Unit)? = null
 
     /** 宿主级对话框（插件在非 UI 场景请求弹窗，如刷新失败引导）。 */
     @Volatile

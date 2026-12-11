@@ -965,6 +965,10 @@ fun KibaMainScreen() {
         com.kira.kiba.core.host.AppExtensions.pageOpener = { id, title ->
             pushPage(KibaSubPage.ExtPage(id, title))
         }
+        // 插件请求打开 Kiba 原生歌曲详情（按曲库 id，与曲库点击同一路由）
+        com.kira.kiba.core.host.AppExtensions.songDetailOpener = { songId ->
+            pushPage(KibaSubPage.SongDetail(songId))
+        }
         com.kira.kiba.core.host.AppExtensions.hostDialog = { title, message ->
             android.util.Log.d("KibaExt", "hostDialog: $title / $message")
             extHostDialog = title to message
@@ -975,6 +979,7 @@ fun KibaMainScreen() {
         }
         onDispose {
             com.kira.kiba.core.host.AppExtensions.pageOpener = null
+            com.kira.kiba.core.host.AppExtensions.songDetailOpener = null
             com.kira.kiba.core.host.AppExtensions.hostDialog = null
             com.kira.kiba.core.host.AppExtensions.notificationPermissionRequester = null
             com.kira.kiba.core.host.AppExtensions.pendingNotificationPermitResult = null
