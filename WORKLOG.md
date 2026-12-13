@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-11 20:20 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前远端版本 **4.2.10 / vc204**（tag `v4.2.10` 已发布，CI success）／本轮 **4.2.11 / vc205** 发版中
+> 最后更新：2026-12-13 18:50 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.12 / vc206**（tag `v4.2.12` 已发布，CI success）／本轮 **4.2.13 / vc207** 发版中
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -89,6 +89,17 @@
 
 改动文件：`core-host/.../AppExtensions.kt`、`app/.../KibaMainScreen.kt`。
 本地 `compileReleaseKotlin` 通过。
+---
+
+## 二·五补、v4.2.13 曲库页开关位置 + 中二版本栏（2026-12-13 18:50，已编译验证，发版中）
+
+基于最新 main（v4.2.12/vc206）继续，用户两项 UI 微调，本地 `compileDebugKotlin` 通过（SDK36 代验，CI 用真实 SDK37）：
+
+1. **折叠态舞萌/中二开关移到标题栏左侧**（`ui/navigation/KibaMainScreen.kt`）：
+   - 原设计：开关只在展开态大标题行尾（`titleTrailing`）显示，折叠后随大标题淡出（且 interactive 置 false 避免透明命中吃点击）。
+   - 改法：曲目页额外给 `KibaTopBar.navigationIcon`（折叠态小标题栏左侧位）传同一颗 `KibaGameSwitch`（88dp×28dp，尺寸天然一致）。两颗严格互补——`navigationIcon` 那颗 alpha=`animateFloatAsState(if (switchInteractive) 0f else 1f)` + `interactive=!switchInteractive`：展开隐藏、折叠显示；大标题行那颗反之。alpha 走 graphicsLayer draw 相位读，过渡不重组。**两态都保留开关，只是位置随折叠切换**（用户要"折叠态时放到左侧"）。
+2. **中二详情页版本栏隐藏 CHUNITHM 字样**（`ui/songdetail/ChuniSongDetailScreen.kt:131`）：落雪 versions title 全带 `CHUNITHM ` 前缀（CHUNITHM VERSE → VERSE）。展示层 `from.removePrefix("CHUNITHM").trim().ifEmpty { from }`，不动库里 from 原值（曲库页版本分组仍用完整名），初代纯 "CHUNITHM" 回退原值。仅此一处版本栏（谱面详情页无版本栏）。
+
 ---
 
 ## 四、发版流程备忘

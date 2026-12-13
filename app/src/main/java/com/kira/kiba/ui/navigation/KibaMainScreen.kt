@@ -20,6 +20,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -1459,6 +1460,32 @@ fun KibaMainScreen() {
                       KibaTopBar(
                           title = topTab?.title.orEmpty(),
                           scrollBehavior = sb,
+                          // 曲目页折叠态：把「舞萌 / 中二」开关移到小标题栏左侧（navigationIcon 位）。
+                          // 与展开态大标题行那颗严格互补：展开（switchInteractive=true）时这颗 alpha=0
+                          // 隐藏且 interactive=false 不吃事件，大标题行那颗可见；折叠时反过来。
+                          // 复用同一个 KibaGameSwitch（88dp×28dp），尺寸与展开态天然一致。
+                          // alpha 走 graphicsLayer（draw 相位读），折叠过渡不触发重组。
+                          navigationIcon = if (topTab == KibaTab.Songs) {
+                              {
+                                  val collapsedSwitchAlpha by animateFloatAsState(
+                                      targetValue = if (switchInteractive) 0f else 1f,
+                                      animationSpec = KibaMotion.snapOr(spring()),
+                                      label = "collapsedGameSwitchAlpha",
+                                  )
+                                  Box(
+                                      modifier = Modifier.graphicsLayer { alpha = collapsedSwitchAlpha },
+                                  ) {
+                                      KibaGameSwitch(
+                                          current = gameType,
+                                          onSelect = { selectGameType(it) },
+                                          // 与展开态那颗互补：折叠态（switchInteractive=false）才可点
+                                          interactive = !switchInteractive,
+                                      )
+                                  }
+                              }
+                          } else {
+                              {}
+                          },
                           // 曲目页：游戏切换开关塞进大标题行，与大标题同频折叠
                           titleTrailing = if (topTab == KibaTab.Songs) {
                               {

@@ -128,7 +128,15 @@ fun ChuniSongDetailScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChuniInfoTile("版本", currentSong.from, Modifier.weight(1f))
+                            // 版本栏统一隐藏 "CHUNITHM" 字样：落雪 versions title 全带此前缀
+                            // （CHUNITHM VERSE → VERSE）。仅展示层剥除，不污染库里的 from 原值
+                            // （曲库页版本分组等仍用完整名）。去掉后为空（初代 "CHUNITHM"）时回退原值。
+                            ChuniInfoTile(
+                                "版本",
+                                currentSong.from.removePrefix("CHUNITHM").trim()
+                                    .ifEmpty { currentSong.from },
+                                Modifier.weight(1f),
+                            )
                             ChuniInfoTile("编号", "$songId", Modifier.weight(1f))
                         }
                     }
