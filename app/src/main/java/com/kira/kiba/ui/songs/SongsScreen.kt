@@ -19,11 +19,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,16 +60,16 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import com.kira.kiba.ui.common.KibaButton
-import com.kira.kiba.ui.common.KibaTextField
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import com.kira.kiba.core.data.ChuniSongSync
 import com.kira.kiba.core.data.SongDataSync
 import com.kira.kiba.core.db.AppDataBase
@@ -191,14 +193,14 @@ fun SongsScreen(
     onOpenGroup: (mode: SongGroupMode, key: String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
+    // 主列表的查询串恒为空 → 始终展示全量曲库；真正的搜索在 GlassSearchOverlay 内
+    // 用独立的 query 查询并渲染结果。保留这个 state 仅为兼容下方列表空态文案分支。
     var query by remember { mutableStateOf("") }
-    var searchVisible by remember { mutableStateOf(false) }
-    val searchFocusRequester = remember { FocusRequester() }
+    var searchExpanded by remember { mutableStateOf(false) }
     // lastTrigger 必须 rememberSaveable：普通 remember 会在页面重建时归零，
     // 而此时 searchTrigger（MainScreen 作用域）还保留旧值 → LaunchedEffect 误触发，
-    // 表现为「用过搜索后从详情返回，搜索栏弹出且列表滚回顶部」。
+    // 表现为「用过搜索后从详情返回，搜索栏自动弹出」。
     var lastTrigger by rememberSaveable { mutableIntStateOf(0) }
-    // 列表滚动状态：搜索按钮点击时用它做「回到顶部」动画
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -211,20 +213,13 @@ fun SongsScreen(
         }
     }
 
+    // 顶栏搜索按钮（searchTrigger++）只负责展开 overlay；收起交给 overlay 自身
+    // （返回手势 / 关闭按钮），不再用 toggle——否则从 overlay 结果点进详情再返回，
+    // trigger 还是旧值，但本地 searchExpanded 已 false，会错失一次「展开」。
     LaunchedEffect(searchTrigger) {
         if (searchTrigger > 0 && searchTrigger != lastTrigger) {
             lastTrigger = searchTrigger
-            searchVisible = !searchVisible
-            // 回到页面顶部（带动画）——搜索栏在列表首位，滚回顶部才看得见
-            scope.launch {
-                listState.animateScrollToItem(0)
-            }
-            if (searchVisible) {
-                // 展开后聚焦输入框
-                runCatching { searchFocusRequester.requestFocus() }
-            } else {
-                query = ""
-            }
+            searchExpanded = true
         }
     }
 
@@ -427,6 +422,7 @@ fun SongsScreen(
     )
     val songsEffectiveExtra = 16.dp + (songsBottomExtra - 16.dp) * (1f - barCollapsed)
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -476,20 +472,8 @@ fun SongsScreen(
                 )
             }
 
-            // 搜索栏（默认隐藏，顶栏搜索按钮切换）
-            if (searchVisible) {
-                item(key = "search") {
-                    KibaTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = "搜索歌名 / 别名 / ID",
-                        useLabelAsPlaceholder = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(searchFocusRequester),
-                    )
-                }
-            }
+            // 搜索已移到 GlassSearchOverlay 全屏覆盖层（顶栏搜索按钮展开），
+            // 主列表不再内嵌搜索栏——下方列表恒展示全量曲库。
 
             // 曲库数据卡与归类方式卡已移到顶栏按钮（刷新 / 归类），
             // 列表直接从搜索栏 / 分组入口 / 歌曲卡片开始。
@@ -608,6 +592,37 @@ fun SongsScreen(
             }
         }
         }
+    }
+
+    // 搜索覆盖层（GlassSearchOverlay）：全屏玻璃搜索栏 + 结果列表。
+    // content lambda 收到 query；空查询展示全量曲库，非空按歌名 / 别名 / ID 过滤
+    // （沿用各自 repo 的搜索实现）。顶栏搜索按钮只负责把它展开，关闭由自身处理。
+    GlassSearchOverlay(
+        expanded = searchExpanded,
+        onDismissRequest = {
+            searchExpanded = false
+            query = ""
+        },
+        label = "搜索歌名 / 别名 / ID",
+        searchIcon = MiuixIcons.Search,
+        closeIcon = MiuixIcons.Close,
+    ) { searchText ->
+        SearchResultContent(
+            query = searchText,
+            gameType = gameType,
+            sortMode = sortMode,
+            onSongClick = { song ->
+                searchExpanded = false
+                query = ""
+                onSongClick(song)
+            },
+            onChuniSongClick = { song ->
+                searchExpanded = false
+                query = ""
+                onChuniSongClick(song)
+            },
+        )
+    }
     }
 
     // 排序 / 归类选择弹层（单选圆点指示；由顶栏 Sort 按钮唤起）
@@ -1130,6 +1145,130 @@ private fun RefreshNoticeCard(
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(16.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * GlassSearchOverlay 的搜索结果内容：接收当前 query，按当前游戏查对应曲库。
+ *
+ * 数据源与主列表同源（各自 repo），但**不走 [collectAsStateCached] 的进程快照**——
+ * 搜索结果频繁随输入变化，污染快照会让从详情返回的主列表首帧闪现搜索结果。
+ * 查询口径沿用主列表：舞萌搜歌名 / 别名 / ID（`isMatchAlias` + `isMatchSongId`），
+ * 中二走 `searchChuniSongsWithCharts`。空 query 返回全量（repo 在空串时不过滤）。
+ * 排序与主列表一致（用户选的 sortMode），中二同样把 World's End 沉到尾部。
+ */
+@Composable
+private fun SearchResultContent(
+    query: String,
+    gameType: GameType,
+    sortMode: SongSortMode,
+    onSongClick: (SongWithChartsEntity) -> Unit,
+    onChuniSongClick: (ChuniSongWithCharts) -> Unit,
+) {
+    val repo = remember {
+        SongWithChartRepository.getInstance(AppDataBase.getInstance().songWithChartDao())
+    }
+    val chuniRepo = remember {
+        ChuniSongWithChartRepository.getInstance(AppDataBase.getInstance().chuniSongWithChartDao())
+    }
+
+    // 搜索栏 + 状态栏占顶部，结果列表从这里开始，避免被玻璃搜索栏盖住。
+    val density = LocalDensity.current
+    val topPad = with(density) {
+        WindowInsets.statusBars.getTop(this).toDp() +
+            GlassSearchOverlayDefaults.BarHeight +
+            GlassSearchOverlayDefaults.VerticalPadding * 2 + 12.dp
+    }
+
+    if (gameType == GameType.MAIMAI) {
+        val flow = remember(query) {
+            repo.searchSongsWithCharts(
+                searchText = query,
+                genreList = emptyList(),
+                versionList = emptyList(),
+                selectLevel = null,
+                sequencing = null,
+                ds = null,
+                isFavor = false,
+                isMatchAlias = true,
+                isMatchCharter = false,
+                isMatchSongId = true,
+            ).asFlow()
+        }
+        val songs by flow.collectAsState(initial = emptyList())
+        val sorted = remember(songs, sortMode) { songs.sortedBySongMode(sortMode, ::maimaiSongSortKey) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = topPad,
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (songs.isEmpty()) {
+                item(key = "empty") {
+                    EmptyStateCard(
+                        icon = MiuixIcons.Search,
+                        text = if (query.isBlank()) "曲库为空" else "没有匹配「$query」的曲目",
+                    )
+                }
+            } else {
+                item(key = "summary") {
+                    ListSummaryRow(count = sorted.size, trailing = sortMode.label.substringBefore("（"))
+                }
+                items(items = sorted, key = { it.songData.id }) { song ->
+                    SongCard(song = song, onClick = { onSongClick(song) })
+                }
+            }
+        }
+    } else {
+        val flow = remember(query) {
+            chuniRepo.searchChuniSongsWithCharts(searchText = query, isFavor = false).asFlow()
+        }
+        val songs by flow.collectAsState(initial = emptyList())
+        val sorted = remember(songs, sortMode) { songs.sortedBySongMode(sortMode, ::chuniSongSortKey) }
+        val normal = remember(sorted) {
+            sorted.filter { s -> s.charts.none { it.difficultyIndex == ChuniDiffType.WORLD_END.ordinal } }
+        }
+        val we = remember(sorted) {
+            sorted.filter { s -> s.charts.any { it.difficultyIndex == ChuniDiffType.WORLD_END.ordinal } }
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = topPad,
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (normal.isEmpty() && we.isEmpty()) {
+                item(key = "empty") {
+                    EmptyStateCard(
+                        icon = MiuixIcons.Search,
+                        text = if (query.isBlank()) "中二曲库为空" else "没有匹配「$query」的中二曲目",
+                    )
+                }
+            } else {
+                item(key = "summary") {
+                    ListSummaryRow(count = normal.size + we.size, trailing = sortMode.label.substringBefore("（"))
+                }
+                items(items = normal, key = { it.song.id }) { song ->
+                    ChuniSongCard(song = song, onClick = { onChuniSongClick(song) })
+                }
+                if (we.isNotEmpty()) {
+                    item(key = "we_title") {
+                        SectionTitle("World's End", trailing = "${we.size} 首")
+                    }
+                    items(items = we, key = { it.song.id }) { song ->
+                        ChuniSongCard(song = song, onClick = { onChuniSongClick(song) })
+                    }
+                }
             }
         }
     }

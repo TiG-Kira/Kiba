@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-14 01:40 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.15 / vc209**（本轮按等级归类，待发版）；前一版 `v4.2.14` 已发布 CI success
+> 最后更新：2026-12-14 02:50 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.16 / vc210**（本轮详情菜单收敛 + 搜索覆盖层，待发版）；前一版 `v4.2.15` 已发布 CI success
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -129,6 +129,28 @@
    - `buildSongGroups`(舞萌) / `buildChuniSongGroups`(中二) 在 LEVEL 分支都走它；`songInGroup` / `chuniSongInGroup` 加 LEVEL：`song.charts.any { it.level.trim() == key }`（子页过滤与入口卡片同一口径）。
 3. **子页标题**（`KibaMainScreen.kt`）：等级分组 key 是裸 "13+"，标题加前缀显示「等级 13+」便于辨识（stableKey 仍用 mode.key+key，不受影响）。
 4. 版本 `4.2.14/vc208` → `4.2.15/vc209`。
+
+---
+
+## 二·八、v4.2.16 详情操作收敛为菜单 + 搜索改 GlassSearchOverlay（2026-12-14 02:50，已编译验证）
+
+基于最新 main（v4.2.15/vc209）。本地 `compileDebugKotlin` 在 SDK37 下直接通过。
+
+### 需求 A：详情页右侧操作收敛为「更多」菜单（GlassTransformPopup）
+- 用户定案范围：**舞萌歌曲详情 + 中二歌曲详情**；majdata 只有一个按钮，明确不做收敛。
+- 舞萌（`ui/songdetail/SongDetailTopBar.kt`）：收藏/取消收藏 + 复制歌名 + 分享三项 → 单个 More 按钮唤起的菜单；菜单项沿用原本图标（空心/实心星、Copy、Share）。分享的生成/选路状态抽成 `rememberShareImageLauncher`（`ui/share/ShareImageAction.kt` 新增，原 `ShareImageAction` 复用它，API 不变），菜单项 onClick 只触发。
+- 中二（`ui/songdetail/ChuniSongDetailTopBar.kt`）：收藏 + 复制两项（**无分享**）→ 同样收敛。
+- 两处都用 `KibaTopBarMenu`（`ui/common/KibaGlassMenus.kt`，内部即 GlassTransformPopup）+ 1dp TopEnd 锚点的 OverlayListPopup 回落；锚点用 `rememberGlassMenuAnchor()` 挂在 More 按钮上。
+- 新增图标 `MiuixIcons.More`（`ui/icon/MiuixSymbolIcons.kt`，symbol More → ImageVector）。
+- 因收藏/复制/分享原本是 `CopyTitleAction`/`ShareImageAction` 独立按钮，改造后逻辑内联进菜单项，两个 TopBar 已去掉这两个组件的 import。
+
+### 需求 B：曲目页搜索改用 GlassSearchOverlay
+- `ui/songs/SongsScreen.kt`：移除内嵌 `KibaTextField` 搜索栏 + `searchVisible` toggle；顶栏搜索按钮（`searchTrigger++`）改为只把 `searchExpanded` 置 true。整个 Scaffold 包进 Box，追加 `GlassSearchOverlay`（label「搜索歌名 / 别名 / ID」，MiuixIcons.Search/Close）。
+- content lambda 收 query → 调 `SearchResultContent`：按当前游戏查对应 repo（舞萌 `isMatchAlias`+`isMatchSongId`，中二 `searchChuniSongsWithCharts`），空 query 返回全量，排序沿用 sortMode，中二 World's End 沉尾。**不走 collectAsStateCached 进程快照**（避免搜索结果污染主列表返回首帧）。关闭/点结果都会 `searchExpanded=false` 且清空 query。
+- 搜索结果顶部 padding = statusBars + BarHeight + VerticalPadding*2 + 12dp，避免被玻璃搜索栏盖住。
+
+### 版本
+- `4.2.15/vc209` → `4.2.16/vc210`。
 
 ---
 

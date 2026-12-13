@@ -40,26 +40,25 @@ import com.kira.kiba.ui.material.KibaGlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 详情页分享图入口（顶栏 glass 按钮）。
+ * 分享图片任务的「控制器」：持有生成 / 分享的全部状态并就地渲染进度与选择弹层，
+ * 返回一个 trigger lambda。这样分享入口既能是顶栏按钮（[ShareImageAction]），
+ * 也能是收敛菜单里的一项——菜单项 onClick 直接调用返回的 trigger 即可，
+ * 不必把整套异步生成 + 弹层状态搬进调用方。
  *
  * 点击 → 立即弹「正在准备图片」进度弹层（生成在 IO 异步进行）→ 生成完成后自动切换到
- * 「保存到相册 / 分享给好友」对话框：
- * - 保存：写入 Pictures/Kiba（MediaStore，无需存储权限）；
- * - 分享：经 FileProvider 以 image/png 发出，系统选择器可挑 QQ / 微信等。
+ * 「保存到相册 / 分享给好友」对话框：保存写 Pictures/Kiba（MediaStore）；分享经
+ * FileProvider 以 image/png 发出。生成期间可点「取消」中止。
  *
- * 生成期间可点「取消」（或返回手势）中止任务，不弹失败提示。
+ * 必须在组合中调用（弹层随本 composable 渲染）；返回捕获最新状态的 lambda。
  *
  * @param fileName 保存/分享用的文件名（如 `Kiba_song_123_1698….png`）
  * @param build    生成逻辑（挂起，返回 PNG 字节；null = 失败）
  */
 @Composable
-fun ShareImageAction(
+fun rememberShareImageLauncher(
     fileName: String,
     build: suspend () -> ByteArray?,
-    modifier: Modifier = Modifier,
-    tint: Color = MiuixTheme.colorScheme.onSurface,
-    contentDescription: String = "分享图片",
-) {
+): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -71,40 +70,6 @@ fun ShareImageAction(
         buildJob?.cancel()
         buildJob = null
         building = false
-    }
-
-    KibaActionButton(
-        onClick = {
-            if (building) return@KibaActionButton
-            building = true
-            CacheCleaner.markGenerationActive()
-            buildJob = scope.launch {
-                val bytes = try {
-                    withContext(Dispatchers.IO) { build() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-                building = false
-                if (bytes != null) {
-                    pending = bytes
-                } else {
-                    Toast.makeText(
-                        context,
-                        "生成失败：${ShareImageBuilder.lastError.ifBlank { "图片绘制异常" }}",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        },
-        modifier = modifier,
-    ) {
-        Icon(
-            MiuixIcons.Share,
-            contentDescription = contentDescription,
-            tint = tint,
-        )
     }
 
     // ── 生成中：进度弹层（可取消）──
@@ -153,6 +118,58 @@ fun ShareImageAction(
                 pending = null
             },
             onDismiss = { pending = null },
+        )
+    }
+
+    // trigger：重复点击不重复启动（生成中忽略）
+    return {
+        if (!building) {
+            building = true
+            CacheCleaner.markGenerationActive()
+            buildJob = scope.launch {
+                val bytes = try {
+                    withContext(Dispatchers.IO) { build() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                building = false
+                if (bytes != null) {
+                    pending = bytes
+                } else {
+                    Toast.makeText(
+                        context,
+                        "生成失败：${ShareImageBuilder.lastError.ifBlank { "图片绘制异常" }}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 详情页分享图入口（顶栏 glass 按钮）：按钮形态，点击即走 [rememberShareImageLauncher]
+ * 的分享流程（生成 → 保存到相册 / 分享给好友）。谱面详情页等仍用此按钮版。
+ */
+@Composable
+fun ShareImageAction(
+    fileName: String,
+    build: suspend () -> ByteArray?,
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+    contentDescription: String = "分享图片",
+) {
+    val trigger = rememberShareImageLauncher(fileName, build)
+    KibaActionButton(
+        onClick = trigger,
+        modifier = modifier,
+    ) {
+        Icon(
+            MiuixIcons.Share,
+            contentDescription = contentDescription,
+            tint = tint,
         )
     }
 }

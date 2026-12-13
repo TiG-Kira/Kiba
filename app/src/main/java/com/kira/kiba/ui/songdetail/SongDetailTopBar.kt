@@ -4,9 +4,13 @@ import android.app.Activity
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,9 +59,19 @@ import com.kira.kiba.ui.navigation.LocalGlassTopAppBarBackdrop
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.navigation.useLiquidBar
-import com.kira.kiba.ui.common.CopyTitleAction
-import com.kira.kiba.ui.share.ShareImageAction
+import com.kira.kiba.ui.common.KibaMenuItem
+import com.kira.kiba.ui.common.KibaTopBarMenu
+import com.kira.kiba.ui.common.rememberGlassMenuAnchor
+import com.kira.kiba.ui.common.kibaGlassMenuAnchor
+import com.kira.kiba.ui.common.copyTextToClipboard
+import com.kira.kiba.ui.navigation.LocalTopBarClearance
+import com.kira.kiba.ui.share.rememberShareImageLauncher
+import top.yukonga.miuix.kmp.basic.DropdownImpl
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
@@ -301,6 +315,51 @@ private fun SongDetailTopBarContent(
         LocalTopBarActionMaterial.current == MaterialFamily.LIQUID &&
         LocalAdvancedMaterialEnabled.current && systemAppearance
 
+    // ── 右侧操作收敛为「更多」菜单（GlassTransformPopup）──
+    // 收藏 / 复制歌名 / 分享三项原本各占一个顶栏按钮，改成一个「更多」按钮唤起的菜单；
+    // 菜单项沿用原本的图标（实心/空心星、Copy、Share）。分享的生成/选路状态交给
+    // rememberShareImageLauncher 承载（弹层就地渲染），菜单项 onClick 只管触发。
+    var showActionMenu by remember { mutableStateOf(false) }
+    val actionMenuAnchor = rememberGlassMenuAnchor()
+    val shareTrigger = rememberShareImageLauncher(
+        fileName = ShareService.defaultName("song_$songId"),
+        build = { ShareService.buildSongPng(context, songId) },
+    )
+    val actionTitle = titleOverride ?: current?.title ?: ""
+    val actionMenuItems = buildList {
+        if (showFavorite) {
+            add(
+                KibaMenuItem(
+                    text = if (favor) "取消收藏" else "收藏",
+                    icon = if (favor) MiuixIcons.Unstar else MiuixIcons.Starred,
+                ) {
+                    favor = !favor
+                    SpUtil.setFavorite(songId.toString(), favor)
+                    showActionMenu = false
+                },
+            )
+        }
+        add(
+            KibaMenuItem(text = "复制歌曲名", icon = MiuixIcons.Copy) {
+                if (actionTitle.isNotBlank()) {
+                    val ok = context.copyTextToClipboard(actionTitle, "歌名")
+                    Toast.makeText(
+                        context,
+                        if (ok) "已复制歌名：$actionTitle" else "无法访问剪贴板",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                showActionMenu = false
+            },
+        )
+        if (showShare) {
+            add(KibaMenuItem(text = "分享", icon = MiuixIcons.Share) {
+                shareTrigger()
+                showActionMenu = false
+            })
+        }
+    }
+
     Box {
         if (liquidSkin) {
             // 液态皮肤垫在最底层：收缩态封面淡出后由它接管顶栏底板
@@ -353,30 +412,14 @@ private fun SongDetailTopBarContent(
             },
             navigationIcon = { KibaBackAction(onClick = onBack, tint = controlColor, down = backAsDownArrow) },
             actions = {
-                if (showFavorite) {
-                    KibaActionButton(onClick = {
-                        favor = !favor
-                        SpUtil.setFavorite(songId.toString(), favor)
-                    }) {
-                        // 注意：miuix-glass 图标库命名与形状相反——Starred 画的是空心星（双轮廓），
-                        // Unstar 画的是实心星（单轮廓），这里按实际形状取用。
-                        Icon(
-                            if (favor) MiuixIcons.Unstar else MiuixIcons.Starred,
-                            contentDescription = if (favor) "取消收藏" else "收藏",
-                            tint = controlColor,
-                        )
-                    }
-                }
-                // 复制歌名到剪贴板
-                CopyTitleAction(
-                    title = titleOverride ?: current?.title ?: "",
-                    tint = controlColor,
-                )
-                // 分享歌曲详情图（生成后可选保存相册 / 分享给好友）
-                if (showShare) {
-                    ShareImageAction(
-                        fileName = ShareService.defaultName("song_$songId"),
-                        build = { ShareService.buildSongPng(context, songId) },
+                // 收窄为单个「更多」按钮，展开显示原本的收藏 / 复制 / 分享三项。
+                KibaActionButton(
+                    onClick = { showActionMenu = true },
+                    modifier = Modifier.kibaGlassMenuAnchor(actionMenuAnchor),
+                ) {
+                    Icon(
+                        MiuixIcons.More,
+                        contentDescription = "更多操作",
                         tint = controlColor,
                     )
                 }
@@ -411,6 +454,51 @@ private fun SongDetailTopBarContent(
             largeTitleBlurRadius = 0.dp,
         )
         }
+
+        // 「更多」菜单：玻璃分支走 GlassTransformPopup（从按钮矩形形变展开），
+        // 回落分支沿用 1dp TopEnd 锚点 + OverlayListPopup。决策收敛在 KibaTopBarMenu。
+        KibaTopBarMenu(
+            show = showActionMenu,
+            onDismissRequest = { showActionMenu = false },
+            anchor = actionMenuAnchor,
+            items = actionMenuItems,
+            fallback = {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = LocalTopBarClearance.current)
+                        .size(1.dp),
+                ) {
+                    OverlayListPopup(
+                        show = showActionMenu,
+                        onDismissRequest = { showActionMenu = false },
+                        popupPositionProvider = ListPopupDefaults.DropdownPositionProvider,
+                    ) {
+                        ListPopupColumn {
+                            actionMenuItems.forEachIndexed { index, option ->
+                                DropdownImpl(
+                                    item = DropdownItem(
+                                        text = option.text,
+                                        icon = { m ->
+                                            Icon(
+                                                option.icon ?: MiuixIcons.More,
+                                                contentDescription = null,
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                modifier = m,
+                                            )
+                                        },
+                                    ),
+                                    optionSize = actionMenuItems.size,
+                                    isSelected = false,
+                                    index = index,
+                                    onSelectedIndexChange = { option.onClick() },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 

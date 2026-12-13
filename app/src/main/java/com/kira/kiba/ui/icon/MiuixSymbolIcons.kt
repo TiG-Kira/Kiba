@@ -256,3 +256,9 @@ private val symUpdate by lazy { MiuixIcons.Symbol.Update.toImageVector() }
 
 /** `MiuixIcons.Update` 的 rc03 兼容形态（Update 字重 Regular）。 */
 val MiuixIcons.Update: ImageVector get() = symUpdate
+
+
+private val symMore by lazy { MiuixIcons.Symbol.More.toImageVector() }
+
+/** `MiuixIcons.More` 的 rc03 兼容形态（More 字重 Regular）；顶栏「更多操作」菜单入口。 */
+val MiuixIcons.More: ImageVector get() = symMore
