@@ -428,12 +428,14 @@ sealed interface KibaSubPage {
         override val title: String = "落雪账户登录"
     }
 
-    /** 曲目归类分组子页面（按版本 / MASTER 谱师 / 曲师）。 */
+    /** 曲目归类分组子页面（按版本 / 等级 / MASTER 谱师 / 曲师）。 */
     data class SongGroup(
         val mode: com.kira.kiba.core.model.SongGroupMode,
         val key: String,
     ) : KibaSubPage {
-        override val title: String = key
+        // 等级分组的 key 是裸等级字符串（如 "13+"），加前缀让标题一眼可辨
+        override val title: String =
+            if (mode == com.kira.kiba.core.model.SongGroupMode.LEVEL) "等级 $key" else key
     }
 
     /** 机台成绩更新（VPN 抓包方案）。 */

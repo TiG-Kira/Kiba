@@ -280,10 +280,10 @@ fun SongsScreen(
         sortedChuniSongs.filter { s -> s.charts.any { it.difficultyIndex == ChuniDiffType.WORLD_END.ordinal } }
     }
 
-    // ── 归类：不归类（默认）/ 按版本 / 按 MASTER 谱师 / 按曲师 ──
-    // 舞萌四档全开；中二节奏只做「按版本」（谱师 / 曲师在中二侧没有对应的产品口径，
-    // 给了也是半成品，干脆不给）。搜索进行中强制平铺（搜索结果跨分组，归类入口暂隐），
-    // 搜索清空后恢复。
+    // ── 归类：不归类（默认）/ 按版本 / 按等级 / 按 MASTER 谱师 / 按曲师 ──
+    // 两个游戏都支持「按版本」和「按等级」；舞萌额外有「按谱师 / 曲师」（中二侧没有
+    // 对应的产品口径，给了也是半成品，干脆不给）。搜索进行中强制平铺（搜索结果跨分组，
+    // 归类入口暂隐），搜索清空后恢复。
     // 注意：groupMode 必须先于 grouping 声明（Kotlin 局部属性初始化顺序）。
     var groupMode by remember {
         mutableStateOf(SongGroupMode.fromKey(SpUtil.getSongGroupMode()))
@@ -292,7 +292,7 @@ fun SongsScreen(
     // 这个偏好仍然存在，但必须降级成「不归类」而不是渲染一个空分组列表。
     val availableGroupModes = remember(gameType) {
         if (gameType == GameType.CHUNITHM) {
-            listOf(SongGroupMode.NONE, SongGroupMode.VERSION)
+            listOf(SongGroupMode.NONE, SongGroupMode.VERSION, SongGroupMode.LEVEL)
         } else {
             SongGroupMode.entries.toList()
         }
@@ -578,7 +578,7 @@ fun SongsScreen(
                         )
                     }
                 } else if (grouping) {
-                    // 按版本归类：分组入口（版本名 + 曲目数），点进子页看该版本全部曲目
+                    // 归类视图：分组入口（版本名 / 等级 + 曲目数），点进子页看该组全部曲目
                     items(items = chuniGroups, key = { "chuni_group_${it.key}" }) { group ->
                         SongGroupCard(
                             name = group.name,
@@ -611,12 +611,12 @@ fun SongsScreen(
     }
 
     // 排序 / 归类选择弹层（单选圆点指示；由顶栏 Sort 按钮唤起）
-    // 排序对舞萌和中二节奏同时生效；归类两个游戏都支持（中二只有「按版本」）。
+    // 排序对舞萌和中二节奏同时生效；归类两个游戏都支持「按版本 / 按等级」。
     if (showGroupPicker) {
         KibaGlassDialog(
             show = true,
             title = "排序与归类",
-            summary = "排序对两个游戏同时生效。按版本归类时，分组由新到旧排列。",
+            summary = "排序对两个游戏同时生效。按版本由新到旧、按等级由高到低排列；同一首歌的多个难度等级会分别进入对应分类。",
             onDismissRequest = onDismissGroupPicker,
         ) {
             Column(
@@ -647,7 +647,7 @@ fun SongsScreen(
 
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (gameType == GameType.CHUNITHM) "归类 · 按版本" else "归类 · 版本 / 谱师 / 曲师",
+                    text = if (gameType == GameType.CHUNITHM) "归类 · 版本 / 等级" else "归类 · 版本 / 等级 / 谱师 / 曲师",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.primary,
                 )

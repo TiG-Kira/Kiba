@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-13 18:50 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.12 / vc206**（tag `v4.2.12` 已发布，CI success）／本轮 **4.2.13 / vc207** 发版中
+> 最后更新：2026-12-14 01:40 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.15 / vc209**（本轮按等级归类，待发版）；前一版 `v4.2.14` 已发布 CI success
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -114,6 +114,21 @@
    - `PullToRefresh` 包住 `LazyColumn`；`contentPadding` 与列表同口径，`color = MiuixTheme.colorScheme.primary`，中文四态文案 `["下拉刷新曲库","松开立即刷新","正在刷新…","刷新完成"]`。
    - **关键：单一信号源**——`isRefreshing = refreshCardVisible`（即 `SongRefreshSession.visible`），与置顶进度卡共用同一份状态。于是「正在刷新…」文案与更新卡片严格同生共死：会话开始一起出现、结束一起收起，不引入第二份可能失步的本地布尔。冷启动 `checkSongUpdate()` 走 showProgress=false 不 begin 会话，不会误闪。
    - `onRefresh = triggerRefresh`：搬来旧按钮的分流逻辑（按 gameType 分流、同步中忽略重复下拉、有可用版本直接下载否则只检查），它内部的 `begin/showProgress=true` 正是驱动卡片与文案的源头。
+
+---
+
+## 二·七补、v4.2.15 曲库按等级归类（2026-12-14 01:40，已编译验证）
+
+基于最新 main（v4.2.14/vc208）继续，用户要求「中二 / 舞萌均新增按等级分类：任意难度等级命中即归入该类」。本地 `compileDebugKotlin` 在 SDK37 下直接通过。
+
+1. **新增 `SongGroupMode.LEVEL`（"按等级"，两游戏都支持）**（`core/model/SongGroupMode.kt`）：
+   - 归类弹层里中二从「不归类 / 按版本」扩为「不归类 / 按版本 / 按等级」；舞萌本就 `entries.toList()` 自动含 LEVEL。文案同步更新（summary 说明多难度分别进组、等级高→低）。
+2. **核心分组逻辑**（`ui/songs/SongGroups.kt` 新增 `buildLevelGroups`）：
+   - 一组 key = 等级字符串（"13+" / "15" / "7"…）。一首歌的**每个难度**都贡献一个归属：任意难度等级命中就进组 → **同曲同时出现在多个等级分组**（用户举例 pandora paradoxxx：REMAS 15 / MAS 14+ / EXP 13+ → 15、14+、13+ 三组都能看到；basic/advanced 同理）。
+   - 排序高→低：`rank = parseSongLevelValue(level) * 10`（"13+"→135、"14"→140，整数级带 "+" 可区分；汉字 WORLD'S END 解析为 -1 → rank -10 沉底）。空等级跳过；组内 songId 用 LinkedHashSet 去重。
+   - `buildSongGroups`(舞萌) / `buildChuniSongGroups`(中二) 在 LEVEL 分支都走它；`songInGroup` / `chuniSongInGroup` 加 LEVEL：`song.charts.any { it.level.trim() == key }`（子页过滤与入口卡片同一口径）。
+3. **子页标题**（`KibaMainScreen.kt`）：等级分组 key 是裸 "13+"，标题加前缀显示「等级 13+」便于辨识（stableKey 仍用 mode.key+key，不受影响）。
+4. 版本 `4.2.14/vc208` → `4.2.15/vc209`。
 
 ---
 
