@@ -62,7 +62,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -124,10 +123,12 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.ListPopupDefaults
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.icon.*
@@ -333,6 +334,25 @@ fun SongsScreen(
     // 没有这张卡时「舞萌已是最新」这类秒完成的刷新用户完全感知不到。
     val refreshNotices by SongRefreshSession.notices.collectAsState()
 
+    // 下拉刷新（miuix PullToRefresh）：isRefreshing 直接绑定刷新会话信号
+    // [SongRefreshSession.visible] —— 正是驱动下方进度卡的那一份状态。于是下拉组件的
+    // 「正在刷新…」文案与更新卡片同生共死：会话开始一起出现、会话结束一起收起，
+    // 不引入第二份可能失步的本地布尔。顶栏刷新按钮已移除，这里是曲库页唯一手动入口。
+    val pullToRefreshState = rememberPullToRefreshState()
+    val triggerRefresh: () -> Unit = {
+        // 按当前游戏分流（与旧顶栏刷新按钮一致）；同步中忽略重复下拉。
+        if (gameType == GameType.CHUNITHM) {
+            if (!chuniSyncing) KibaState.refreshChuniSongData(context, showProgress = true)
+        } else if (!syncing) {
+            // 有可用版本就直接下载入库，否则只检查更新。
+            if (updateAvailable != null) {
+                KibaState.refreshSongData(context, showProgress = true)
+            } else {
+                KibaState.checkSongUpdate(showProgress = true)
+            }
+        }
+    }
+
     // 冷启动兜底：bootstrap 未跑（异常进程恢复等）时补一次检查
     // （后台检查不点亮进度卡，避免一进页面就闪一张「正在检查曲库更新」）
     LaunchedEffect(Unit) {
@@ -408,16 +428,27 @@ fun SongsScreen(
     val songsEffectiveExtra = 16.dp + (songsBottomExtra - 16.dp) * (1f - barCollapsed)
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        LazyColumn(
-            state = listState,
+        // miuix 下拉刷新：包裹可滚动列表，接管 nestedScroll 并协调顶栏折叠。
+        // isRefreshing 用刷新会话信号（见上），刷新文案走中文四态；
+        // topPadding 让刷新头避开折叠顶栏——与列表 contentPadding 同一口径。
+        PullToRefresh(
+            isRefreshing = refreshCardVisible,
+            onRefresh = triggerRefresh,
+            pullToRefreshState = pullToRefreshState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
+            contentPadding = pageContentPadding(bottomExtra = songsEffectiveExtra),
+            topAppBarScrollBehavior = scrollBehavior,
+            color = MiuixTheme.colorScheme.primary,
+            refreshTexts = listOf("下拉刷新曲库", "松开立即刷新", "正在刷新…", "刷新完成"),
+        ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = pageContentPadding(bottomExtra = songsEffectiveExtra),
             // 4.0：列表主体是卡片行，行间 8dp 缝隙；与顶栏/底栏的留白走 contentPadding。
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -575,6 +606,7 @@ fun SongsScreen(
                     }
                 }
             }
+        }
         }
     }
 

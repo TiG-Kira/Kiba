@@ -102,6 +102,21 @@
 
 ---
 
+## 二·六补、v4.2.14 曲库页刷新改下拉组件（2026-12-14 00:55，已编译验证）
+
+基于最新 main（v4.2.13/vc207）继续，用户要求「曲库页刷新改为 miuix 下拉刷新组件，不再用按钮；正在刷新文案显示的同时显示现有更新卡片，卡片随刷新完成而隐藏」。本地 `compileDebugKotlin` 通过（SDK37 直接编译成功，本次无需 SDK36 代验）。
+
+1. **移除顶栏刷新按钮**（`ui/navigation/KibaMainScreen.kt`）：
+   - 曲目页 `actions` 里的 `KibaRefreshAction` 整块删除（分流逻辑随之迁走），只留排序 / 搜索。
+   - 连带删掉只为它服务的 `songSyncState`/`songUpdateAvailable`/`songSyncing`/`chuniSyncState`/`chuniSyncing` 五个状态与两条 data 包 import。`KibaRefreshAction` 函数本身仍被成绩查询页用，保留。
+2. **接入 PullToRefresh**（`ui/songs/SongsScreen.kt`）：
+   - import `PullToRefresh` / `rememberPullToRefreshState`，删掉 Scaffold 上的 `.nestedScroll(...)`（改由组件经 `topAppBarScrollBehavior = scrollBehavior` 接管，避免顶栏折叠被处理两遍）。
+   - `PullToRefresh` 包住 `LazyColumn`；`contentPadding` 与列表同口径，`color = MiuixTheme.colorScheme.primary`，中文四态文案 `["下拉刷新曲库","松开立即刷新","正在刷新…","刷新完成"]`。
+   - **关键：单一信号源**——`isRefreshing = refreshCardVisible`（即 `SongRefreshSession.visible`），与置顶进度卡共用同一份状态。于是「正在刷新…」文案与更新卡片严格同生共死：会话开始一起出现、结束一起收起，不引入第二份可能失步的本地布尔。冷启动 `checkSongUpdate()` 走 showProgress=false 不 begin 会话，不会误闪。
+   - `onRefresh = triggerRefresh`：搬来旧按钮的分流逻辑（按 gameType 分流、同步中忽略重复下拉、有可用版本直接下载否则只检查），它内部的 `begin/showProgress=true` 正是驱动卡片与文案的源头。
+
+---
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。

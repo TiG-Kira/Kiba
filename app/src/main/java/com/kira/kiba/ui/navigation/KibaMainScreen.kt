@@ -93,8 +93,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.drawBehind
 import com.kira.kiba.core.data.ChuniRecordSync
-import com.kira.kiba.core.data.ChuniSongSync
-import com.kira.kiba.core.data.SongDataSync
 import com.kira.kiba.core.agent.KibaAgent
 import com.kira.kiba.core.listen.AgentPlaylistStore
 import com.kira.kiba.core.playback.SongPlaybackController
@@ -1050,15 +1048,6 @@ fun KibaMainScreen() {
     // 锚点挂在对应按钮上上报矩形；关闭时为 null，菜单走 miuix Overlay 系回落。
     val agentFunctionAnchor = rememberGlassMenuAnchor()
     val songGroupDisplayAnchor = rememberGlassMenuAnchor()
-    // 曲库同步状态：曲目页顶栏刷新按钮用（同步中禁点；有新版直接立即更新）
-    val songSyncState by SongDataSync.state.collectAsState()
-    val songUpdateAvailable by SongDataSync.updateAvailable.collectAsState()
-    val songSyncing = songSyncState is SongDataSync.SyncState.Checking ||
-        songSyncState is SongDataSync.SyncState.Downloading
-    // 中二侧同步状态：曲目页刷新按当前游戏分流后，中二档位也要有「同步中禁点」的守卫
-    val chuniSyncState by ChuniSongSync.state.collectAsState()
-    val chuniSyncing = chuniSyncState is ChuniSongSync.SyncState.Syncing
-
     // 系统返回：先退二级页面（出栈），清空后再放行给 Activity。
     // PredictiveBackHandler 替代普通 BackHandler 适配预测性返回手势：
     // - 手势进行中：progress 持续写入 predictiveBackProgress，页面随之缩小贴边；
@@ -1503,24 +1492,9 @@ fun KibaMainScreen() {
                           actions = {
                               when (topTab) {
                                   KibaTab.Songs -> {
-                                      // 曲库刷新：按**当前游戏**分流。中二档位下过去只会去检查
-                                      // 舞萌版本（中二曲库永远不更新）——这就是「点了刷新没感觉」。
-                                      KibaRefreshAction {
-                                          if (gameType == GameType.CHUNITHM) {
-                                              if (chuniSyncing) return@KibaRefreshAction
-                                              KibaState.refreshChuniSongData(context, showProgress = true)
-                                          } else {
-                                              if (songSyncing) return@KibaRefreshAction
-                                              // 仅曲目页刷新点亮置顶进度卡（设置页刷新不触发）。
-                                              // 进度卡的收起由 SongRefreshSession 任务计数决定，
-                                              // 与另一侧是否参与无关。
-                                              if (songUpdateAvailable != null) {
-                                                  KibaState.refreshSongData(context, showProgress = true)
-                                              } else {
-                                                  KibaState.checkSongUpdate(showProgress = true)
-                                              }
-                                          }
-                                      }
+                                      // 曲库刷新已改为曲目页内的 miuix 下拉刷新（PullToRefresh），
+                                      // 顶栏不再放刷新按钮：下拉手势触发同一套按当前游戏分流的逻辑，
+                                      // 且「正在刷新…」文案与置顶进度卡共用刷新会话信号。
                                       // 排序与归类（舞萌 / 中二节奏共用排序，归类仅舞萌）
                                       KibaSortAction { songsShowGroupPicker = true }
                                       KibaSearchAction { songsSearchTrigger++ }
