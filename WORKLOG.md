@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-14 02:50 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，当前主线版本 **4.2.16 / vc210**（本轮详情菜单收敛 + 搜索覆盖层，待发版）；前一版 `v4.2.15` 已发布 CI success
+> 最后更新：2026-12-14 03:35 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.16 / vc210**（详情菜单收敛 + 搜索覆盖层，CI success）；本轮 **4.2.17 / vc211**（搜索展开隐藏 topbar + 搜索栏底部材质带，待发版）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -151,6 +151,32 @@
 
 ### 版本
 - `4.2.15/vc209` → `4.2.16/vc210`。
+
+---
+
+## 三·十三、v4.2.17：搜索展开隐藏 topbar + 搜索栏底部材质带（已编译验证）
+
+### 需求
+1. bug 修复：点顶栏搜索按钮展开覆盖层后，曲库页整条顶栏（含按钮）必须隐藏，否则顶栏浮在搜索页上、把搜索页盖住导致控制不了；关闭搜索后顶栏带按钮恢复。
+2. 搜索栏那一块底部垫一层跟随用户材质的带（默认关闭 / 柔光+ / 液态；MIX 时按标题栏材质）。尺寸同标题栏收窄态、但无收窄态（固定行高）；页面头不显示、滑动后才显示。
+
+### 根因与实现
+- **状态不通**：搜索展开态原本是 `SongsScreen` 内部 `searchExpanded`（由 `searchTrigger++` 触发），顶栏却在 `KibaMainScreen` 的 `Scaffold.topBar` → 两者不通信，搜索展开时顶栏照常渲染。
+  - `KibaMainScreen`：新增 `songsSearchActive`（提到本层），搜索按钮由 `searchTrigger++` 改为 `songsSearchActive = true`；`renderPage` 给 SongsScreen 传 `searchActive` + `onSearchActiveChange` 受控回调。
+  - `pageTopBar` 签名加 `hideTopBarForSearch: Boolean`：为 true 时渲染 `Spacer(0.dp)` 空占位（连按钮一起让位）。主 Scaffold 传 `songsSearchActive && topPage == KibaTab.Songs`，预测返回预览层传 false（不受影响）。
+  - `SongsScreen`：移除内部 `searchExpanded` / `lastTrigger` / trigger effect，改受控 `searchActive`；overlay 关闭与点结果进详情都通过 `onSearchActiveChange(false)` 回写 → 顶栏恢复。
+- **底部材质带**：`GlassSearchOverlay` 自带 band 由 `scrollOffset()` 驱动——页面头 offset=0 时 alpha=0、滑动后淡入，正好是需求口径。
+  - 传 `scrollOffset`（由提升的 `searchListState` 派生）+ `scrollMaterialThreshold`（VerticalPadding+12dp）。
+  - SOFT / 材质关闭：走组件自带 band（progressiveTextureBlur 柔光 / 纯色渐隐），`blurEnabled=true`。
+  - LIQUID（`LocalAdvancedMaterialEnabled && LocalTopBarDialogMaterial.current == LIQUID`）：组件 band 关模糊（`blurEnabled=false`），自己叠一层 `LiquidTopBarSkin(scrollBehavior=null)`，固定行高 = BarHeight + VerticalPadding*2、无收窄态；显隐由 `searchListState` 派生 alpha，与组件 band 同源。MIX 自动按「标题栏和对话框」区域材质分流。
+  - `SearchResultContent` 加 `listState` 参数，两个游戏分支的 LazyColumn 共用。
+
+### 改动文件
+- `ui/navigation/KibaMainScreen.kt`、`ui/songs/SongsScreen.kt`、`app/build.gradle.kts`。
+
+### 版本
+- `4.2.16/vc210` → `4.2.17/vc211`。
+- 发版：2026-12-14 commit/tag `v4.2.17` 已推送，CI 结果见下。
 
 ---
 

@@ -1037,8 +1037,9 @@ fun KibaMainScreen() {
             !themeIsDark
     }
 
-    // 顶栏搜索按钮：每次点击 +1，曲目页据此聚焦搜索框
-    var songsSearchTrigger by remember { mutableIntStateOf(0) }
+    // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时整条顶栏连同按钮一起让位，
+    // 关闭后恢复；SongsScreen 通过 onSearchActiveChange 回写本状态）
+    var songsSearchActive by remember { mutableStateOf(false) }
     // 曲目页顶栏 Sort 按钮 → 排序 / 归类选择弹层（曲目页不再放独立归类卡）
     var songsShowGroupPicker by remember { mutableStateOf(false) }
     // 曲目归类分组子页顶栏「显示方式」按钮 → 列表 / 网格菜单（同 songsShowGroupPicker 接线）
@@ -1294,9 +1295,10 @@ fun KibaMainScreen() {
         else -> when (target) {
             KibaTab.Songs -> SongsScreen(
                 scrollBehavior = scrollBehavior,
-                // 预览层屏蔽一次性触发状态：searchTrigger 变化会触发滚顶副作用，
-                // 分组选择弹层也不该在手势预览里弹出
-                searchTrigger = if (isPreview) 0 else songsSearchTrigger,
+                // 搜索展开态由本层持有：展开时整条顶栏让位，关闭后恢复。
+                // 预览层恒 false（手势预览不会展开搜索），且回写被屏蔽。
+                searchActive = if (isPreview) false else songsSearchActive,
+                onSearchActiveChange = { active -> if (!isPreview) songsSearchActive = active },
                 gameType = gameType,
                 showGroupPicker = if (isPreview) false else songsShowGroupPicker,
                 onDismissGroupPicker = { songsShowGroupPicker = false },
@@ -1391,8 +1393,8 @@ fun KibaMainScreen() {
     // 参数化 scrollBehavior / topAppBarState / 开关可交互 / 玻璃取景层：预览层用
     // **独立**的顶栏状态（seed 自 topBarMemory），预览层的测量不会写坏主顶栏的
     // 塌缩状态；预览内容不注册取景层，玻璃顶栏传 null（避免折射出上层页面内容）。
-    val pageTopBar: @Composable (Any, ScrollBehavior, TopAppBarState, Boolean, Backdrop?) -> Unit =
-        { topPage, sb, sabState, switchInteractive, glassBackdrop ->
+    val pageTopBar: @Composable (Any, ScrollBehavior, TopAppBarState, Boolean, Backdrop?, Boolean) -> Unit =
+        { topPage, sb, sabState, switchInteractive, glassBackdrop, hideTopBarForSearch ->
               val sub = topPage as? KibaSubPage
               val topTab = topPage as? KibaTab
               CompositionLocalProvider(
@@ -1418,7 +1420,11 @@ fun KibaMainScreen() {
                   // 谱面预览两页自带 miuix SmallTopAppBar，恒置空（与历史一致）。
                   val extTopBarHidden = sub is KibaSubPage.ExtPage &&
                       !com.kira.kiba.core.host.AppExtensions.extPageTopBarVisible.value
-                  if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview ||
+                  // 曲目页搜索覆盖层展开时，整条顶栏（含按钮）让位：渲染 0 高度占位。
+                  // overlay 自己全屏盖住内容并接管返回；关闭后同一状态恢复顶栏。
+                  if (hideTopBarForSearch) {
+                      Spacer(Modifier.height(0.dp))
+                  } else if (sub is KibaSubPage.ChartPreview || sub is KibaSubPage.MajdataChartPreview ||
                       extTopBarHidden
                   ) {
                       // 空占位：外层 padding 顶距归零，页面满屏自管顶栏
@@ -1499,7 +1505,7 @@ fun KibaMainScreen() {
                                       // 且「正在刷新…」文案与置顶进度卡共用刷新会话信号。
                                       // 排序与归类（舞萌 / 中二节奏共用排序，归类仅舞萌）
                                       KibaSortAction { songsShowGroupPicker = true }
-                                      KibaSearchAction { songsSearchTrigger++ }
+                                      KibaSearchAction { songsSearchActive = true }
                                   }
                                   KibaTab.Agent -> KibaFunctionAction(
                                       modifier = Modifier.kibaGlassMenuAnchor(agentFunctionAnchor),
@@ -2550,7 +2556,7 @@ fun KibaMainScreen() {
                   modifier = Modifier.fillMaxSize(),
                   contentWindowInsets = WindowInsets(0, 0, 0, 0),
                   topBar = {
-                      pageTopBar(preview, previewScrollBehavior, previewTopAppBarState, false, null)
+                      pageTopBar(preview, previewScrollBehavior, previewTopAppBarState, false, null, false)
                   },
                   bottomBar = {
                       pageBottomBar(preview as? KibaTab ?: selectedTab, preview as? KibaSubPage)
@@ -2686,6 +2692,8 @@ fun KibaMainScreen() {
               ) { topPage ->
                   pageTopBar(
                       topPage, scrollBehavior, topAppBarState, gameSwitchInteractive, glassNavBackdrop,
+                      // 仅曲目页且搜索展开时隐藏整条顶栏（含按钮）；其它页/态不受影响。
+                      songsSearchActive && topPage == KibaTab.Songs,
                   )
               }
 

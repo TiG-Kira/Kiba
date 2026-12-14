@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -45,13 +46,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -68,6 +68,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import com.kira.kiba.ui.common.KibaButton
+import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
+import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
+import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
+import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import com.kira.kiba.core.data.ChuniSongSync
@@ -169,19 +174,23 @@ object ChuniSongsListCache : ListSnapshotCache<List<ChuniSongWithCharts>>(emptyL
  * - 立即更新 → [KibaState.refreshSongData] 下载 + 入库，Room LiveData 自动推送，列表即刷新；
  * - 顶部「曲库数据」卡常驻展示：当前版本 / 歌曲数 / 同步状态 / 下载进度。
  *
- * 搜索栏默认隐藏：点顶栏搜索按钮展开，再点收起（搜索逻辑不变）。
+ * 搜索默认收起：点顶栏搜索按钮展开 GlassSearchOverlay。展开态由 [KibaMainScreen]
+ * 持有（[searchActive]），以便搜索时把整条顶栏连同按钮一起隐藏；关闭 / 点结果进详情
+ * 通过 [onSearchActiveChange] 回写 false，顶栏随之恢复。
  *
  * 游戏类型（[GameType]）：2.4.0 起切换开关移到**顶栏大标题行**（与大标题同频折叠），
  * 由 [KibaMainScreen] 持有状态并作为参数传入；切到中二节奏后列表立即换源
  * （舞萌 song_data / 中二节奏 chuni_song），持久化仍落 [SpUtil]。
  * 我页面 / 收藏 / 详情 / Best 也都按 SpUtil 里的当前游戏切换。
  *
- * @param searchTrigger 顶栏搜索按钮每次点击 +1，页面据此切换搜索栏展开 / 收起。
+ * @param searchActive 搜索覆盖层是否展开（受控于 KibaMainScreen）。
+ * @param onSearchActiveChange 搜索展开态变化回调（关闭 / 点结果进详情时回写 false）。
  */
 @Composable
 fun SongsScreen(
     scrollBehavior: ScrollBehavior,
-    searchTrigger: Int = 0,
+    searchActive: Boolean = false,
+    onSearchActiveChange: (Boolean) -> Unit = {},
     // 当前游戏由顶栏大标题行的切换开关驱动（2.4.0 从列表首项迁到顶栏），
     // 页面只读这份状态，不再自己持有一份 rememberSaveable 副本。
     gameType: GameType = SpUtil.getGameType(),
@@ -196,12 +205,10 @@ fun SongsScreen(
     // 主列表的查询串恒为空 → 始终展示全量曲库；真正的搜索在 GlassSearchOverlay 内
     // 用独立的 query 查询并渲染结果。保留这个 state 仅为兼容下方列表空态文案分支。
     var query by remember { mutableStateOf("") }
-    var searchExpanded by remember { mutableStateOf(false) }
-    // lastTrigger 必须 rememberSaveable：普通 remember 会在页面重建时归零，
-    // 而此时 searchTrigger（MainScreen 作用域）还保留旧值 → LaunchedEffect 误触发，
-    // 表现为「用过搜索后从详情返回，搜索栏自动弹出」。
-    var lastTrigger by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
+    // 搜索结果列表的滚动状态：提到本层，供搜索栏底部材质带的显隐取用
+    // （页面头 alpha=0、滑动后 alpha=1，与 GlassSearchOverlay 内置 band 同口径）。
+    val searchListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     // 换游戏后列表整体换源：回到顶部，避免停在上一个曲库的中段位置
@@ -210,16 +217,6 @@ fun SongsScreen(
         if (lastGameType != gameType) {
             lastGameType = gameType
             listState.scrollToItem(0)
-        }
-    }
-
-    // 顶栏搜索按钮（searchTrigger++）只负责展开 overlay；收起交给 overlay 自身
-    // （返回手势 / 关闭按钮），不再用 toggle——否则从 overlay 结果点进详情再返回，
-    // trigger 还是旧值，但本地 searchExpanded 已 false，会错失一次「展开」。
-    LaunchedEffect(searchTrigger) {
-        if (searchTrigger > 0 && searchTrigger != lastTrigger) {
-            lastTrigger = searchTrigger
-            searchExpanded = true
         }
     }
 
@@ -596,32 +593,81 @@ fun SongsScreen(
 
     // 搜索覆盖层（GlassSearchOverlay）：全屏玻璃搜索栏 + 结果列表。
     // content lambda 收到 query；空查询展示全量曲库，非空按歌名 / 别名 / ID 过滤
-    // （沿用各自 repo 的搜索实现）。顶栏搜索按钮只负责把它展开，关闭由自身处理。
+    // （沿用各自 repo 的搜索实现）。
+    //
+    // 搜索栏底部材质带：组件自带 band 由 scrollOffset 驱动——页面头（offset=0）不显示、
+    // 滑动后淡入，正是需求要的显隐口径。SOFT / 材质关闭走组件自带 band（柔光渐进模糊 /
+    // 纯色渐隐）；LIQUID 走项目液态皮肤——关掉组件 band 的模糊，自己叠一层 LiquidTopBarSkin
+    // （固定搜索栏行高、无收窄态），用同一个 scrollOffset 派生显隐。
+    // 混搭（MIX）时按「标题栏和对话框」区域材质（LocalTopBarDialogMaterial）决定走向。
+    val bandFamily = LocalTopBarDialogMaterial.current
+    val advancedMaterial = LocalAdvancedMaterialEnabled.current
+    val liquidBand = advancedMaterial && bandFamily == MaterialFamily.LIQUID
+    // 结果列表滚动偏移（px）：交给组件 band 与液态带共用，保证显隐同源。
+    val searchScrollOffset: () -> Float = {
+        when {
+            searchListState.layoutInfo.totalItemsCount == 0 -> 0f
+            searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+            else -> searchListState.firstVisibleItemScrollOffset.toFloat()
+        }
+    }
+    // 液态带的显隐：与组件 bandProgress 同口径（offset > 0.5f 即视为已滚动）。
+    val liquidBandVisible by remember {
+        derivedStateOf { searchListState.firstVisibleItemIndex > 0 || searchListState.firstVisibleItemScrollOffset > 0 }
+    }
+    val liquidBandAlpha by animateFloatAsState(
+        targetValue = if (searchActive && liquidBandVisible) 1f else 0f,
+        animationSpec = KibaMotion.snapOr(spring()),
+        label = "searchLiquidBandAlpha",
+    )
+
     GlassSearchOverlay(
-        expanded = searchExpanded,
+        expanded = searchActive,
         onDismissRequest = {
-            searchExpanded = false
+            onSearchActiveChange(false)
             query = ""
         },
         label = "搜索歌名 / 别名 / ID",
         searchIcon = MiuixIcons.Search,
         closeIcon = MiuixIcons.Close,
+        blurEnabled = !liquidBand,
+        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 12.dp,
+        scrollOffset = searchScrollOffset,
     ) { searchText ->
-        SearchResultContent(
-            query = searchText,
-            gameType = gameType,
-            sortMode = sortMode,
-            onSongClick = { song ->
-                searchExpanded = false
-                query = ""
-                onSongClick(song)
-            },
-            onChuniSongClick = { song ->
-                searchExpanded = false
-                query = ""
-                onChuniSongClick(song)
-            },
-        )
+        Box(Modifier.fillMaxSize()) {
+            SearchResultContent(
+                query = searchText,
+                gameType = gameType,
+                sortMode = sortMode,
+                listState = searchListState,
+                onSongClick = { song ->
+                    onSearchActiveChange(false)
+                    query = ""
+                    onSongClick(song)
+                },
+                onChuniSongClick = { song ->
+                    onSearchActiveChange(false)
+                    query = ""
+                    onChuniSongClick(song)
+                },
+            )
+            // 液态材质带：垫在搜索栏与关闭按钮的最底部（含状态栏），固定行高无收窄态。
+            // 置于 content 顶层→盖住列表滚上来的内容；搜索栏胶囊与按钮由组件在更上层绘制。
+            if (liquidBand) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = liquidBandAlpha },
+                ) {
+                    LiquidTopBarSkin(
+                        backdrop = LocalLiquidBackdrop.current,
+                        scrollBehavior = null,
+                        collapsedHeight = GlassSearchOverlayDefaults.BarHeight +
+                            GlassSearchOverlayDefaults.VerticalPadding * 2,
+                    )
+                }
+            }
+        }
     }
     }
 
@@ -1164,6 +1210,7 @@ private fun SearchResultContent(
     query: String,
     gameType: GameType,
     sortMode: SongSortMode,
+    listState: LazyListState,
     onSongClick: (SongWithChartsEntity) -> Unit,
     onChuniSongClick: (ChuniSongWithCharts) -> Unit,
 ) {
@@ -1200,6 +1247,7 @@ private fun SearchResultContent(
         val songs by flow.collectAsState(initial = emptyList())
         val sorted = remember(songs, sortMode) { songs.sortedBySongMode(sortMode, ::maimaiSongSortKey) }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = topPad,
@@ -1238,6 +1286,7 @@ private fun SearchResultContent(
             sorted.filter { s -> s.charts.any { it.difficultyIndex == ChuniDiffType.WORLD_END.ordinal } }
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = topPad,
