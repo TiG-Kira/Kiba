@@ -981,6 +981,18 @@ object SpUtil {
         userInfoPrefs.edit { putString(key, family) }
     }
 
+    /**
+     * 一次性写入三个混搭区域（配置页「应用」按钮）。
+     * 三处同属一次 edit 事务：要么全部落地要么都不落地，避免重启后读到半套草稿。
+     */
+    fun setMaterialMix(mix: com.kira.kiba.ui.material.MaterialMix) {
+        userInfoPrefs.edit {
+            putString(KEY_MIX_TOPBAR_DIALOG, mix.topBarDialog.name)
+            putString(KEY_MIX_TOPBAR_ACTION, mix.topBarAction.name)
+            putString(KEY_MIX_NAVBAR, mix.navBar.name)
+        }
+    }
+
     /** 最近一次设备评分结果（用于设置页展示；-1 表示从未评过）。 */
     fun getDeviceScore(): Int = userInfoPrefs.getInt(KEY_DEVICE_SCORE, -1)
 

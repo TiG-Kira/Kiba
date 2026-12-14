@@ -3,6 +3,7 @@
 
 package com.kira.kiba.ui.material
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.kira.kiba.core.utils.DeviceTier
 import com.kira.kiba.core.utils.SpUtil
@@ -65,6 +66,18 @@ enum class MaterialFamily(val label: String, val summary: String) {
         summary = "柔光取景，滚动最稳",
     ),
 
+    /**
+     * 标准：原生 miuix 质感（无取景玻璃）。仅作为混搭「标题栏和对话框」区域的选项——
+     * 喜欢高级材质按钮 / 导航栏、但偏爱标准 miuix 顶栏的用户可选它，顶栏回退原生纯渐隐，
+     * 而「标题栏按钮」仍按自己的区域材质渲染柔光 / 液态，两者互不牵连。
+     *
+     * 注意：仅出现在混搭区域选择，不作为全局风格档位（全局风格选择器会过滤掉它）。
+     */
+    STANDARD(
+        label = "标准 miuix",
+        summary = "原生质感 · 纯渐隐（无模糊）",
+    ),
+
     /** 混搭：按区域（标题栏和对话框 / 标题栏按钮 / 导航栏）各自指定材质。 */
     MIX(
         label = "混搭",
@@ -101,3 +114,21 @@ data class MaterialMix(
         fun current(): MaterialMix = SpUtil.getMaterialMix()
     }
 }
+
+/**
+ * 顶栏本体是否走「标准 miuix 皮肤」（原生纯色带 + 渐隐，无取景玻璃 / 渐进模糊）。
+ *
+ * 两种情形算标准：
+ * - 真·高级材质关闭（[LocalAdvancedMaterialEnabled] = false）：全局本就是原生观感；
+ * - 混搭里「标题栏和对话框」区域选了 [MaterialFamily.STANDARD]：顶栏回退标准皮肤。
+ *
+ * ⚠️ 只描述**顶栏本体**，不约束「标题栏按钮」——按钮仍按 [LocalTopBarActionMaterial] 各自
+ * 渲染柔光 / 液态，标准皮肤下仍是真高级材质（需求明确要求两者解耦）。
+ *
+ * 全局渐进模糊（顶栏 band / 底栏遮罩 / 搜索带）统一读本函数：标准皮肤时关掉模糊只留渐隐，
+ * 与标准 miuix 状态栏的纯渐隐观感匹配。
+ */
+@Composable
+fun standardTopBarSkin(): Boolean =
+    !LocalAdvancedMaterialEnabled.current ||
+        LocalTopBarDialogMaterial.current == MaterialFamily.STANDARD

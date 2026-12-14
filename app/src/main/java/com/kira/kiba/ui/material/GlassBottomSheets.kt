@@ -43,7 +43,7 @@ fun KibaGlassBottomSheet(
     // 柔光：需要 miuix backdrop；液态：backdrop 形态不同，暂以 miuix glass 呈现，
     // 只要高级材质开启且存在任一可取景 backdrop 就用玻璃抽屉。
     // 闸门与 Termux Ultra 对齐：不套自建 AGSL 探针（真机误判会把玻璃抽屉拦成默认）。
-    val canGlass = enabled &&
+    val canGlass = family != MaterialFamily.STANDARD && enabled &&
         (glassBackdrop != null || (family == MaterialFamily.LIQUID && liquidBackdrop != null))
 
     if (!canGlass || glassBackdrop == null) {

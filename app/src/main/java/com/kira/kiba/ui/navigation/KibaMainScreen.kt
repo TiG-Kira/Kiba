@@ -162,6 +162,7 @@ import com.kira.kiba.ui.material.LocalNavBarMaterial
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.standardTopBarSkin
 import com.kira.kiba.ui.material.liquid.LiquidNavHeight
 import com.kira.kiba.ui.material.liquid.LiquidNavigationBar
 import com.kira.kiba.ui.material.liquid.LiquidNowPlayingBar
@@ -1843,7 +1844,9 @@ fun KibaMainScreen() {
                       Box(modifier = Modifier.matchParentSize()) {
                           BottomBarEdgeMask(
                               backdrop = glassNavBackdrop,
-                              progressive = advancedMaterial,
+                              // 标准 miuix 顶栏皮肤下全局渐进模糊降级为纯渐隐：
+                              // 底栏遮罩关掉渐进模糊，与标准状态栏的纯渐隐观感匹配。
+                              progressive = advancedMaterial && !standardTopBarSkin(),
                               modifier = Modifier
                                   .fillMaxWidth()
                                   .layout { measurable, constraints ->

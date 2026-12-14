@@ -89,7 +89,8 @@ fun KibaGlassDialog(
 
     // 闸门与 Termux Ultra HyperGlassDialog 对齐：只判材质开关 + 取景层可用，
     // 不套自建 AGSL 探针（会在真机误判，把玻璃弹窗拦成默认 OverlayDialog）。
-    val fallback = !enabled ||
+    val fallback = family == MaterialFamily.STANDARD ||
+        !enabled ||
         (family == MaterialFamily.LIQUID && liquidBackdrop == null) ||
         (family != MaterialFamily.LIQUID && backdrop == null)
     if (fallback) {

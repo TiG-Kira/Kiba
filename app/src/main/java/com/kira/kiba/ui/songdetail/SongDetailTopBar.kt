@@ -52,6 +52,7 @@ import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.standardTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
 import com.kira.kiba.ui.navigation.KibaActionButton
 import com.kira.kiba.ui.navigation.KibaBackAction
@@ -403,6 +404,7 @@ private fun SongDetailTopBarContent(
             // 或播放面板态（强制柔光 band）都要给 band 独立取景源。
             bandBackdrop = LocalGlassTopAppBarBackdrop.current.takeIf { programCollapsed || !liquidSkin },
             progressiveBlur = !liquidSkin,
+            bandBlurEnabled = !standardTopBarSkin(),
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
             scrollBehavior = scrollBehavior,
             bandBrush = if (liquidSkin && !programCollapsed) {

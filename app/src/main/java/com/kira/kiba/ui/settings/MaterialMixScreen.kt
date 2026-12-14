@@ -2,6 +2,7 @@ package com.kira.kiba.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +22,10 @@ import androidx.compose.ui.unit.dp
 import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.common.ColoredPrefIcon
+import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.ui.common.KibaIconTint
 import com.kira.kiba.ui.common.KibaPanel
+import com.kira.kiba.ui.common.KibaTextButton
 import com.kira.kiba.ui.common.OverlaySpinnerPreference
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.pageContentPadding
@@ -39,23 +42,29 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 混搭材质配置页（设置 → 材质 → 材质风格「混搭」→「配置混搭材质」）。
  *
- * 三个修改点各自独立选择柔光玻璃+ / 液态玻璃：
+ * 三个修改点各自独立选择材质：
  * - **标题栏和对话框**：顶栏本体 + 对话框 / 底部弹层等弹层控件；
+ *   额外支持「标准 miuix」——顶栏与弹层回退原生质感，但顶栏按钮仍按「标题栏按钮」
+ *   区域材质渲染柔光 / 液态，两者解耦；全局渐隐+模糊同步降级为纯渐隐以匹配观感。
  * - **标题栏按钮**：顶栏上的操作按钮（液态圆钮 vs 柔光玻璃 / 裸图标）；
  * - **导航栏**：底部导航栏、迷你条（正在播放状态卡）与导航栏收窄态控件
  *   （迷你条与导航栏同栈，跟随同一材质避免半边底栏拼缝）。
  *
- * 每次改动写 SpUtil 后立即 Activity 重启落地（三区域是全局 CompositionLocal，
- * 重启最干净，与全局材质风格切换同口径）。
+ * v4.2.19：选择改为**草稿态**——改动只更新本地 [draft]，不写盘、不重启；
+ * 三个区域都确认后点「应用」才一次性写入 SpUtil 并重启 Activity；「放弃更改」恢复原值。
  */
 @Composable
 fun MaterialMixScreen(
     scrollBehavior: ScrollBehavior,
 ) {
     val context = LocalContext.current
-    var mix by remember { mutableStateOf(MaterialMix.current()) }
+    // 进入页面时的已保存配置（只读基准）——用于变更检测与「放弃更改」。
+    val saved = remember { MaterialMix.current() }
+    // 本地草稿：选择器只改它，不立即落地。
+    var draft by remember { mutableStateOf(saved) }
+    val dirty = draft != saved
 
-    // 单个区域的选择器：改动即写盘 + 重启（重启后会回到主屏，与全局风格切换一致）
+    // 单个区域的选择器：改动只更新草稿，不写盘、不重启。
     @Composable
     fun zoneSpinner(
         title: String,
@@ -63,9 +72,9 @@ fun MaterialMixScreen(
         icon: androidx.compose.ui.graphics.vector.ImageVector,
         tint: KibaIconTint,
         current: MaterialFamily,
+        options: List<MaterialFamily>,
         onPick: (MaterialFamily) -> Unit,
     ) {
-        val options = listOf(MaterialFamily.SOFT, MaterialFamily.LIQUID)
         OverlaySpinnerPreference(
             items = options.map { DropdownItem(text = it.label) },
             selectedIndex = options.indexOf(current).coerceAtLeast(0),
@@ -98,39 +107,56 @@ fun MaterialMixScreen(
                 KibaPanel {
                     zoneSpinner(
                         title = "标题栏和对话框",
-                        summary = mix.topBarDialog.summary,
+                        summary = draft.topBarDialog.summary,
                         icon = MiuixIcons.Notes,
                         tint = KibaIconTint.PURPLE,
-                        current = mix.topBarDialog,
-                        onPick = {
-                            SpUtil.setMaterialMixZone("topbar_dialog", it.name)
-                            mix = mix.copy(topBarDialog = it)
-                            context.restartMainActivity()
-                        },
+                        current = draft.topBarDialog,
+                        // 标准 miuix 只在本区域可选：偏爱标准顶栏但保留高级按钮 / 导航栏的用户。
+                        options = listOf(
+                            MaterialFamily.SOFT,
+                            MaterialFamily.LIQUID,
+                            MaterialFamily.STANDARD,
+                        ),
+                        onPick = { draft = draft.copy(topBarDialog = it) },
                     )
                     zoneSpinner(
                         title = "标题栏按钮",
-                        summary = mix.topBarAction.summary,
+                        summary = draft.topBarAction.summary,
                         icon = MiuixIcons.Notes,
                         tint = KibaIconTint.CYAN,
-                        current = mix.topBarAction,
-                        onPick = {
-                            SpUtil.setMaterialMixZone("topbar_action", it.name)
-                            mix = mix.copy(topBarAction = it)
-                            context.restartMainActivity()
-                        },
+                        current = draft.topBarAction,
+                        options = listOf(MaterialFamily.SOFT, MaterialFamily.LIQUID),
+                        onPick = { draft = draft.copy(topBarAction = it) },
                     )
                     zoneSpinner(
                         title = "导航栏",
-                        summary = "含迷你条状态卡与收窄态控件 · ${mix.navBar.summary}",
+                        summary = "含迷你条状态卡与收窄态控件 · ${draft.navBar.summary}",
                         icon = MiuixIcons.Tune,
                         tint = KibaIconTint.ORANGE,
-                        current = mix.navBar,
-                        onPick = {
-                            SpUtil.setMaterialMixZone("navbar", it.name)
-                            mix = mix.copy(navBar = it)
+                        current = draft.navBar,
+                        options = listOf(MaterialFamily.SOFT, MaterialFamily.LIQUID),
+                        onPick = { draft = draft.copy(navBar = it) },
+                    )
+                }
+            }
+            item(key = "mix_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    KibaButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = dirty,
+                        onClick = {
+                            // 三个区域一次性落地（单事务），再重启 Activity 应用全局材质。
+                            SpUtil.setMaterialMix(draft)
                             context.restartMainActivity()
                         },
+                    ) { Text(text = if (dirty) "应用（3 项）" else "已应用") }
+                    KibaTextButton(
+                        text = "放弃更改",
+                        enabled = dirty,
+                        onClick = { draft = saved },
                     )
                 }
             }
@@ -141,6 +167,18 @@ fun MaterialMixScreen(
                 KibaPanel {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Text(
+                            text = "选择后请先点「应用」，三个区域会一起生效（应用会重启一次）。点「放弃更改」恢复到进入本页时的配置。",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "「标题栏和对话框」选「标准 miuix」时：顶栏与弹层回退原生质感，但顶栏按钮仍按「标题栏按钮」区域渲染柔光 / 液态玻璃；全局渐隐+模糊同步降为纯渐隐，匹配标准状态栏观感。",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
                             text = "迷你条（正在播放状态卡）与导航栏收窄态跟随「导航栏」材质——两者同处底栏栈，统一材质避免半边底栏出现两种材质的拼缝。",
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -148,12 +186,6 @@ fun MaterialMixScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "三个区域全部选同一种时观感与整体统一一致；想回到整体统一，直接在设置页把材质风格切回对应档位即可。",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "改动立即生效（应用会重启一次以应用全局材质）。",
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )

@@ -338,6 +338,14 @@ fun GlassTopAppBar(
     progressiveBlur: Boolean = false,
     visualContentOffset: (() -> Float)? = null,
     bandBlurRadius: Dp = GlassTopAppBarDefaults.BandBlurRadius,
+    /**
+     * band 是否允许模糊（渐进模糊 + 高斯模糊）。默认 true 保持原行为。
+     *
+     * 混搭「标题栏和对话框」选标准 miuix 皮肤时传 false：band 退化为纯渐隐（只画
+     * bandBrush 渐变 scrim），与标准状态栏纯渐隐观感匹配；**不影响按钮材质**——
+     * 按钮仍从 backdrop 取景，柔光 / 液态照常生效（需求要求两者解耦）。
+     */
+    bandBlurEnabled: Boolean = true,
     background: (@Composable BoxScope.() -> Unit)? = null,
     /** 展开态最小额外展开高度（px），用于封面背景完整露出。 */
     minExpansionPx: Int = 0,
@@ -387,6 +395,7 @@ fun GlassTopAppBar(
         progressiveBlur = progressiveBlur,
         visualContentOffset = visualContentOffset,
         bandBlurRadius = bandBlurRadius,
+        bandBlurEnabled = bandBlurEnabled,
         background = background,
         minExpansionPx = minExpansionPx,
         onCollapsedHeightPx = onCollapsedHeightPx,
@@ -460,6 +469,11 @@ fun GlassTopAppBar(
      * 自动取 20.dp，关闭时保持 0，与原生默认顶栏行为一致。
      */
     bandBlurRadius: Dp = GlassTopAppBarDefaults.BandBlurRadius,
+    /**
+     * band 是否允许模糊（渐进模糊 + 高斯模糊）。默认 true 保持原行为。
+     * false 时 band 退化为纯渐隐（只画 bandBrush 渐变 scrim），按钮材质链不受影响。
+     */
+    bandBlurEnabled: Boolean = true,
     /**
      * 展开态的自定义背景（如歌曲详情页的封面大图），画在背板 band 之下。
      * 随 [GlassTopAppBarDefaults.RampDistance] 的同一个 mask 时钟淡出：
@@ -556,7 +570,11 @@ fun GlassTopAppBar(
     // 模糊 20.dp、底板整体向上平移 24.dp。显式传入的 bandBlurRadius / 调高的全局默认值
     // 会覆盖 20.dp（coerceAtLeast 只兜底，不压低）。
     val advancedGlass = (backdrop != null || bandOnlyBackdrop != null) && isRuntimeShaderSupported()
-    val requestedBandBlur = if (bandBlurRadius > 0.dp) {
+    // 标准 miuix 皮肤（bandBlurEnabled=false）：band 只要渐隐不要模糊，模糊半径归零；
+    // advancedGlass 仍保留——它同时驱动上缘渐隐蒙版与按钮材质链，不能连渐隐一起关。
+    val requestedBandBlur = if (!bandBlurEnabled) {
+        0.dp
+    } else if (bandBlurRadius > 0.dp) {
         bandBlurRadius
     } else if (advancedGlass) {
         GlassTopAppBarDefaults.BandBlurRadius.coerceAtLeast(20.dp)
@@ -591,7 +609,7 @@ fun GlassTopAppBar(
     // 官方 0.9.5 语义的渐进模糊带：按钮从「渲染后的 band 场景」取样，
     // 需要把 band Box 注册成 progressiveBackdrop 的内容层（见下方 Band Layer）。
     var bandCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val useProgressiveBand = progressiveBlur && bandBackdropSource != null && isRuntimeShaderSupported()
+    val useProgressiveBand = bandBlurEnabled && progressiveBlur && bandBackdropSource != null && isRuntimeShaderSupported()
     val progressiveBackdrop = if (useProgressiveBand) {
         rememberLayerBackdrop {
             val coordinates = bandCoordinates?.takeIf { it.isAttached }

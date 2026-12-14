@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-14 09:32 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.17 / vc211**（搜索展开隐藏 topbar + 搜索栏底部材质带，CI success）；本轮 **4.2.18 / vc212**（修复液态主题下搜索闪退——取景层成环 SIGSEGV）
+> 最后更新：2026-12-14 14:40 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.18 / vc212**（修复液态主题下搜索闪退，CI success）；本轮 **4.2.19 / vc213**（混搭标题栏支持标准 miuix 皮肤 + 全局渐隐降级 + 混搭配置页草稿/应用）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -198,6 +198,40 @@
 ### 版本
 - `4.2.17/vc211` → `4.2.18/vc212`。
 - 发版：2026-12-14 commit `5938551` / tag `v4.2.18` 已推送。CI：main CI success（run 49192408304）、Release APK success（run 49192423346），Release `Kiba 4.2.18` 已产出 `app-release.apk`（68,895,651 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测液态主题搜索是否还闪退**。
+
+---
+
+## 三·十五、v4.2.19：混搭标题栏标准皮肤 + 全局渐隐降级 + 配置页草稿/应用（2026-12-14，已编译验证）
+
+### 需求（用户原话意图）
+1. 混搭选项的「标题栏和对话框」皮肤支持标准 miuix——初衷给「喜欢高级材质按钮 / 导航栏，但偏爱标准 miuix 质感顶栏」的用户，更搭配自己的主题。
+2. 选标准皮肤后，**全局渐隐+模糊特效回退到仅渐隐**，匹配标准 miuix 状态栏的纯渐隐（标准底栏本就只有渐隐无渐进模糊，顶栏要对齐）。
+3. **按钮材质与顶栏本体解耦**：换标准顶栏不代表按钮降级——柔光+ / 液态按钮在标准顶栏下照常是真高级材质。
+4. 配置混搭材质页改为**草稿 + 应用**模式：三区域选择不立即写盘/重启，都确认后点「应用」一次性落地，另给「放弃更改」。
+
+### 数据层
+- `MaterialFamily` 新增 `STANDARD`（label「标准 miuix」，summary「原生质感 · 纯渐隐（无模糊）」）。**仅在混搭「标题栏和对话框」区域可选**，全局风格选择器显式 listOf 三档过滤掉它（SOFT/LIQUID/MIX）。
+- `SpUtil.setMaterialMix(mix)`：单 edit 事务一次性写三区域（避免重启后读到半套草稿）。
+- `AdvancedMaterial.kt` 新增 `@Composable standardTopBarSkin()`：`!LocalAdvancedMaterialEnabled || LocalTopBarDialogMaterial == STANDARD`，作为全局渐隐降级的统一判据。
+
+### 顶栏 + 全局渐隐（核心：band 与按钮取景链分离）
+- `GlassTopAppBar` 两个重载新增 `bandBlurEnabled: Boolean = true`：false 时 `requestedBandBlur=0`、`useProgressiveBand=false`→ band 只画 bandBrush 渐变 + 上缘渐隐蒙版（`advancedGlass` 保留），关掉渐进模糊 + 高斯模糊。
+- 顶栏本体标准皮肤：`KibaTopBar` 及 4 个详情页顶栏（SongDetail / Chuni / Collection / MeTopBar）传 `bandBlurEnabled = !standardTopBarSkin()`；`useLiquidBar()` 在 STANDARD 时自然为 false → 走柔光骨架（纯渐隐带）。
+- **按钮解耦**：`LocalInLiquidTopBar` 仍由 `LocalTopBarActionMaterial == LIQUID` 独立决定 → 液态走 `LiquidIconButton`（采样 `LocalLiquidBackdrop`，`anyLiquid` 仍挂载取景链），柔光走 `GlassIconButton`（从 backdrop 取景）。顶栏变标准不影响按钮材质。
+- 全局渐隐：`KibaMainScreen` 底栏 `BottomBarEdgeMask(progressive = advancedMaterial && !standardTopBarSkin())`；`SongsScreen` 搜索带 `blurEnabled = !liquidBand && !standardTopBarSkin()`。
+- 弹层同步降级：`GlassDialogs` fallback 条件加 `family == STANDARD`；`GlassBottomSheets` 的 `canGlass` 加 `family != STANDARD`——标准皮肤下弹层回退原生 miuix（与顶栏观感一致）。
+
+### 配置页（MaterialMixScreen 重写）
+- `saved = remember { MaterialMix.current() }`（只读基准）+ `draft`（本地草稿），`dirty = draft != saved`。
+- 三区域选择器 onPick 只改 draft，不写盘不重启；「标题栏和对话框」选项新增 STANDARD。
+- 「应用（3 项）」按钮（enabled=dirty）→ `SpUtil.setMaterialMix(draft)` + `restartMainActivity()`；「放弃更改」→ `draft = saved`。
+- 说明文案补充标准皮肤与草稿/应用语义。
+
+### 验证
+- 本地 `compileDebugKotlin` 通过（BUILD SUCCESSFUL，仅既有 KSP/Room 与弃用 API 警告，无错误）。
+
+### 版本
+- `4.2.18/vc212` → `4.2.19/vc213`（本轮待发版）。
 
 ---
 

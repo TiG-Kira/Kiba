@@ -36,6 +36,7 @@ import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.standardTopBarSkin
 import com.kira.kiba.ui.material.liquid.LiquidIconButton
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
@@ -172,6 +173,9 @@ fun KibaTopBar(
         // liquidButtons 仍可为 true → KibaActionButton 渲染液态圆钮（采样 LocalLiquidBackdrop，
         // 与骨架的 miuix backdrop 是两套取景链，可并存）。真·高级材质关闭时
         // liquidButtonMaterial 必为 false，行为与改动前完全一致。
+        // 标准 miuix 皮肤（混搭「标题栏和对话框」选 STANDARD）：顶栏 band 退化为纯渐隐
+        // （关渐进模糊 + 高斯模糊），与标准状态栏观感匹配；按钮仍走 LocalInLiquidTopBar
+        // 按「标题栏按钮」区域材质渲染柔光 / 液态——顶栏本体与按钮材质严格解耦。
         CompositionLocalProvider(LocalInLiquidTopBar provides liquidButtons) {
             GlassTopAppBar(
                 title = title,
@@ -181,6 +185,7 @@ fun KibaTopBar(
                 modifier = modifier,
                 backdrop = LocalGlassTopAppBarBackdrop.current,
                 progressiveBlur = true,
+                bandBlurEnabled = !standardTopBarSkin(),
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,

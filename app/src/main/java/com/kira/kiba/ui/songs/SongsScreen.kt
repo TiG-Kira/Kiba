@@ -72,6 +72,7 @@ import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.standardTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -633,7 +634,8 @@ fun SongsScreen(
         label = "搜索歌名 / 别名 / ID",
         searchIcon = MiuixIcons.Search,
         closeIcon = MiuixIcons.Close,
-        blurEnabled = !liquidBand,
+        // 标准 miuix 顶栏皮肤下全局渐进模糊降级为纯渐隐：搜索带也只留渐隐。
+        blurEnabled = !liquidBand && !standardTopBarSkin(),
         scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 12.dp,
         scrollOffset = searchScrollOffset,
     ) { searchText ->

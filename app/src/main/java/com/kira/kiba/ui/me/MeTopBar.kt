@@ -55,6 +55,7 @@ import com.kira.kiba.ui.common.rememberCoverTint
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.MaterialFamily
+import com.kira.kiba.ui.material.standardTopBarSkin
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
@@ -255,6 +256,7 @@ fun MeTopBarSlot(
                 // backdrop=null，若 band 复用它会退化成只剩渐隐。
                 bandBackdrop = LocalGlassTopAppBarBackdrop.current.takeIf { !liquidSkin },
                 progressiveBlur = !liquidSkin,
+                bandBlurEnabled = !standardTopBarSkin(),
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
                 scrollBehavior = scrollBehavior,
                 bandBrush = if (liquidSkin) {

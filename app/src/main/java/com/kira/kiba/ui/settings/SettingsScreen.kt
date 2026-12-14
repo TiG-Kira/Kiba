@@ -268,7 +268,12 @@ fun SettingsScreen(
                     // 风格选择：三档（柔光玻璃+ / 液态玻璃 / 混搭），实现差异很大
                     //（液态是胶囊 + 透镜着色器，柔光是取景柔化，混搭按区域各选一种），
                     // 都涉及全局 CompositionLocal，改完同样走 Activity 重启落地。
-                    val families = MaterialFamily.entries
+                    // STANDARD（标准 miuix）只在混搭「标题栏和对话框」区域可选，不作为全局档位。
+                    val families = listOf(
+                        MaterialFamily.SOFT,
+                        MaterialFamily.LIQUID,
+                        MaterialFamily.MIX,
+                    )
                     OverlaySpinnerPreference(
                         items = families.map { DropdownItem(text = it.label) },
                         selectedIndex = families.indexOf(MaterialFamily.of(materialFamily))
