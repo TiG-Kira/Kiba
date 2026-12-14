@@ -176,7 +176,7 @@
 
 ### 版本
 - `4.2.16/vc210` → `4.2.17/vc211`。
-- 发版：2026-12-14 commit/tag `v4.2.17` 已推送，CI 结果见下。
+- 发版：2026-12-14 commit `560318b` / tag `v4.2.17` 已推送。CI：main CI success（run 49186030601）、Release APK success（run 49186041149），Release `Kiba 4.2.17` 已产出 `app-release.apk`（68,895,647 bytes）。工作区干净，main 与 origin/main 同步。
 
 ---
 
