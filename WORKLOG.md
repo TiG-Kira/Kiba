@@ -196,7 +196,8 @@
 - 本地 `compileDebugKotlin` 通过（21s，无错误）。沙箱无真机，SIGSEGV 是否已消除需真机 / 发版后实测确认。
 
 ### 版本
-- `4.2.17/vc211` → `4.2.18/vc212`（本轮待发版，供真机测试）。
+- `4.2.17/vc211` → `4.2.18/vc212`。
+- 发版：2026-12-14 commit `5938551` / tag `v4.2.18` 已推送。CI：main CI success（run 49192408304）、Release APK success（run 49192423346），Release `Kiba 4.2.18` 已产出 `app-release.apk`（68,895,651 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测液态主题搜索是否还闪退**。
 
 ---
 
