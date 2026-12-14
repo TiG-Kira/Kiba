@@ -231,7 +231,8 @@
 - 本地 `compileDebugKotlin` 通过（BUILD SUCCESSFUL，仅既有 KSP/Room 与弃用 API 警告，无错误）。
 
 ### 版本
-- `4.2.18/vc212` → `4.2.19/vc213`（本轮待发版）。
+- `4.2.18/vc212` → `4.2.19/vc213`。
+- 发版：2026-12-14 commit `e402bd3` / tag `v4.2.19` 已推送。CI：main CI success（run 49228917148，assembleDebug 通过）；Release APK 首次 run 49228936834 `Build release APK` 失败（环境抖动——此前纯 docs 提交也触发过 main CI 失败，本地 JDK 20 无法复现 CI 的 JDK21 assembleRelease），删除并重推 tag 后 run 49229618958 success，Release `Kiba 4.2.19` 已产出 `app-release.apk`（68,895,651 bytes）。工作区干净，main 与 origin/main 同步。
 
 ---
 
