@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-14 03:35 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.16 / vc210**（详情菜单收敛 + 搜索覆盖层，CI success）；本轮 **4.2.17 / vc211**（搜索展开隐藏 topbar + 搜索栏底部材质带，待发版）
+> 最后更新：2026-12-14 09:32 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.17 / vc211**（搜索展开隐藏 topbar + 搜索栏底部材质带，CI success）；本轮 **4.2.18 / vc212**（修复液态主题下搜索闪退——取景层成环 SIGSEGV）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -177,6 +177,26 @@
 ### 版本
 - `4.2.16/vc210` → `4.2.17/vc211`。
 - 发版：2026-12-14 commit `560318b` / tag `v4.2.17` 已推送。CI：main CI success（run 49186030601）、Release APK success（run 49186041149），Release `Kiba 4.2.17` 已产出 `app-release.apk`（68,895,647 bytes）。工作区干净，main 与 origin/main 同步。
+
+---
+
+## 三·十四、v4.2.18：修复液态主题下搜索闪退（2026-12-14 09:32，已编译验证，待发版）
+
+### 根因（原生 SIGSEGV，非 Kotlin 异常）
+- v4.2.17 搜索液态材质带在 `GlassSearchOverlay` 的 content 里直接 `LiquidTopBarSkin(backdrop = LocalLiquidBackdrop.current)`。这段 content 渲染在主内容区 `.liquidLayerBackdrop(liquidBackdrop)` 的**录制子树内部**，等于「在祖先取景层的子树里取样该祖先」——把祖先 RenderNode 画进自己子树 → RenderNode 成环 → RenderThread `prepareTreeImpl` 无限递归 → 原生 SIGSEGV。
+- 只有 `liquidBand=true`（标题栏与对话框区域材质=液态）才走这条分支 → 表现为**液态主题下搜索闪退**；柔光 / 默认主题走组件自带 band，不崩。
+- 与项目历史同类坑同源：`KibaMainScreen` 取景层宿主注释（4.0.9 长按歌曲卡片闪退）、`PlayerSheet` 独立 backdrop 修复。
+
+### 修复（对照 PlayerSheet 成熟模式）
+- `ui/songs/SongsScreen.kt` content lambda：新建独立 `rememberLayerBackdrop()`（`searchLiquidBackdrop`）。
+  - 采样源：结果列表 Box 注册 `Modifier.layerBackdrop(searchLiquidBackdrop)`。
+  - 采样者：液态带包进 `CompositionLocalProvider(LocalLiquidBackdrop provides searchLiquidBackdrop)`，经 `LocalLiquidBackdrop.current` 采到**兄弟节点**的独立层，不成环。
+- 液态观感 / 固定行高 / 滚动显隐逻辑全部保留，仅换取样来源。
+- 新增 import：`CompositionLocalProvider`、`com.kyant.backdrop.backdrops.{layerBackdrop, rememberLayerBackdrop}`。
+- 本地 `compileDebugKotlin` 通过（21s，无错误）。沙箱无真机，SIGSEGV 是否已消除需真机 / 发版后实测确认。
+
+### 版本
+- `4.2.17/vc211` → `4.2.18/vc212`（本轮待发版，供真机测试）。
 
 ---
 

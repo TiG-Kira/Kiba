@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
@@ -73,6 +74,8 @@ import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import com.kira.kiba.core.data.ChuniSongSync
@@ -634,37 +637,54 @@ fun SongsScreen(
         scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 12.dp,
         scrollOffset = searchScrollOffset,
     ) { searchText ->
+        // 搜索覆盖层渲染在 SongsScreen 内、处于外层主内容区 liquidLayerBackdrop 的
+        // **录制子树**里。液态带若直接采样 LocalLiquidBackdrop.current（祖先取景层），
+        // 就是「祖先取样画进自己的子树」→ RenderNode 成环 → RenderThread 无限递归 →
+        // 原生 SIGSEGV（液态主题才走此分支，故表现为液态下搜索闪退；同类坑见
+        // KibaMainScreen 取景层宿主注释 / PlayerSheet 独立 backdrop）。
+        // 修法同 PlayerSheet：建独立取景层录制结果列表，液态带作为**兄弟节点**采样它。
+        val searchLiquidBackdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize()) {
-            SearchResultContent(
-                query = searchText,
-                gameType = gameType,
-                sortMode = sortMode,
-                listState = searchListState,
-                onSongClick = { song ->
-                    onSearchActiveChange(false)
-                    query = ""
-                    onSongClick(song)
-                },
-                onChuniSongClick = { song ->
-                    onSearchActiveChange(false)
-                    query = ""
-                    onChuniSongClick(song)
-                },
-            )
+            // 采样源：结果列表注册到独立取景层（挂在液态带的兄弟节点上，不成环）
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (liquidBand) Modifier.layerBackdrop(searchLiquidBackdrop) else Modifier),
+            ) {
+                SearchResultContent(
+                    query = searchText,
+                    gameType = gameType,
+                    sortMode = sortMode,
+                    listState = searchListState,
+                    onSongClick = { song ->
+                        onSearchActiveChange(false)
+                        query = ""
+                        onSongClick(song)
+                    },
+                    onChuniSongClick = { song ->
+                        onSearchActiveChange(false)
+                        query = ""
+                        onChuniSongClick(song)
+                    },
+                )
+            }
             // 液态材质带：垫在搜索栏与关闭按钮的最底部（含状态栏），固定行高无收窄态。
             // 置于 content 顶层→盖住列表滚上来的内容；搜索栏胶囊与按钮由组件在更上层绘制。
+            // 采样独立层而非祖先层，兄弟取样不成环。
             if (liquidBand) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = liquidBandAlpha },
-                ) {
-                    LiquidTopBarSkin(
-                        backdrop = LocalLiquidBackdrop.current,
-                        scrollBehavior = null,
-                        collapsedHeight = GlassSearchOverlayDefaults.BarHeight +
-                            GlassSearchOverlayDefaults.VerticalPadding * 2,
-                    )
+                CompositionLocalProvider(LocalLiquidBackdrop provides searchLiquidBackdrop) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = liquidBandAlpha },
+                    ) {
+                        LiquidTopBarSkin(
+                            backdrop = LocalLiquidBackdrop.current,
+                            scrollBehavior = null,
+                            collapsedHeight = GlassSearchOverlayDefaults.BarHeight +
+                                GlassSearchOverlayDefaults.VerticalPadding * 2,
+                        )
+                    }
                 }
             }
         }
