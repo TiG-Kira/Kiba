@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-14 14:40 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.18 / vc212**（修复液态主题下搜索闪退，CI success）；本轮 **4.2.19 / vc213**（混搭标题栏支持标准 miuix 皮肤 + 全局渐隐降级 + 混搭配置页草稿/应用）
+> 最后更新：2026-12-15 18:15 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.19 / vc213**（混搭标题栏标准 miuix 皮肤 + 全局渐隐降级 + 混搭配置页草稿/应用，CI success）；本轮 **4.2.20 / vc214**（关于页去 v + dxrating 日服数据融合：对应标准版本 / 超前谱面开关 / 数据来源）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -233,6 +233,44 @@
 ### 版本
 - `4.2.18/vc212` → `4.2.19/vc213`。
 - 发版：2026-12-14 commit `e402bd3` / tag `v4.2.19` 已推送。CI：main CI success（run 49228917148，assembleDebug 通过）；Release APK 首次 run 49228936834 `Build release APK` 失败（环境抖动——此前纯 docs 提交也触发过 main CI 失败，本地 JDK 20 无法复现 CI 的 JDK21 assembleRelease），删除并重推 tag 后 run 49229618958 success，Release `Kiba 4.2.19` 已产出 `app-release.apk`（68,895,651 bytes）。工作区干净，main 与 origin/main 同步。
+
+---
+
+## 三·十六、v4.2.20：关于页去 v + dxrating 日服数据融合（超前谱面）（待发版）
+
+### 需求（5 点 + 多次补充口径）
+1. 关于页版本号去掉 `v` 字样（保留数值与 tag 状态）。
+2. 优化 maimai 侧水鱼/落雪混合源，源内加入 dxrating.net 曲目信息。
+3. 曲目详情页新增「对应标准版本」，显示日服版本（dxrating `song.version`）。
+4. 设置页新增「显示超前谱面信息 (舞萌)」开关，打开后拉日服数据打超前 tag、归类「超前谱面」；关闭恢复。
+5. maimai 详情页底部数据来源新增 `Dxrating Net`。
+
+### 关键口径（用户多次补充，最终版）
+- **超前判定核心 = 和国服数据库核对存在性**：曲目任一 internalId 在国服库 → 正常（按国服 `from` 分组）；国服库无 → 核对标准版本号：
+  - 标准版本 **≥ 国服当前进度版本**（快照 `cnVer=PRiSM PLUS`，对应国服 2026）→ **超前**；
+  - 标准版本 < 国服进度 → 按 dxrating serverIds 细分：**非国服**（intl/usa 有、cn 无）/ **日限**（仅 jp）。
+- **边界动态**：国服上线新版本（如 2027=CiRCLE）→ 边界前移；已上线曲进入 localIds 自动摘除超前 tag、回到国服分类。快照存完整 `ver` 版本序列（28 个）+ `cnVer`，比较序号判定。
+- **FiNALE 及之前旧版**：`song.version` 属旧版集合 → `standardVersion` 返回 null，不显示「对应标准版本」（国服对这些旧谱本就是标准版，超前除外）。
+- **谱面级**：歌曲国服有、某难度日服后追加（如未来白谱）→ 歌曲留原分类，仅该谱面打超前 tag。
+- 归类统一「超前谱面」分组，tag 细分为超前/日限/非国服。
+
+### 实现
+- **快照** `assets/kiba_dxdata.json`：兼容扩展——保留原 `songs` map（locked/dxId/tags，不破坏既有谱面详情），新增 `ver` 序列 / `cnVer` / `dx` 数组（1670 首日服曲：标题/artist/封面 hash/标准版本/全量 internalId/谱面 serverIds）。1.1MB。生成脚本思路见本段。
+- **DxRatingInfo.kt**：兼容旧 API（chartInfo/isLocked），新增 standardVersion / songPageUrl / chartTagKind / songTagKindById / buildVirtualSongs。虚拟曲 id = `2_000_000 + dxrating mainId`（可逆，详情页减基址反查）。
+- **SongDataSync.importToDatabase**：开关开启时把国服缺失曲目构造成虚拟 SongData 混入曲库入库；`reimportForAdvanceToggle` 供开关切换即时重导入。曲库刷新自动重算 → 上线曲自动摘 tag。
+- **SpUtil**：`isShowAdvanceCharts` / `setShowAdvanceCharts`。
+- **SettingsScreen**：材质 section 后新增「舞萌曲库」section + SwitchPreference，切换即重导入并提示。
+- **SongDetailScreen**：produceState 加载 DxMeta（对应标准版本/曲目 tag/谱面 tag/页面 URL）；信息卡头行显示 tag chip，版本栏超前显示「超前」，新增「对应标准版本」行；ChartCard 头部谱面级 tag chip；数据来源加 Dxrating Net。
+- **SongsScreen**：SongCard trailing 对虚拟曲（from=超前谱面）挂「超前」tag。
+- **CoverSources**：识别虚拟 id 段（≥2_000_000）还原为官方 id 走 lxns jacket，保证超前曲封面可用。
+- **AboutScreen**：关于页两处版本号去 v；数据来源说明加入 Dxrating Net。
+
+### 验证
+- 本地 `compileDebugKotlin` 通过（BUILD SUCCESSFUL，仅既有 KSP/Room 与弃用 API 警告，无错误）。
+- 沙箱无真机，视图效果（tag/封面/虚拟曲展示）为逻辑推导，待真机实测。
+
+### 版本
+- `4.2.19/vc213` → `4.2.20/vc214`（本轮待发版）。
 
 ---
 

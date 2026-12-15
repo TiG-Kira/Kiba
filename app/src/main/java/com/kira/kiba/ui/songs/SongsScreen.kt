@@ -1128,7 +1128,27 @@ fun SongCard(
                 )
             },
             title = song.songData.title,
-            trailing = { ChartTypeChip(type = song.songData.type) },
+            trailing = {
+                // 超前曲目（虚拟曲 from=超前谱面）：谱面前挂醒目 tag
+                if (song.songData.from == "超前谱面") {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                RoundedCornerShape(6.dp),
+                            )
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "超前",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                }
+                ChartTypeChip(type = song.songData.type)
+            },
             meta = buildString {
                 // 曲师 = 歌曲艺术家（artist），不是谱师（charter）；直接展示名字不加前缀
                 val artist = song.songData.artist.takeIf { it.isNotBlank() && it != "-" }

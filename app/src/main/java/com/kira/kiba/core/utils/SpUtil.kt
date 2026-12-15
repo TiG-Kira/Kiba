@@ -939,6 +939,16 @@ object SpUtil {
         userInfoPrefs.edit { putBoolean(KEY_ADVANCED_MATERIAL, enabled) }
     }
 
+    /** 显示超前谱面信息（舞萌）：打开后从 dxrating 快照注入国服缺失曲目并打超前/日限/非国服 tag。 */
+    private const val KEY_SHOW_ADVANCE_CHARTS = "show_advance_charts"
+
+    fun isShowAdvanceCharts(): Boolean =
+        userInfoPrefs.getBoolean(KEY_SHOW_ADVANCE_CHARTS, false)
+
+    fun setShowAdvanceCharts(enabled: Boolean) {
+        userInfoPrefs.edit { putBoolean(KEY_SHOW_ADVANCE_CHARTS, enabled) }
+    }
+
     /**
      * 材质风格名（[MaterialFamily] 的枚举名）。
      * 存名字而非序号，枚举顺序变化时不会串味。

@@ -223,7 +223,7 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                         modifier = Modifier.heroEnter(enterVersion),
                     ) {
                         Text(
-                            text = "v$currentVersion",
+                            text = currentVersion,
                             style = TextStyle(
                                 fontSize = 16.sp,
                                 color = headerFg,
@@ -312,7 +312,8 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                     ) {
                         CreditGroupLabel("曲库与谱面")
                         CreditNote(
-                            "舞萌 DX 的曲目、定数与谱面数据取自水鱼（diving-fish）公共曲库；" +
+                            "舞萌 DX 的曲目、定数与谱面数据取自水鱼（diving-fish）公共曲库，" +
+                                "并融合 Dxrating Net 的日服曲目信息（对应标准版本 / 超前谱面）；" +
                                 "中二节奏的曲库、谱面与 WE 分类取自落雪（lxns）。" +
                                 "谱面预览、封面与试听音源均由落雪 CDN 提供。",
                         )
@@ -395,7 +396,7 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "v$currentVersion",
+                                text = currentVersion,
                                 style = TextStyle(
                                     fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,

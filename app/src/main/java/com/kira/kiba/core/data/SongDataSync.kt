@@ -233,9 +233,25 @@ object SongDataSync {
         runCatching {
             val songs: List<SongData> = SongDataRepository().getData(context)
             if (songs.isEmpty()) throw IllegalStateException("曲库文件为空或解析失败")
+            // 「显示超前谱面信息」开启时，把 dxrating 日服有而国服无的曲目作为虚拟曲注入，
+            // 全链路（列表/分组/搜索/详情）自动支持；曲库刷新重算 → 国服上线后自动摘除。
+            val finalList = if (SpUtil.isShowAdvanceCharts()) {
+                val localIds = songs.mapNotNull { it.id.toIntOrNull() }.toSet()
+                val virtual = DxRatingInfo.buildVirtualSongs(context, localIds)
+                songs + virtual
+            } else songs
             SongWithChartRepository.getInstance(
                 AppDataBase.getInstance().songWithChartDao()
-            ).updateDatabase(songs)
+            ).updateDatabase(finalList)
         }.onFailure { Log.w(TAG, "import failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * 开关「显示超前谱面信息」切换后立即重导入曲库：
+     * 复用已下载的 songdata.json，按当前开关状态重新决定是否注入虚拟曲。
+     */
+    suspend fun reimportForAdvanceToggle(context: Context): Boolean = withContext(Dispatchers.IO) {
+        DxRatingInfo.clearCache()
+        importToDatabase(context)
     }
 }

@@ -109,6 +109,8 @@ fun SettingsScreen(
     // 评分在启动时评测并落盘，这里只做展示与手动重评
     var advancedOn by remember { mutableStateOf(SpUtil.isAdvancedMaterialEnabled()) }
     var materialFamily by remember { mutableStateOf(SpUtil.getMaterialFamily()) }
+    var advanceChartsOn by remember { mutableStateOf(SpUtil.isShowAdvanceCharts()) }
+    var advanceChartsMsg by remember { mutableStateOf<String?>(null) }
     // 评分本身在独立页面（DeviceScoreScreen）里重新评测，这里只需要「是否达标」这一个布尔：
     // 页面返回时本组合会重建，remember 重新读一次 SpUtil，分数变化自动反映到开关可用性上。
     val passes = remember { SpUtil.getDeviceScore() >= DeviceGrade.PASS_SCORE }
@@ -300,6 +302,34 @@ fun SettingsScreen(
                             onClick = onOpenMaterialMix,
                         )
                     }
+                }
+            }
+
+            // ── 舞萌曲库 ──
+            item(key = "maimai_data_title") { SectionTitle("舞萌曲库") }
+            item(key = "maimai_data_card") {
+                KibaPanel {
+                    SwitchPreference(
+                        checked = advanceChartsOn,
+                        onCheckedChange = { on ->
+                            advanceChartsOn = on
+                            SpUtil.setShowAdvanceCharts(on)
+                            advanceChartsMsg = "正在更新曲库…"
+                            scope.launch {
+                                val ok = SongDataSync.reimportForAdvanceToggle(context)
+                                advanceChartsMsg = if (ok) {
+                                    if (on) "已载入超前谱面（日服数据，来自 Dxrating Net）" else "已恢复国服曲库"
+                                } else "曲库更新失败，请稍后重试"
+                            }
+                        },
+                        title = "显示超前谱面信息 (舞萌)",
+                        summary = advanceChartsMsg ?: if (advanceChartsOn) {
+                            "已开启 · 国服未上线曲目标记超前/日限/非国服，归「超前谱面」分类"
+                        } else {
+                            "关闭 · 仅显示国服已上线曲目"
+                        },
+                        startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
+                    )
                 }
             }
 

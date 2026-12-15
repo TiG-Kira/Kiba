@@ -141,6 +141,41 @@ fun SongDetailScreen(
                 .getOrDefault(false)
         }
 
+        // dxrating 附加元数据：对应标准版本 + 超前/日限/非国服 tag + 谱面页 URL。
+        // 打开「显示超前谱面信息」才计算 tag（否则全部按 NONE，观感与改动前一致）。
+        data class DxMeta(
+            val standardVersion: String?,
+            val songTag: DxRatingInfo.TagKind,
+            val chartTags: Map<Int, DxRatingInfo.TagKind>,
+            val pageUrl: String?,
+        )
+        val showAdvance = remember { com.kira.kiba.core.utils.SpUtil.isShowAdvanceCharts() }
+        val dxMeta by produceState(
+            initialValue = DxMeta(null, DxRatingInfo.TagKind.NONE, emptyMap(), null),
+            key1 = currentSong.id,
+            key2 = showAdvance,
+        ) {
+            value = runCatching {
+                val stdVer = DxRatingInfo.standardVersion(context, currentSong.id)
+                val url = DxRatingInfo.songPageUrl(context, currentSong.id)
+                if (showAdvance) {
+                    val localIds = db.songDao().getAllSongsList()
+                        .map { it.id }.toSet()
+                    val songTag = DxRatingInfo.songTagKindById(context, currentSong.id, localIds)
+                    val tags = charts.associate { ch ->
+                        ch.difficultyType.ordinal to DxRatingInfo.chartTagKind(
+                            context, currentSong.id, ch.difficultyType, localIds,
+                        )
+                    }
+                    DxMeta(stdVer, songTag, tags, url)
+                } else {
+                    DxMeta(stdVer, DxRatingInfo.TagKind.NONE, emptyMap(), url)
+                }
+            }.getOrElse {
+                DxMeta(null, DxRatingInfo.TagKind.NONE, emptyMap(), null)
+            }
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -159,6 +194,10 @@ fun SongDetailScreen(
                         // 头行：类型贴图 + （仅锁定时显示的）解锁提示——降噪，未锁定不占位
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ChartTypeChip(type = currentSong.type)
+                            if (dxMeta.songTag != DxRatingInfo.TagKind.NONE) {
+                                Spacer(Modifier.width(6.dp))
+                                AdvanceTagChip(dxMeta.songTag.label)
+                            }
                             Spacer(Modifier.weight(1f))
                             if (isLocked) MetaChip("需解锁 · DXRating")
                         }
@@ -170,8 +209,21 @@ fun SongDetailScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InfoTile("版本", currentSong.from, Modifier.weight(1f))
+                            // 超前曲目：版本显示「超前」；否则按国服 from
+                            InfoTile(
+                                "版本",
+                                if (dxMeta.songTag == DxRatingInfo.TagKind.AHEAD) "超前" else currentSong.from,
+                                Modifier.weight(1f),
+                            )
                             InfoTile("编号", "${currentSong.id}", Modifier.weight(1f))
+                        }
+                        // 对应标准版本（日服 song.version）；FiNALE 及之前旧版 standardVersion 为 null 不显示
+                        dxMeta.standardVersion?.let { stdVer ->
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                InfoTile("对应标准版本", stdVer, Modifier.weight(1f))
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -384,6 +436,8 @@ fun SongDetailScreen(
                     ChartCard(
                         chart = chart,
                         record = records.firstOrNull { it.levelIndex == chart.difficultyType.ordinal },
+                        tagKind = dxMeta.chartTags[chart.difficultyType.ordinal]
+                            ?: DxRatingInfo.TagKind.NONE,
                         onClick = { onOpenChart(currentSong.id, chart.difficultyType.ordinal) },
                     )
                 }
@@ -391,7 +445,7 @@ fun SongDetailScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "数据来源：水鱼曲库（diving-fish）",
+                    text = "数据来源：水鱼曲库（diving-fish）· Dxrating Net",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -414,6 +468,7 @@ fun SongDetailScreen(
 private fun ChartCard(
     chart: ChartEntity,
     record: RecordEntity?,
+    tagKind: DxRatingInfo.TagKind = DxRatingInfo.TagKind.NONE,
     onClick: () -> Unit,
 ) {
     val diffColor = difficultyColor(chart.difficultyType)
@@ -434,6 +489,10 @@ private fun ChartCard(
                     text = "${difficultyLabel(chart.difficultyType)} ${chart.level}",
                     color = diffColor,
                 )
+                if (tagKind != DxRatingInfo.TagKind.NONE) {
+                    Spacer(Modifier.width(6.dp))
+                    AdvanceTagChip(tagKind.label)
+                }
                 HGap()
                 Text(
                     text = "定数 ${chart.ds}",
@@ -608,6 +667,22 @@ private fun MetaChip(text: String, modifier: Modifier = Modifier) {
             text = text,
             style = MiuixTheme.textStyles.footnote2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+/** 超前/日限/非国服 tag：primary 着色，醒目但克制。 */
+@Composable
+private fun AdvanceTagChip(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.primary,
         )
     }
 }

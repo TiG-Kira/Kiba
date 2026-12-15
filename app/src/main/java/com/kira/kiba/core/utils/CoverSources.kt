@@ -42,19 +42,23 @@ object CoverSources {
             push(custom.trimEnd('/') + "/" + imageUrl)
         }
 
+        // 虚拟超前曲 id = 2_000_000 + dxrating mainId，先还原基址再走常规规则。
+        val realId = if (songId >= 2_000_000) songId - 2_000_000 else songId
+
         // 2. 水鱼 CDN（仅 DX 5 位编号会命中，标准曲直接跳过省一次必败请求）
-        if (songId >= 10000) {
-            push(MaimaiDataClient.DIVING_FISH_COVER_URL + songId + ".png")
+        if (realId >= 10000) {
+            push(MaimaiDataClient.DIVING_FISH_COVER_URL + realId + ".png")
         }
 
         // 3. 落雪 lxns jacket（官方编号：DX 曲 df id 需减 10000；标准曲原样）
-        val officialId = if (songId >= 10000) songId - 10000 else songId
+        //    虚拟超前曲 id = 2_000_000 + dxrating mainId，先还原基址再按同样规则映射。
+        val officialId = if (realId >= 10000) realId - 10000 else realId
         if (officialId > 0) {
             push("https://assets2.lxns.net/maimai/jacket/$officialId.png")
         }
 
         // 4. EasyMai 封面 OSS（df 数据 id 原样，.jpg；DX 曲的补充源）
-        push("https://oss.lista233.cn/cover/cover/$songId.jpg")
+        push("https://oss.lista233.cn/cover/cover/$realId.jpg")
 
         // 5. 官网图床 + 镜像（DX 新曲靠它们兜底）
         if (imageUrl.isNotBlank()) {
