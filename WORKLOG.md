@@ -338,6 +338,8 @@
 - `minifyReleaseWithR8` BUILD SUCCESSFUL；
 - 解析 `app/build/outputs/mapping/release/mapping.prt`（R8 新版 zip 容器格式）确认
   `DxRatingInfo$Snapshot/DxSong/DxSheet/SongEntry` 全部保留原名，keep 生效。
+- 版本号 `4.2.21/vc215` → `4.2.22/vc216`。
+- 发版：2026-12-15 commit `73c2b61` / tag `v4.2.22` 已推送。CI：main CI success（run 49526675152）、Release APK success（run 49526700308），Release `Kiba 4.2.22` 已产出 `app-release.apk`（69,255,815 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测：开关切换是否成功（首次会走 13MB 全量下载，非秒失败）、超前曲/对应标准版本/封面是否正常显示**。
 
 ## 四、发版流程备忘
 
