@@ -40,6 +40,11 @@
 # 2.6.0 新增：Agent 歌单存档（AgentPlaylistStore.Item）经 Gson 反射建实例、无 @SerializedName，
 # 字段名即 JSON key —— 被 R8 剥掉后升级读回全空。core.listen 里 Saved/Item 都是这类 DTO。
 -keep class com.kira.kiba.core.listen.** { *; }
+# 4.2.22 修复（4.2.20/4.2.21 实证坑，debug 正常、release 失效）：
+# dxrating 快照 DTO（DxRatingInfo$Snapshot/SongEntry/DxSong/DxSheet，位于 core.data）
+# 经 Gson 反射解析 assets/kiba_dxdata.json，但 core.data 不在 keep 列表 →
+# R8 改名/收缩后解析失败 → 静默空快照 → 对应标准版本不显示、超前曲全失效。
+-keep class com.kira.kiba.core.data.** { *; }
 -keep class kotlin.Pair { *; }
 
 # ── Retrofit / OkHttp（接口经动态代理调用，注解须保留）──

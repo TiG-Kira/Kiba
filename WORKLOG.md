@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-15 18:45 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.20 / vc214**（关于页去 v + dxrating 日服数据融合：对应标准版本 / 超前谱面开关 / 数据来源）；本轮 **4.2.21 / vc215**（hotfix：修复 dxrating 快照 Gson 重复 `SerializedName("g")` 导致超前曲库更新秒失败）
+> 最后更新：2026-12-15 19:10 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.21 / vc215**（hotfix：dxrating 快照 Gson 重复 SerializedName）；本轮 **4.2.22 / vc216**（hotfix 二：release R8 keep core.data + 开关重导入 songdata.json 兜底，修复「秒失败」与「标准版本不显示」）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -276,6 +276,12 @@
 
 ---
 
+
+
+---
+
+---
+
 ## 三·十七、v4.2.20 hotfix：超前曲库更新秒失败（已修复，4.2.21/vc215 发版）
 
 ### 现象
@@ -300,6 +306,38 @@
 - 发版：2026-12-15 commit `1bb62dd` / tag `v4.2.21` 已推送。CI：main CI success（run 49521915260）、Release APK success（run 49521947075），Release `Kiba 4.2.21` 已产出 `app-release.apk`（69,157,511 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测超前曲库开关是否不再秒失败、超前曲/封面/对应标准版本是否正常**。
 
 ---
+
+## 三·十八、v4.2.21→4.2.22：dxrating 系列缺陷修复二（release R8 + reimport 兜底）
+
+### 现象（用户 4.2.21 真机）
+- 开关「显示超前谱面信息」依旧**秒失败**（截图确认）；
+- 「对应标准版本」也一直不显示——即 dxrating 全链在 release 上从未生效。
+
+### 根因（两个，均独立于 dxrating 数据/接口本身）
+1. **release R8 混淆打穿快照 DTO**（标准版本不显示的根因）：`proguard-rules.pro` 的
+   Gson 反射 DTO keep 列表覆盖 `core.model/core.network/core.account/core.agent/core.listen`，
+   **唯独没有 `core.data`**——v4.2.20 新增的 `DxRatingInfo$Snapshot/SongEntry/DxSong/DxSheet`
+   （Gson 反射解析 assets/kiba_dxdata.json）release 下被 R8 改名/收缩 → 解析失败 →
+   静默空快照。debug 正常、release 失效，1.4.0 同款实证坑。
+2. **开关重导入无数据源**（秒失败根因）：`reimportForAdvanceToggle` 读
+   `filesDir/songdata.json`，该文件只在曲库更新时下载；数据版本已最新时
+   `checkForUpdate` 不会触发下载 → 本地根本没有文件 → `getData` 返回空 →
+   抛 IllegalStateException → 秒失败。与 Gson/proguard 无关。
+
+### 修复
+- `proguard-rules.pro`：新增 `-keep class com.kira.kiba.core.data.** { *; }`（附注释）。
+- `SongDataSync.forceSync` 返回 `Boolean`（调用点均为语句调用，兼容）。
+- `reimportForAdvanceToggle`：本地 `songdata.json` 不存在/为空时回退 `forceSync`
+  完整下载+入库（内部同样注入虚拟曲），不再秒失败。
+- 备忘：dxrating 数据源 = MCP `https://mcp.dxrating.net/mcp`、
+  REST `https://miruku.dxrating.net/api/v1/dxdata`（可缓存 JSON 文档）。
+
+### 验证（本次首次在本地跑通 release R8 全链）
+- 安装 Temurin JDK 21 到 `/opt/jdk21`（本地 JDK 20 跑不了 release 全链，
+  命令行需 `-Dorg.gradle.java.home=/opt/jdk21 -Dorg.gradle.jvmargs="-Xmx3g"`，否则 daemon OOM）；
+- `minifyReleaseWithR8` BUILD SUCCESSFUL；
+- 解析 `app/build/outputs/mapping/release/mapping.prt`（R8 新版 zip 容器格式）确认
+  `DxRatingInfo$Snapshot/DxSong/DxSheet/SongEntry` 全部保留原名，keep 生效。
 
 ## 四、发版流程备忘
 

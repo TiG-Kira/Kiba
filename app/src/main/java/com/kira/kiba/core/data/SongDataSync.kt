@@ -123,35 +123,38 @@ object SongDataSync {
 
     /**
      * 立即更新：下载 + 入库 + 写回版本号。
-     * 下载中重复调用直接返回（[state] 守门）。
+     * 下载中重复调用直接返回 false（[state] 守门）。
+     * @return 全流程（下载 + 入库）是否成功。
      */
-    suspend fun forceSync(context: Context) {
-        if (_state.value is SyncState.Downloading || _state.value is SyncState.Checking) return
+    suspend fun forceSync(context: Context): Boolean {
+        if (_state.value is SyncState.Downloading || _state.value is SyncState.Checking) return false
         _state.value = SyncState.Checking
         val update = withContext(Dispatchers.IO) {
             runCatching { fetchUpdateInfo() }.getOrNull()
         }
         if (update == null) {
             _state.value = SyncState.Failed("无法获取更新信息（网络异常），请稍后重试")
-            return
+            return false
         }
         val version = update.dataVersion4 ?: update.dataVersion3 ?: update.dataVersion2
         val url = update.dataUrl4 ?: update.dataUrl3 ?: update.dataUrl2
         if (version.isNullOrBlank() || url.isNullOrBlank()) {
             _state.value = SyncState.Failed("更新信息缺少数据地址")
-            return
+            return false
         }
         val ok = download(context, url)
-        if (!ok) return // 失败状态已写入
+        if (!ok) return false // 失败状态已写入
         val imported = importToDatabase(context)
-        if (imported) {
+        return if (imported) {
             SpUtil.setDataVersion(version)
             _updateAvailable.value = null
             _state.value = SyncState.Done(version)
             // 曲库更新后顺带刷新谱面统计（拟合定数 / 相对难度数据源），失败不影响曲库结果
             runCatching { syncChartStats(force = true) }
+            true
         } else {
             _state.value = SyncState.Failed("曲库导入失败，请重试")
+            false
         }
     }
 
@@ -249,9 +252,19 @@ object SongDataSync {
     /**
      * 开关「显示超前谱面信息」切换后立即重导入曲库：
      * 复用已下载的 songdata.json，按当前开关状态重新决定是否注入虚拟曲。
+     *
+     * 兜底（4.2.22 修复「开关切换秒失败」）：songdata.json 只在曲库更新时才落盘，
+     * 数据版本已是最新时 checkForUpdate 不会触发下载 → 本地可能根本没有该文件，
+     * 重导入读不到数据必失败。此时回退走 [forceSync] 完整下载 + 入库（内部同样注入虚拟曲）。
      */
     suspend fun reimportForAdvanceToggle(context: Context): Boolean = withContext(Dispatchers.IO) {
         DxRatingInfo.clearCache()
-        importToDatabase(context)
+        val local = File(context.filesDir, "songdata.json")
+        if (local.exists() && local.length() > 0L) {
+            importToDatabase(context)
+        } else {
+            Log.i(TAG, "reimport: local songdata.json missing, fallback to forceSync")
+            forceSync(context)
+        }
     }
 }
