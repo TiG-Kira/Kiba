@@ -487,6 +487,45 @@
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks）。
 - 版本号 `4.2.26/vc220` → `4.2.27/vc221`。
+
+### 发版
+- 用户确认后发版：commit `5075d84`，tag `v4.2.27` 已推送。
+- CI：main CI `49590504908` ✅ / Release APK `49590549881` ✅（分支 v4.2.27）。
+- Release `Kiba 4.2.27` 已产出 `app-release.apk`（69,288,583 bytes）。
+- 工作区干净，本地 main 与 origin/main 同步（`5075d84`）。
+- **待真机实测**：曲库卡片真实 tag（下架曲/超前/非国服/日限）、曲库页搜索能搜到超前曲、
+  插件正常接口查不到超前曲而 advance 接口可查、开关关闭后 advance 接口返回空、
+  名牌/进度统计不含超前曲。
+
+---
+
+## 三·二十四、v4.2.28 —— 修复返回曲库页自动置顶（v4.2.26 引入的回归）
+
+### 需求 / 现象
+- 用户反馈：触发返回（系统返回手势 / 页面返回按钮）回到曲库页时自动置顶，滚动位置丢失，
+  「又出现了」。
+
+### 根因
+- v4.2.26 为修「已是最新的提示卡顶进标题栏」，在 `SongsScreen` 加了以
+  `LaunchedEffect(maimaiCardVisible, chuniCardVisible, refreshNotices)` 为 key 的回顶 effect：
+  只要 `refreshNotices` 非空就 `listState.scrollToItem(0)`。
+- `refreshNotices` 来自 `SongRefreshSession`（进程级单例），刷新过一次后提示卡常驻，
+  用户不手动关就一直在。
+- `LaunchedEffect` 在每次返回曲库页、组合重新进入时**必然首次执行**，看到常驻 notice
+  就回顶，把 `SaveableStateProvider` 刚恢复的滚动位置立刻清成 0 —— 表现为返回自动置顶。
+
+### 修复
+- 改为「卡片签名」比对：签名 = `$maimaiCardVisible|$chuniCardVisible|${refreshNotices.map{it.id}}`，
+  用 `remember` 保存 `lastRefreshSig`；只有 `previous != null && previous != refreshSig`
+  （卡片真的插入/移除/换场）才回顶。
+- 返回场景鲁棒：若签名随组合恢复则 `previous == refreshSig` 不回顶；若未恢复则
+  `previous == null` 也不回顶。两种情况都不会误置顶，且不破坏 v4.2.26 的换场回顶修复。
+- 不动 376 行的 `snapshotFlow { refreshCardVisible }` 回顶（返回时 visible 通常为 false，
+  不触发；该 effect 负责卡片出现时回顶 + 展开顶栏，语义独立）。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，4 executed）。
+- 版本号 `4.2.27/vc221` → `4.2.28/vc222`。
 - 待用户确认后发版。
 
 ---

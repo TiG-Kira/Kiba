@@ -394,7 +394,8 @@ fun SongsScreen(
             }
     }
 
-    // 卡片插入 / 移除后的列表回顶（v4.2.26 修复「已是最新的提示卡顶进标题栏」）。
+    // 卡片插入 / 移除后的列表回顶（v4.2.26 修复「已是最新的提示卡顶进标题栏」，
+    // v4.2.28 修复返回曲库页被常驻提示卡误触发置顶的回归）。
     //
     // 机制：列表 item 全带 key，LazyColumn 以 key 锚定首个可见项。置顶卡片
     // （进度卡 / 提示卡）插在锚点**上方**时，LazyColumn 为保住锚点的视觉位置，
@@ -404,11 +405,21 @@ fun SongsScreen(
     //
     // 上面的 snapshotFlow 回顶为什么救不了：它跑在帧的 animation 阶段，
     // 早于该帧 composition 把新 item 插进列表 —— 时机撞不上换场帧。
-    // 这里改以「卡片可见性 + 提示列表」为 key 重启 LaunchedEffect：effect 在
-    // 组合应用**之后**才执行，此刻新 item 已在组合里，回顶必中；等下一帧布局
-    // 落定，卡片恒在顶栏净空之下。仅卡片生命周期变化时触发，不打扰正常浏览。
-    LaunchedEffect(maimaiCardVisible, chuniCardVisible, refreshNotices) {
-        if (maimaiCardVisible || chuniCardVisible || refreshNotices.isNotEmpty()) {
+    // 这里改以「卡片签名」为 key 重启 LaunchedEffect：effect 在组合应用**之后**才
+    // 执行，此刻新 item 已在组合里，回顶必中；等下一帧布局落定，卡片恒在顶栏净空之下。
+    //
+    // v4.2.28 回归修复：refreshNotices 是进程级常驻的（用户不手动关就一直在），
+    // 若直接以「当前可见」为条件，LaunchedEffect 在每次返回曲库页重新进入组合时
+    // 必然首次执行，看到常驻 notice 就回顶，把 SaveableStateProvider 恢复出的滚动
+    // 位置又清成 0 —— 表现为「返回自动置顶」。改为比对签名：只有卡片集合**真的变化**
+    // （插入 / 移除 / 换场）时才回顶；首次进入与返回时签名未变都不动，正常浏览不受打扰。
+    // 签名用 remember 保存，随曲库页组合一起被 SaveableStateProvider 跨 push/pop 恢复。
+    val refreshSig = "$maimaiCardVisible|$chuniCardVisible|${refreshNotices.map { it.id }}"
+    var lastRefreshSig by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(refreshSig) {
+        val previous = lastRefreshSig
+        lastRefreshSig = refreshSig
+        if (previous != null && previous != refreshSig) {
             listState.scrollToItem(0)
         }
     }
