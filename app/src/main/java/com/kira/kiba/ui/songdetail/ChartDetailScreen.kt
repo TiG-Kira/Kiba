@@ -420,6 +420,9 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
 @Composable
 private fun NotesCard(chart: ChartEntity) {
     val totalScore = totalScoreOf(chart)
+    // 超前曲（虚拟曲）的 dxrating 快照没有 tap/hold/slide/break 分布数据
+    // （入库时总物量堆在 TAP 位），堆叠条/图例/判定权重全是假的——只显示总物量。
+    val hasDistribution = chart.songId < DxRatingInfo.VIRTUAL_ID_BASE
     // note 构成用**堆叠条 + 图例**代替原来的两列表格：一屏就能看出这张谱是
     // 触手多、滑条多还是 BREAK 多，比逐行读数字快得多。
     val parts = buildList {
@@ -447,40 +450,42 @@ private fun NotesCard(chart: ChartEntity) {
                     modifier = Modifier.padding(bottom = 3.dp),
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp)),
-            ) {
-                parts.forEach { part ->
-                    if (part.count > 0) {
-                        Box(
-                            modifier = Modifier
-                                .weight(part.count.toFloat())
-                                .fillMaxHeight()
-                                .background(part.color),
-                        )
+            if (hasDistribution) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(5.dp)),
+                ) {
+                    parts.forEach { part ->
+                        if (part.count > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(part.count.toFloat())
+                                    .fillMaxHeight()
+                                    .background(part.color),
+                            )
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                parts.forEach { part ->
-                    NoteLegend(part)
+                Spacer(Modifier.height(12.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    parts.forEach { part ->
+                        NoteLegend(part)
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "判定权重总分 $totalScore（TAP/TOUCH×1 + HOLD×2 + SLIDE×3 + BREAK×5）",
+                    style = KibaType.caption,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "判定权重总分 $totalScore（TAP/TOUCH×1 + HOLD×2 + SLIDE×3 + BREAK×5）",
-                style = KibaType.caption,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
         }
     }
 }

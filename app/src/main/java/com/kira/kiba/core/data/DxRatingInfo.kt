@@ -314,15 +314,21 @@ object DxRatingInfo {
             val genre = song.genre.ifBlank { "其他游戏" }
             val type = if (stdSheets.any { it.platform == 1 }) "DX" else "SD"
             val byDiff = stdSheets.associateBy { it.difficulty }
+            // 「定数 0.0 且无任何物量」的档位视为不存在（典型：日服无 RE:MASTER 的曲子），
+            // 不生成占位谱面。charts[i] 的难度必须等于 i（convertSongData 按 index 映射难度），
+            // 因此仅当缺失档位全部位于尾部时压缩档位；中间缺失（极罕见）回退全 5 档占位。
+            val valid = byDiff.filterValues { it.ds > 0.0 || it.noteTotal > 0 }
+            val present = (0..4).filter { valid.containsKey(it) }
+            val diffs = if (present == (0 until present.size).toList()) present else (0..4).toList()
             // SongData 的 BasicInfo/Chart 是 inner class，必须用 Gson 从 JSON 构造（与 songdata.json 同源）
-            val dsList = (0..4).map { d -> byDiff[d]?.ds ?: 0.0 }
-            val levelList = (0..4).map { d -> byDiff[d]?.level?.ifBlank { "-" } ?: "-" }
+            val dsList = diffs.map { valid[it]!!.ds }
+            val levelList = diffs.map { valid[it]!!.level.ifBlank { "-" } }
             // notes 固定 5 元素：convertSongData 对 DX 类型访问 notes[4]，长度不足会越界崩溃。
-            // 总数放首槽（TAP 位），其余 0；空档难度全 0。
-            val chartsJson = (0..4).map { d ->
-                val sh = byDiff[d]
-                val notes = sh?.let { listOf(it.noteTotal, 0, 0, 0, 0) } ?: listOf(0, 0, 0, 0, 0)
-                """{"charter":${gson.toJson(sh?.charter ?: "-")},"notes":$notes}"""
+            // 总数放首槽（TAP 位），其余 0；快照无分布数据（详见 ChartCard/NotesCard 的虚拟曲处理）。
+            val chartsJson = diffs.map { d ->
+                val sh = valid[d]!!
+                val notes = listOf(sh.noteTotal, 0, 0, 0, 0)
+                """{"charter":${gson.toJson(sh.charter)},"notes":$notes}"""
             }
             val json = """
                 {

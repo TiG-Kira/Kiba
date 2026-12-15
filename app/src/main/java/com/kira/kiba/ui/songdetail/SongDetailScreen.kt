@@ -217,13 +217,11 @@ fun SongDetailScreen(
                             )
                             InfoTile("编号", "${currentSong.id}", Modifier.weight(1f))
                         }
-                        // 对应标准版本（日服 song.version）；FiNALE 及之前旧版 standardVersion 为 null 不显示
+                        // 对应标准版本（日服 song.version）；FiNALE 及之前旧版 standardVersion 为 null 不显示。
+                        // 占满一横行的内部卡片（与 InfoTile 同一语言，宽度独立于 2×2 网格）
                         dxMeta.standardVersion?.let { stdVer ->
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                InfoTile("对应标准版本", stdVer, Modifier.weight(1f))
-                                Spacer(Modifier.weight(1f))
-                            }
+                            InfoTile("对应标准版本", stdVer, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -527,16 +525,22 @@ private fun ChartCard(
             VGap(12.dp)
 
             // ── 构成网格：3 列 × 2 行（与头部信息卡同一 InfoTile 语言）──
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoTile("TAP", "${chart.notesTap}", Modifier.weight(1f))
-                InfoTile("HOLD", "${chart.notesHold}", Modifier.weight(1f))
-                InfoTile("SLIDE", "${chart.notesSlide}", Modifier.weight(1f))
-            }
-            VGap(8.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoTile("TOUCH", if (chart.notesTouch > 0) "${chart.notesTouch}" else "—", Modifier.weight(1f))
-                InfoTile("BREAK", "${chart.notesBreak}", Modifier.weight(1f))
-                InfoTile("总物量", "${chart.notesTotal}", Modifier.weight(1f))
+            // 超前曲（虚拟曲）的 dxrating 快照没有 tap/hold/slide/break 分布数据
+            // （入库时总物量堆在 TAP 位），分布显示全是假的——只显示总物量。
+            if (chart.songId >= DxRatingInfo.VIRTUAL_ID_BASE) {
+                InfoTile("总物量", "${chart.notesTotal}", Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoTile("TAP", "${chart.notesTap}", Modifier.weight(1f))
+                    InfoTile("HOLD", "${chart.notesHold}", Modifier.weight(1f))
+                    InfoTile("SLIDE", "${chart.notesSlide}", Modifier.weight(1f))
+                }
+                VGap(8.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoTile("TOUCH", if (chart.notesTouch > 0) "${chart.notesTouch}" else "—", Modifier.weight(1f))
+                    InfoTile("BREAK", "${chart.notesBreak}", Modifier.weight(1f))
+                    InfoTile("总物量", "${chart.notesTotal}", Modifier.weight(1f))
+                }
             }
 
             // ── 推分参考（三级信息，弱化为一组）──

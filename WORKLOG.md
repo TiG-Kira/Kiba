@@ -1,6 +1,6 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-15 19:10 GMT+8
+> 最后更新：2026-12-15 19:35 GMT+8
 > 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.21 / vc215**（hotfix：dxrating 快照 Gson 重复 SerializedName）；本轮 **4.2.22 / vc216**（hotfix 二：release R8 keep core.data + 开关重导入 songdata.json 兜底，修复「秒失败」与「标准版本不显示」）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
@@ -340,6 +340,28 @@
   `DxRatingInfo$Snapshot/DxSong/DxSheet/SongEntry` 全部保留原名，keep 生效。
 - 版本号 `4.2.21/vc215` → `4.2.22/vc216`。
 - 发版：2026-12-15 commit `73c2b61` / tag `v4.2.22` 已推送。CI：main CI success（run 49526675152）、Release APK success（run 49526700308），Release `Kiba 4.2.22` 已产出 `app-release.apk`（69,255,815 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测：开关切换是否成功（首次会走 13MB 全量下载，非秒失败）、超前曲/对应标准版本/封面是否正常显示**。
+
+## 三·十九、v4.2.23：对应标准版本占满一行 + 超前谱面只显示总物量 + 空档位不生成
+
+### 改动
+1. **对应标准版本栏**（`SongDetailScreen`）：从网格半宽 `InfoTile` 改为 `fillMaxWidth`
+   占满一横行的内部卡片（同 InfoTile 语言，标签上值下）。
+2. **超前谱面不显示假分布**（`SongDetailScreen.ChartCard` + `ChartDetailScreen.NotesCard`）：
+   快照 `dx[].s` 字段经核实只有 `i/p/d/l/s(定数)/n(谱师)/t(总物量)/r(serverIds)`，
+   **没有 tap/hold/slide/break 分布**——入库时总物量堆在 TAP 位，构成网格/堆叠条全是假数据。
+   - ChartCard：虚拟曲（`chart.songId >= VIRTUAL_ID_BASE`）只显示一行「总物量」；
+   - NotesCard：虚拟曲隐藏堆叠条/图例/判定权重行，只保留「xxx 个 note」总数；
+   - BREAK 扣分卡 `notesBreak > 0` 条件天然隐藏，无需改动。
+3. **定数 0.0 且无物量的档位视为不存在**（`DxRatingInfo.buildVirtualSongs`）：
+   日服快照大量曲目档位不齐（1497/1670 首缺档，全部为尾部缺失、0 首中间缺失），
+   原实现固定生成 5 档占位（RE:MASTER 定数 0.0 / 物量 0）。
+   改为 `filterValues { ds > 0.0 || noteTotal > 0 }` 后仅生成实际存在档位；
+   charts[i] 难度必须等于 i（convertSongData 按 index 映射），故仅尾部缺失时压缩、
+   中间缺失（实测 0 首）回退全 5 档占位。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL；真实快照模拟：1497 首缺档全部可安全压缩。
+- 版本号 `4.2.22/vc216` → `4.2.23/vc217`。
 
 ## 四、发版流程备忘
 
