@@ -262,8 +262,9 @@
 - **SettingsScreen**：材质 section 后新增「舞萌曲库」section + SwitchPreference，切换即重导入并提示。
 - **SongDetailScreen**：produceState 加载 DxMeta（对应标准版本/曲目 tag/谱面 tag/页面 URL）；信息卡头行显示 tag chip，版本栏超前显示「超前」，新增「对应标准版本」行；ChartCard 头部谱面级 tag chip；数据来源加 Dxrating Net。
 - **SongsScreen**：SongCard trailing 对虚拟曲（from=超前谱面）挂「超前」tag。
-- **CoverSources**：识别虚拟 id 段（≥2_000_000）还原为官方 id 走 lxns jacket，保证超前曲封面可用。
+- **CoverSources**：虚拟超前曲（id ≥2_000_000）封面**只走 dxrating shama 源**（`https://shama.dxrating.net/images/cover/v3/{dsngId}.jpg`）——其他源（水鱼/lxns/官网）尚未收录日服新曲，走了只会 404/错封；快照 dx 数组新增 `g`(dsngId) 字段。普通曲封面链不变。
 - **AboutScreen**：关于页两处版本号去 v；数据来源说明加入 Dxrating Net。
+- **补充（用户）**：虚拟曲隐藏播放入口——SongDetailScreen 播放卡片 + ChartDetailScreen 谱面预览入口，均按 `songId < VIRTUAL_ID_BASE` 门控（超前曲国服无音源/无预览）。
 
 ### 验证
 - 本地 `compileDebugKotlin` 通过（BUILD SUCCESSFUL，仅既有 KSP/Room 与弃用 API 警告，无错误）。

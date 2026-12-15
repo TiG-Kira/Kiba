@@ -177,6 +177,8 @@ fun ChartDetailScreen(
             }
 
             // ── 落雪谱面预览入口（App 内 WebView，加载失败可回退浏览器）──
+            // 超前曲（虚拟曲）国服无谱面预览，隐藏入口。
+            if (songId < DxRatingInfo.VIRTUAL_ID_BASE) {
             item(key = "preview") {
                 KibaPanel {
                     ArrowPreference(
@@ -195,6 +197,7 @@ fun ChartDetailScreen(
                     )
                 }
             }
+            } // 超前曲隐藏谱面预览
 
             // ── 插件动作区（谱面预览之后；无插件注册动作时不渲染）──
             if (AppExtensions.chartDetailActions(ExtChartOrigin.OFFICIAL).isNotEmpty()) {

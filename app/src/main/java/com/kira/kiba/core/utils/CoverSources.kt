@@ -36,29 +36,32 @@ object CoverSources {
             if (url.isNotBlank() && url !in list) list.add(url)
         }
 
+        // 虚拟超前曲（id ≥ 2_000_000）：封面只走 dxrating shama 源。
+        // 其他源（水鱼/lxns/官网）尚未收录日服新曲，走了只会得到 404 或错误封面。
+        if (songId >= 2_000_000) {
+            if (imageUrl.startsWith("http")) push(imageUrl)
+            return CoverHits.order(songId, list)
+        }
+
         // 1. 自定义图床
         val custom = SpUtil.getCoverSource()
         if (custom.isNotBlank() && imageUrl.isNotBlank()) {
             push(custom.trimEnd('/') + "/" + imageUrl)
         }
 
-        // 虚拟超前曲 id = 2_000_000 + dxrating mainId，先还原基址再走常规规则。
-        val realId = if (songId >= 2_000_000) songId - 2_000_000 else songId
-
         // 2. 水鱼 CDN（仅 DX 5 位编号会命中，标准曲直接跳过省一次必败请求）
-        if (realId >= 10000) {
-            push(MaimaiDataClient.DIVING_FISH_COVER_URL + realId + ".png")
+        if (songId >= 10000) {
+            push(MaimaiDataClient.DIVING_FISH_COVER_URL + songId + ".png")
         }
 
         // 3. 落雪 lxns jacket（官方编号：DX 曲 df id 需减 10000；标准曲原样）
-        //    虚拟超前曲 id = 2_000_000 + dxrating mainId，先还原基址再按同样规则映射。
-        val officialId = if (realId >= 10000) realId - 10000 else realId
+        val officialId = if (songId >= 10000) songId - 10000 else songId
         if (officialId > 0) {
             push("https://assets2.lxns.net/maimai/jacket/$officialId.png")
         }
 
         // 4. EasyMai 封面 OSS（df 数据 id 原样，.jpg；DX 曲的补充源）
-        push("https://oss.lista233.cn/cover/cover/$realId.jpg")
+        push("https://oss.lista233.cn/cover/cover/$songId.jpg")
 
         // 5. 官网图床 + 镜像（DX 新曲靠它们兜底）
         if (imageUrl.isNotBlank()) {

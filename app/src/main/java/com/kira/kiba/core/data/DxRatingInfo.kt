@@ -59,6 +59,7 @@ object DxRatingInfo {
         @SerializedName("b") val bpm: Int = 0,
         @SerializedName("g") val genre: String = "",
         @SerializedName("m") val imageName: String = "",
+        @SerializedName("g") val dxId: String = "",       // dsng_… 稳定 id，shama 封面用
         @SerializedName("v") val standardVersion: String = "",
         @SerializedName("o") val old: Int = 0,
         @SerializedName("l") val locked: Int = 0,
@@ -323,7 +324,11 @@ object DxRatingInfo {
                     "catcode": "maimai",
                     "is_new": ${kind == TagKind.AHEAD},
                     "title": ${gson.toJson(song.title)},
-                    "image_url": ${gson.toJson(song.imageName)},
+                    "image_url": ${gson.toJson(
+                        if (song.dxId.isNotBlank())
+                            "https://shama.dxrating.net/images/cover/v3/${song.dxId}.jpg"
+                        else song.imageName
+                    )},
                     "version": "1",
                     "kanji": null, "comment": null, "buddy": null
                   },

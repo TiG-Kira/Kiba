@@ -232,6 +232,8 @@ fun SongDetailScreen(
             // ── 乐曲播放（音源：落雪整轨 mp3，详见 SongPlaybackController）──
             item(key = "play") {
                 val playerState by SongPlaybackController.state.collectAsState()
+                // 超前曲（虚拟曲）国服无音源，隐藏播放入口，避免点了无声/报错。
+                val isVirtual = currentSong.id >= DxRatingInfo.VIRTUAL_ID_BASE
                 val isCurrent = playerState.track?.songId == currentSong.id
                 val isPlayingThis = isCurrent && playerState.playing
                 var showQueueChoice by remember { mutableStateOf(false) }
@@ -248,6 +250,7 @@ fun SongDetailScreen(
                         audioUrl = SongPlaybackController.audioUrlFor(currentSong.id),
                     )
                 }
+                if (!isVirtual) {
                 Card(
                     modifier = (Modifier.fillMaxWidth()),
                     onClick = {
@@ -289,6 +292,7 @@ fun SongDetailScreen(
                         }
                     }
                 }
+                } // !isVirtual：超前曲隐藏播放入口
 
                 // 会话进行中点其他曲：「立即切换 / 加入列表」选择弹层
                 KibaGlassDialog(
