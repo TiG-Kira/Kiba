@@ -1,6 +1,7 @@
 package com.kira.kiba.core.data
 
 import android.content.Context
+import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import com.kira.kiba.core.model.DifficultyType
@@ -27,6 +28,7 @@ import java.io.IOException
  */
 object DxRatingInfo {
 
+    private const val TAG = "DxRatingInfo"
     private const val ASSET = "kiba_dxdata.json"
     /** 虚拟曲 id 基址：虚拟 id = VIRTUAL_ID_BASE + dxrating mainId，可逆（详情页据此反查）。 */
     const val VIRTUAL_ID_BASE = 2_000_000
@@ -57,7 +59,11 @@ object DxRatingInfo {
         @SerializedName("t") val title: String = "",
         @SerializedName("a") val artist: String = "",
         @SerializedName("b") val bpm: Int = 0,
-        @SerializedName("g") val genre: String = "",
+        // 注意：快照 dx[].g 自 v4.2.20 起存的是 dsng_… 封面 id，不是流派。
+        // 切勿让两个字段同时 @SerializedName("g")：Gson 会抛
+        // "declares multiple JSON fields named g"，导致整个快照解析失败、超前曲全失效。
+        // genre 不注解（快照已不含流派字段），保留字段仅为 buildVirtualSongs 的兜底引用。
+        val genre: String = "",
         @SerializedName("m") val imageName: String = "",
         @SerializedName("g") val dxId: String = "",       // dsng_… 稳定 id，shama 封面用
         @SerializedName("v") val standardVersion: String = "",
@@ -112,9 +118,13 @@ object DxRatingInfo {
             context.assets.open(ASSET).use { input ->
                 Gson().fromJson(input.reader(Charsets.UTF_8), Snapshot::class.java)
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            Log.w(TAG, "snapshot asset read failed", e)
             null
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // 曾被静默吞掉：@SerializedName 冲突 / 字段类型不符等会在这里暴露，
+            // 一旦解析失败，超前曲注入会整段失效，故必须留日志。
+            Log.e(TAG, "snapshot parse failed (advance charts will be empty)", e)
             null
         }
         val result = loaded ?: Snapshot()

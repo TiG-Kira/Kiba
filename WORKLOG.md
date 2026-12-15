@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-15 18:15 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.19 / vc213**（混搭标题栏标准 miuix 皮肤 + 全局渐隐降级 + 混搭配置页草稿/应用，CI success）；本轮 **4.2.20 / vc214**（关于页去 v + dxrating 日服数据融合：对应标准版本 / 超前谱面开关 / 数据来源）
+> 最后更新：2026-12-15 18:45 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.20 / vc214**（关于页去 v + dxrating 日服数据融合：对应标准版本 / 超前谱面开关 / 数据来源）；本轮 **4.2.21 / vc215**（hotfix：修复 dxrating 快照 Gson 重复 `SerializedName("g")` 导致超前曲库更新秒失败）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -273,6 +273,30 @@
 ### 版本
 - `4.2.19/vc213` → `4.2.20/vc214`。
 - 发版：2026-12-15 commit `6c32d90`（主体）+ `a607e32`（补充：封面源/播放隐藏）/ tag `v4.2.20` 已推送。因补充改动在首次推 tag 之后，删除并重推 tag 指向 `a607e32` 重新构建。CI：main CI success（run 49516616280）；Release APK 重推后 run 49517258287 success，Release `Kiba 4.2.20` 已产出 `app-release.apk`（69,157,511 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测超前谱面开关/封面/播放隐藏/对应标准版本**。
+
+---
+
+## 三·十七、v4.2.20 hotfix：超前曲库更新秒失败（已修复，4.2.21/vc215 发版）
+
+### 现象
+- 设置页打开「显示超前谱面信息 (舞萌)」开关后，摘要立刻变「曲库更新失败，请稍后重试」（用户截图确认）。
+
+### 根因（已用 Gson 2.9.0 实测复现）
+- `a607e32`（v4.2.20 补充提交）为支持 shama 封面，把快照 `dx[].g` 的值从「流派」改成 `dsng_…`，并新增 `@SerializedName("g") val dxId`；
+- 但 `DxSong.genre` 原有的 `@SerializedName("g")` 没删 → **两个字段同时映射 JSON key "g"**；
+- Gson 构建解析器时直接抛 `IllegalArgumentException: declares multiple JSON fields named g`（2.9.0 与 2.11.0 均实测抛）；
+- 而 `DxRatingInfo.snapshot()` 用 `catch (Exception) → null` **静默吞掉**，返回全空 `Snapshot()`；
+- 连锁：空快照 → `buildVirtualSongs` 拿不到任何日服曲 → 超前曲注入整段失效，`importToDatabase` 虽有数据但超前曲为空。
+
+### 修复（`core/data/DxRatingInfo.kt`）
+- 删掉 `genre` 的 `@SerializedName("g")`（快照已不含流派字段）保留字段作兜底引用；`dxId` 独占 "g"。
+- `snapshot()` 两处 catch 补 `Log.w/Log.e`，此类解析失败不再静默——避免同类 bug 再潜伏两版。
+
+### 验证
+- 用真实 `kiba_dxdata.json` + Gson 2.9.0 实测：修复前 `PARSE THROW`，修复后 `dx=1670 / songs=1846 / ver=28 / cnVer=PRiSM PLUS`，1670 首虚拟曲 JSON 全部构造成功。
+- 全局扫描其他 `.kt` 无同类重复 `@SerializedName`（`DeviceAuth` 那处是脚本按 class 块粗切的误报）。
+- `bash gradlew compileDebugKotlin` BUILD SUCCESSFUL。
+- 版本号 `4.2.20/vc214` → `4.2.21/vc215`，用户确认发补丁版测试。
 
 ---
 
