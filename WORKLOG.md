@@ -297,6 +297,7 @@
 - 全局扫描其他 `.kt` 无同类重复 `@SerializedName`（`DeviceAuth` 那处是脚本按 class 块粗切的误报）。
 - `bash gradlew compileDebugKotlin` BUILD SUCCESSFUL。
 - 版本号 `4.2.20/vc214` → `4.2.21/vc215`，用户确认发补丁版测试。
+- 发版：2026-12-15 commit `1bb62dd` / tag `v4.2.21` 已推送。CI：main CI success（run 49521915260）、Release APK success（run 49521947075），Release `Kiba 4.2.21` 已产出 `app-release.apk`（69,157,511 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测超前曲库开关是否不再秒失败、超前曲/封面/对应标准版本是否正常**。
 
 ---
 
