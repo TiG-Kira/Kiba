@@ -35,6 +35,7 @@ import com.kira.kiba.core.account.LxnsAccount
 import com.kira.kiba.core.data.ChuniRecordSync
 import com.kira.kiba.core.data.ChuniSongSync
 import com.kira.kiba.core.data.SongDataSync
+import com.kira.kiba.core.repository.SongWithChartRepository
 import com.kira.kiba.core.model.GameType
 import com.kira.kiba.core.model.ScoreSource
 import com.kira.kiba.core.state.KibaState
@@ -330,6 +331,24 @@ fun SettingsScreen(
                         },
                         startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
                     )
+                    // 超前曲显示位置：平铺列表整块前移 / 后移，「超前谱面」分组随之置顶 / 沉底
+                    var advanceFirstOn by remember { mutableStateOf(SpUtil.isAdvanceSongsFirst()) }
+                    if (advanceChartsOn) {
+                        SwitchPreference(
+                            checked = advanceFirstOn,
+                            onCheckedChange = { on ->
+                                advanceFirstOn = on
+                                SongWithChartRepository.setAdvanceSongsFirst(on)
+                            },
+                            title = "超前曲库居前显示",
+                            summary = if (advanceFirstOn) {
+                                "开启 · 「超前谱面」显示在曲库最前（当前行为）"
+                            } else {
+                                "关闭 · 「超前谱面」显示在曲库最后"
+                            },
+                            startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.ORANGE) },
+                        )
+                    }
                 }
             }
 

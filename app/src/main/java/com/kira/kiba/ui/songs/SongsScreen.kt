@@ -230,8 +230,11 @@ fun SongsScreen(
     val chuniRepo = remember {
         ChuniSongWithChartRepository.getInstance(AppDataBase.getInstance().chuniSongWithChartDao())
     }
+    // 超前曲显示位置（设置页切换）：作为 songsFlow 的重建键 + 分组排序参数，
+    // 切换后 LiveData 重新收集、repository 重排生效，平铺/分组即时刷新。
+    val advanceSongsFirst by SongWithChartRepository.advanceSongsFirst.collectAsState()
     // Room LiveData → Flow → Compose State（DB 更新后自动发射新列表）
-    val songsFlow = remember(query) {
+    val songsFlow = remember(query, advanceSongsFirst) {
         repo.searchSongsWithCharts(
             searchText = query,
             genreList = emptyList(),
@@ -301,9 +304,9 @@ fun SongsScreen(
     // 分组构建（全曲库 groupBy + 版本时间轴排序，上千首歌）走 Default 线程：
     // Room 列表落地时序不定，同步在组合里算会偶发把切页卡出可感知的顿挫。
     // 首帧短暂空分组可接受（数据本身也是异步到达的），计算完成后自动刷新。
-    val groups by produceState<List<SongGroupEntry>>(emptyList(), sortedSongs, groupMode, grouping, gameType) {
+    val groups by produceState<List<SongGroupEntry>>(emptyList(), sortedSongs, groupMode, grouping, gameType, advanceSongsFirst) {
         value = if (grouping && gameType == GameType.MAIMAI) {
-            withContext(Dispatchers.Default) { buildSongGroups(sortedSongs, groupMode) }
+            withContext(Dispatchers.Default) { buildSongGroups(sortedSongs, groupMode, advanceSongsFirst) }
         } else {
             emptyList()
         }
@@ -344,7 +347,7 @@ fun SongsScreen(
             if (updateAvailable != null) {
                 KibaState.refreshSongData(context, showProgress = true)
             } else {
-                KibaState.checkSongUpdate(showProgress = true)
+                KibaState.checkSongUpdate(context, showProgress = true)
             }
         }
     }
@@ -353,7 +356,7 @@ fun SongsScreen(
     // （后台检查不点亮进度卡，避免一进页面就闪一张「正在检查曲库更新」）
     LaunchedEffect(Unit) {
         if (SongDataSync.state.value is SongDataSync.SyncState.Idle) {
-            KibaState.checkSongUpdate()
+            KibaState.checkSongUpdate(context)
         }
     }
 

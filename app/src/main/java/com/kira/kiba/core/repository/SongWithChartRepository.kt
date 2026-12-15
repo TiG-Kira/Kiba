@@ -3,6 +3,7 @@ package com.kira.kiba.core.repository
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.map
 import com.kira.kiba.KibaApplication
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.dao.SongWithChartsDao
 import com.kira.kiba.core.db.entity.SongWithChartsEntity
 import com.kira.kiba.core.model.DifficultyType
@@ -10,6 +11,9 @@ import com.kira.kiba.core.model.SongData
 import com.kira.kiba.core.utils.JsonConvertToDb
 import com.kira.kiba.core.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 class SongWithChartRepository private constructor(private val songChartDao: SongWithChartsDao) {
@@ -21,6 +25,26 @@ class SongWithChartRepository private constructor(private val songChartDao: Song
                 instance = SongWithChartRepository(songChartDao)
             }
             return instance!!
+        }
+
+        /** 超前曲目（虚拟曲）显示位置：true = 居前（默认），false = 居后。设置页切换。 */
+        private val _advanceSongsFirst =
+            MutableStateFlow(SpUtil.isAdvanceSongsFirst())
+        val advanceSongsFirst: StateFlow<Boolean> = _advanceSongsFirst.asStateFlow()
+
+        fun setAdvanceSongsFirst(first: Boolean) {
+            SpUtil.setAdvanceSongsFirst(first)
+            _advanceSongsFirst.value = first
+        }
+
+        /**
+         * 超前曲整块前移 / 后移（块内保持原相对顺序）。
+         * 「超前谱面」平铺显示顺序的统一出口：默认排序（id 降序）时虚拟曲 id
+         * （2_000_000+）天然最大，居前即现状；居后则整块挪到列表尾。
+         */
+        fun List<SongWithChartsEntity>.orderedByAdvancePosition(): List<SongWithChartsEntity> {
+            val (advance, normal) = partition { it.songData.id >= DxRatingInfo.VIRTUAL_ID_BASE }
+            return if (_advanceSongsFirst.value) advance + normal else normal + advance
         }
     }
 
@@ -92,7 +116,8 @@ class SongWithChartRepository private constructor(private val songChartDao: Song
         //根据sequencing指定难度排序
         return initialResult.map { list ->
             if (sequencing.isNullOrBlank()) {
-                list.sortedByDescending { it.songData.id }
+                // 默认排序（id 降序）：按「超前曲居前 / 居后」开关整块重排
+                list.sortedByDescending { it.songData.id }.orderedByAdvancePosition()
             } else {
                 when (sequencing) {
                     "EXPERT-升序" -> list.sortedBy { it.charts.getOrNull(2)?.ds }

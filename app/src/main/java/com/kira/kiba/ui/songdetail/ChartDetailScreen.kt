@@ -420,9 +420,10 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
 @Composable
 private fun NotesCard(chart: ChartEntity) {
     val totalScore = totalScoreOf(chart)
-    // 超前曲（虚拟曲）的 dxrating 快照没有 tap/hold/slide/break 分布数据
-    // （入库时总物量堆在 TAP 位），堆叠条/图例/判定权重全是假的——只显示总物量。
-    val hasDistribution = chart.songId < DxRatingInfo.VIRTUAL_ID_BASE
+    // 分布数据驱动：正常曲（含在线更新快照的虚拟曲）显示真实构成；
+    // assets 旧快照的虚拟曲无分布（入库时总物量堆在 TAP 位）→ 只显示总物量。
+    val hasDistribution = chart.notesHold > 0 || chart.notesSlide > 0 ||
+        chart.notesTouch > 0 || chart.notesBreak > 0
     // note 构成用**堆叠条 + 图例**代替原来的两列表格：一屏就能看出这张谱是
     // 触手多、滑条多还是 BREAK 多，比逐行读数字快得多。
     val parts = buildList {

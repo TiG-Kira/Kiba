@@ -51,7 +51,7 @@ object KibaState {
             runCatching { DivingFishAccount.restore() }
         }
         scope.launch {
-            runCatching { SongDataSync.checkForUpdate() }
+            runCatching { SongDataSync.checkForUpdate(context) }
         }
         // 谱面统计（拟合定数 / 相对难度数据源）：5 天节流的后台同步
         scope.launch {
@@ -59,9 +59,9 @@ object KibaState {
         }
     }
 
-    /** 用户手动触发：检查曲库更新（只检查；有更新则 [SongDataSync.updateAvailable] 提示）。 */
-    fun checkSongUpdate(showProgress: Boolean = false) {
-        launchSynced(showProgress, downloaded = false) { SongDataSync.checkForUpdate() }
+    /** 用户手动触发：检查曲库更新（国服 + 超前快照两源；国服有更新则提示）。 */
+    fun checkSongUpdate(context: Context, showProgress: Boolean = false) {
+        launchSynced(showProgress, downloaded = false) { SongDataSync.checkForUpdate(context) }
     }
 
     /** 用户手动触发：立即更新曲库（下载 + 入库 + 写版本号）。 */
@@ -207,7 +207,7 @@ object KibaState {
                         SongDataSync.forceSync(context)
                         downloaded = true
                     } else {
-                        SongDataSync.checkForUpdate()
+                        SongDataSync.checkForUpdate(context)
                     }
                 }
             } finally {

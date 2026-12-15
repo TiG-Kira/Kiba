@@ -388,6 +388,48 @@
   Release API 瞬时抖动，Release 未产出 404），删 tag 重推 run 49531681863，
   **已 success、Release `Kiba 4.2.23` 已产出**（69,270,xxx bytes 口径未复核）。
 
+## 三·二十一、v4.2.25：双源刷新（dxrating 快照在线更新）+ 超前曲居前/居后
+
+### 需求（用户）
+1. 刷新逻辑：超前信息打开时，国服曲库与超前曲库同时寻找更新，任一有更新即更新对应曲库。
+2. 排序与归类：可选超前曲居后显示或居前显示（当前为居前）。
+
+### 快照在线更新（需求 1，核心）
+- 数据源 `https://miruku.dxrating.net/api/v1/dxdata`（4.6MB，带 ETag）；
+  MCP `https://mcp.dxrating.net/mcp` 备忘。
+- `DxRatingInfo.checkSnapshotUpdate`：ETag 条件请求（304 零成本，200 即新快照），
+  `convertDxDataToSnapshot` 把原始 dxdata 转成本地精简快照（JsonParser 流式取值，
+  不建原始 DTO）→ 覆盖 `filesDir/kiba_dxdata.json`（`snapshot()` 改为 filesDir 优先）→
+  clearCache。失败静默（assets 兜底）。
+- 转换口径（与 assets 快照逐字段对齐，**虚拟 id 兼容**）：
+  mainId = min(internalId)（assets 1670 首全部符合）；宴曲（无 internalId）跳过；
+  o = version 序号 ≤ FiNALE；songs map / cnVer 沿用 assets 手工维护值。
+- **重大发现**：dxdata 原始数据带 `noteCounts`（tap/hold/slide/touch/break）——
+  assets 快照当年精简掉了。转换器把分布写入 `nt` 字段（`DxSheet.noteDist`），
+  `buildVirtualSongs` 生成虚拟曲时写入真实分布；
+  `ChartCard`/`NotesCard` 的分布显示改为**数据驱动**
+  （hold/slide/touch/break 任一 > 0 即显示构成网格/堆叠条，
+  旧快照虚拟曲仍只显示总物量）。BREAK 扣分/判定权重随之真实。
+- 离线验证：转换口径 `mainId=181` 与 assets dx[0] 一致；非宴曲 1763 首 > assets 1670。
+- 接入：`checkForUpdate(context)` 两源并查（国服弹窗确认流程不变；
+  快照有更新即自动落盘 + `reimportForAdvanceToggle` 重导入 +
+  SongRefreshSession 提示「超前曲库已更新」）；`forceSync` 成功后顺带快照同步；
+  `KibaState.checkSongUpdate(context)` / bootstrap / refreshAllSongData 调用点适配。
+
+### 超前曲显示位置（需求 2）
+- `SpUtil.isAdvanceSongsFirst`（默认 true = 居前，当前行为）。
+- `SongWithChartRepository.advanceSongsFirst` StateFlow（设置页切换即时生效）；
+  `searchSongsWithCharts` 默认排序分支整块重排（块内保持相对顺序）。
+- `buildSongGroups(..., advanceSongsFirst)`：「超前谱面」分组居前 = Int.MAX_VALUE 置顶，
+  居后 = -1 沉底。
+- `SongsScreen`：`songsFlow` 以开关为重建键（LiveData 重收集即时生效），
+  `groups` produceState 加 key；`SettingsScreen` 在超前谱面开关下加
+  「超前曲库居前显示」SwitchPreference（仅开关开启时显示）。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL；转换口径离线复测通过。
+- 版本号 `4.2.24/vc218` → `4.2.25/vc219`。
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。

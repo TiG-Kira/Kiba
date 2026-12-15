@@ -10,6 +10,8 @@ import com.kira.kiba.core.network.MaimaiDataRequests
 import com.kira.kiba.core.repository.ChartStatsRepository
 import com.kira.kiba.core.repository.SongDataRepository
 import com.kira.kiba.core.repository.SongWithChartRepository
+import com.kira.kiba.core.state.RefreshGame
+import com.kira.kiba.core.state.SongRefreshSession
 import com.kira.kiba.core.utils.JsonConvertToDb
 import com.kira.kiba.core.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
@@ -89,10 +91,14 @@ object SongDataSync {
     }
 
     /**
-     * 检查曲库更新（只检查，不下载）。启动引导 / 用户手动检查都走这里。
-     * 有新版本时写入 [updateAvailable]（UI 弹提示）；失败写入 [state]。
+     * 检查曲库更新（国服 update.json + 超前快照 dxdata **两源并查**）。
+     *
+     * - 国服：有新版本时写入 [updateAvailable]（UI 弹提示，确认后 [forceSync]）；
+     * - 超前快照（「显示超前谱面信息」开启时）：dxrating dxdata ETag 条件请求，
+     *   有更新即下载转换落盘并重导入曲库（快照体量小、数据无破坏性，无需确认弹窗），
+     *   完成后经 [SongRefreshSession] 提示「超前曲库已更新」。
      */
-    suspend fun checkForUpdate() {
+    suspend fun checkForUpdate(context: Context? = null) {
         if (_state.value is SyncState.Checking || _state.value is SyncState.Downloading) return
         _state.value = SyncState.Checking
         val update = withContext(Dispatchers.IO) {
@@ -100,11 +106,13 @@ object SongDataSync {
         }
         if (update == null) {
             _state.value = SyncState.Failed("无法获取更新信息（网络异常），请稍后重试")
+            syncSnapshotIfEnabled(context)
             return
         }
         val remote = update.dataVersion4 ?: update.dataVersion3 ?: update.dataVersion2
         if (remote.isNullOrBlank()) {
             _state.value = SyncState.Failed("更新信息缺少数据版本")
+            syncSnapshotIfEnabled(context)
             return
         }
         val local = SpUtil.getDataVersion()
@@ -114,6 +122,24 @@ object SongDataSync {
             _updateAvailable.value = null
         }
         _state.value = SyncState.Done(local)
+        syncSnapshotIfEnabled(context)
+    }
+
+    /**
+     * 超前快照在线更新（两源刷新的「超前曲库」一源）。
+     * 开关关闭 / context 为空 / 无更新时静默；有更新后按开关状态重导入曲库。
+     */
+    private suspend fun syncSnapshotIfEnabled(context: Context?) {
+        if (context == null || !SpUtil.isShowAdvanceCharts()) return
+        val updated = DxRatingInfo.checkSnapshotUpdate(context)
+        if (!updated) return
+        val reimported = reimportForAdvanceToggle(context)
+        SongRefreshSession.notify(
+            RefreshGame.MAIMAI,
+            success = reimported,
+            title = if (reimported) "超前曲库已更新" else "超前曲库更新失败",
+            detail = if (reimported) "日服数据来自 Dxrating Net" else "请稍后重试",
+        )
     }
 
     /** 关闭更新提示（用户点“稍后”）。 */
@@ -151,6 +177,8 @@ object SongDataSync {
             _state.value = SyncState.Done(version)
             // 曲库更新后顺带刷新谱面统计（拟合定数 / 相对难度数据源），失败不影响曲库结果
             runCatching { syncChartStats(force = true) }
+            // 顺带同步超前快照（304 零成本；有更新即落盘 + 重导入注入虚拟曲）
+            runCatching { syncSnapshotIfEnabled(context) }
             true
         } else {
             _state.value = SyncState.Failed("曲库导入失败，请重试")

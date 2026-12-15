@@ -949,6 +949,26 @@ object SpUtil {
         userInfoPrefs.edit { putBoolean(KEY_SHOW_ADVANCE_CHARTS, enabled) }
     }
 
+    /** 超前曲目（虚拟曲）在曲库里的显示位置：true = 居前（默认），false = 居后。 */
+    private const val KEY_ADVANCE_SONGS_FIRST = "advance_songs_first"
+
+    fun isAdvanceSongsFirst(): Boolean =
+        userInfoPrefs.getBoolean(KEY_ADVANCE_SONGS_FIRST, true)
+
+    fun setAdvanceSongsFirst(first: Boolean) {
+        userInfoPrefs.edit { putBoolean(KEY_ADVANCE_SONGS_FIRST, first) }
+    }
+
+    /** dxrating 快照远端 ETag（条件请求比对用，空 = 从未在线更新过）。 */
+    private const val KEY_DX_SNAPSHOT_ETAG = "dx_snapshot_etag"
+
+    fun getDxSnapshotEtag(): String =
+        userInfoPrefs.getString(KEY_DX_SNAPSHOT_ETAG, "") ?: ""
+
+    fun setDxSnapshotEtag(etag: String) {
+        userInfoPrefs.edit { putString(KEY_DX_SNAPSHOT_ETAG, etag) }
+    }
+
     /**
      * 材质风格名（[MaterialFamily] 的枚举名）。
      * 存名字而非序号，枚举顺序变化时不会串味。

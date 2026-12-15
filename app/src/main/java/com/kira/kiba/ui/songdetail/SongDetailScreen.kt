@@ -525,9 +525,11 @@ private fun ChartCard(
             VGap(12.dp)
 
             // ── 构成网格：3 列 × 2 行（与头部信息卡同一 InfoTile 语言）──
-            // 超前曲（虚拟曲）的 dxrating 快照没有 tap/hold/slide/break 分布数据
-            // （入库时总物量堆在 TAP 位），分布显示全是假的——只显示总物量。
-            if (chart.songId >= DxRatingInfo.VIRTUAL_ID_BASE) {
+            // 分布数据驱动：正常曲（含在线更新快照的虚拟曲）显示真实构成；
+            // assets 旧快照的虚拟曲无分布（入库时总物量堆在 TAP 位）→ 只显示总物量。
+            val hasNoteDist = chart.notesHold > 0 || chart.notesSlide > 0 ||
+                chart.notesTouch > 0 || chart.notesBreak > 0
+            if (!hasNoteDist) {
                 InfoTile("总物量", "${chart.notesTotal}", Modifier.fillMaxWidth())
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

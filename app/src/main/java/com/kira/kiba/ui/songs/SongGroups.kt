@@ -41,6 +41,7 @@ data class SongGroupEntry(
 fun buildSongGroups(
     songs: List<SongWithChartsEntity>,
     mode: SongGroupMode,
+    advanceSongsFirst: Boolean = true,
 ): List<SongGroupEntry> {
     if (mode == SongGroupMode.NONE) return emptyList()
     if (mode == SongGroupMode.LEVEL) {
@@ -56,7 +57,11 @@ fun buildSongGroups(
                     key = key,
                     name = key,
                     songIds = list.map { it.songData.id },
-                    rank = SongVersionOrder.rank(GameType.MAIMAI, key),
+                    // 「超前谱面」组的位置跟开关走：居前 = 最大分值置顶，居后 = 沉底
+                    rank = when {
+                        key == ADVANCE_GROUP_NAME && advanceSongsFirst -> Int.MAX_VALUE
+                        else -> SongVersionOrder.rank(GameType.MAIMAI, key)
+                    },
                 )
             }
             // 版本倒序：越新的版本越靠上（分值相同时按名字，保证稳定）
@@ -167,3 +172,6 @@ fun chuniSongInGroup(song: ChuniSongWithCharts, mode: SongGroupMode, key: String
 
 /** 版本名缺失时的兜底组名（与 [SongVersionOrder] 的 -1 分值一起沉到列表底部）。 */
 private const val UNKNOWN_VERSION = "未知版本"
+
+/** 超前谱面虚拟曲的分组名（与 DxRatingInfo.buildVirtualSongs 的 from 一致）。 */
+private const val ADVANCE_GROUP_NAME = "超前谱面"

@@ -3,12 +3,17 @@ package com.kira.kiba.core.data
 import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.SongData
+import com.kira.kiba.core.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
+import java.io.Reader
 
 /**
  * dxrating.net 谱面附加信息 + 日服曲目快照（本地 assets）。
@@ -82,6 +87,12 @@ object DxRatingInfo {
         @SerializedName("n") val charter: String = "",
         @SerializedName("t") val noteTotal: Int = 0,
         @SerializedName("r") val serverIds: String = "", // CSV: jp,intl,usa,cn
+        /**
+         * note 分布 [TAP, HOLD, SLIDE, TOUCH, BREAK]。
+         * assets 内置快照无此字段（当时精简掉了）→ 空表 = 无分布数据，
+         * 构造虚拟曲时退化为「总物量堆 TAP 位」；在线更新的快照带真实分布。
+         */
+        @SerializedName("nt") val noteDist: List<Int> = emptyList(),
     ) {
         fun servers(): Set<String> =
             if (serverIds.isBlank()) emptySet()
@@ -112,12 +123,19 @@ object DxRatingInfo {
 
     // ---------- 加载 ----------
 
+    /** 在线更新快照的本地文件（filesDir 优先于 assets；由 [checkSnapshotUpdate] 写入）。 */
+    private fun snapshotFile(context: Context): File = File(context.filesDir, ASSET)
+
     private suspend fun snapshot(context: Context): Snapshot = withContext(Dispatchers.IO) {
         cache?.let { return@withContext it }
         val loaded = try {
-            context.assets.open(ASSET).use { input ->
-                Gson().fromJson(input.reader(Charsets.UTF_8), Snapshot::class.java)
+            val file = snapshotFile(context)
+            val source: Reader = if (file.exists() && file.length() > 0L) {
+                file.reader(Charsets.UTF_8)
+            } else {
+                context.assets.open(ASSET).reader(Charsets.UTF_8)
             }
+            source.use { Gson().fromJson(it, Snapshot::class.java) }
         } catch (e: IOException) {
             Log.w(TAG, "snapshot asset read failed", e)
             null
@@ -340,10 +358,12 @@ object DxRatingInfo {
             val dsList = diffs.map { valid[it]!!.ds }
             val levelList = diffs.map { valid[it]!!.level.ifBlank { "-" } }
             // notes 固定 5 元素：convertSongData 对 DX 类型访问 notes[4]，长度不足会越界崩溃。
-            // 总数放首槽（TAP 位），其余 0；快照无分布数据（详见 ChartCard/NotesCard 的虚拟曲处理）。
+            // 快照带分布（在线更新版）时写入真实 [TAP,HOLD,SLIDE,TOUCH,BREAK]；
+            // assets 旧快照无分布 → 总数放首槽（TAP 位），UI 侧据此只显示总物量。
             val chartsJson = diffs.map { d ->
                 val sh = valid[d]!!
-                val notes = listOf(sh.noteTotal, 0, 0, 0, 0)
+                val notes = if (sh.noteDist.size == 5) sh.noteDist
+                else listOf(sh.noteTotal, 0, 0, 0, 0)
                 """{"charter":${gson.toJson(sh.charter)},"notes":$notes}"""
             }
             val json = """
@@ -382,4 +402,120 @@ object DxRatingInfo {
         }
         result
     }
+
+    // ---------- 在线更新（dxrating dxdata → 本地快照） ----------
+
+    /** dxrating dxdata 原始 API（可缓存 JSON 文档，带 ETag，条件请求 304 无更新）。 */
+    private const val SNAPSHOT_URL = "https://miruku.dxrating.net/api/v1/dxdata"
+
+    private val snapshotClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * 检查并应用快照更新（检查与下载一体：ETag 条件请求，304 无更新零成本，200 即新快照）。
+     *
+     * 成功时：dxdata 原始 JSON → 转换为本地精简快照 → 覆盖 filesDir/kiba_dxdata.json →
+     * 清内存缓存。失败静默返回 false（assets 内置快照兜底），绝不阻断调用方流程。
+     *
+     * 转换口径（与 assets 快照逐字段对齐，虚拟 id 兼容）：
+     * - mainId = min(internalId)（assets 快照 1670 首全部符合此口径）；
+     * - 宴会场曲（无任何带 internalId 的谱面）跳过；
+     * - 「定数 0.0 且无物量」的档位与尾部缺失压缩同 buildVirtualSongs；
+     * - 谱面分布（dxdata noteCounts）写入 nt 字段——assets 快照没有，虚拟曲据此显示真实构成；
+     * - songs map（locked/dxId/tags 兼容数据）与 cnVer 沿用 assets 内置值（手工维护）。
+     */
+    suspend fun checkSnapshotUpdate(context: Context): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val builder = okhttp3.Request.Builder().url(SNAPSHOT_URL)
+            val etag = SpUtil.getDxSnapshotEtag()
+            if (etag.isNotBlank()) builder.header("If-None-Match", etag)
+            snapshotClient.newCall(builder.build()).execute().use { response ->
+                if (response.code == 304) return@withContext false // 无更新
+                if (!response.isSuccessful) return@withContext false
+                val body = response.body ?: return@withContext false
+                val newEtag = response.header("ETag").orEmpty()
+                val json = JsonParser.parseString(body.string()).asJsonObject
+                val converted = convertDxDataToSnapshot(context, json)
+                snapshotFile(context).writeText(converted, Charsets.UTF_8)
+                if (newEtag.isNotBlank()) SpUtil.setDxSnapshotEtag(newEtag)
+                clearCache()
+                Log.i(TAG, "dxdata snapshot updated: ${(json.get("updatedAt")?.asString ?: "?")}")
+                true
+            }
+        }.onFailure { Log.w(TAG, "checkSnapshotUpdate failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * dxdata 原始 JSON → 本地精简快照 JSON。
+     * 用 [JsonParser] 流式取值，不为 4.6MB 原始文档建整套 DTO。
+     */
+    private suspend fun convertDxDataToSnapshot(context: Context, root: JsonObject): String =
+        withContext(Dispatchers.Default) {
+            val base = snapshot(context) // 沿用 assets/旧快照的 songs map 与 cnVer
+            val versions = root.getAsJsonArray("versions")
+                .map { it.asJsonObject.get("version").asString }
+            val finaleIdx = versions.indexOf("FiNALE")
+            val diffIndex = mapOf("basic" to 0, "advanced" to 1, "expert" to 2, "master" to 3, "remaster" to 4)
+
+            val dxSongs = mutableListOf<String>()
+            for (el in root.getAsJsonArray("songs")) {
+                val s = el.asJsonObject
+                val sheetsRaw = s.getAsJsonArray("sheets").map { it.asJsonObject }
+                // 无任何带 internalId 的谱面（纯宴曲等）跳过
+                val withId = sheetsRaw.filter { it.has("internalId") && !it.get("internalId").isJsonNull }
+                if (withId.isEmpty()) continue
+                val ids = withId.map { it.get("internalId").asInt }
+                val mainId = ids.min()
+                val ver = s.get("version")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                val verIdx = versions.indexOf(ver)
+                val title = s.get("title")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                if (title.isBlank()) continue
+
+                val sheetsJson = sheetsRaw.mapNotNull { sh ->
+                    val type = sh.get("type")?.takeIf { !it.isJsonNull }?.asString ?: return@mapNotNull null
+                    val platform = when (type) {
+                        "std" -> 0; "dx" -> 1; else -> 2 // utage / utage2p
+                    }
+                    val diffName = sh.get("difficulty")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                    val diff = diffIndex[diffName] ?: 0
+                    val counts = sh.getAsJsonObject("noteCounts")
+                    val dist = listOf("tap", "hold", "slide", "touch", "break").map { k ->
+                        counts?.get(k)?.takeIf { !it.isJsonNull }?.asInt ?: 0
+                    }
+                    val total = counts?.get("total")?.takeIf { !it.isJsonNull }?.asInt ?: dist.sum()
+                    val servers = sh.getAsJsonArray("serverIds")
+                        ?.map { it.asString }?.joinToString(",") ?: ""
+                    """{"i":${sh.get("internalId")?.takeIf { !it.isJsonNull }?.asInt ?: -1},""" +
+                        """"p":$platform,"d":$diff,"l":${gson.toJson(sh.get("level")?.takeIf { !it.isJsonNull }?.asString ?: "")},""" +
+                        """"s":${sh.get("internalLevelValue")?.takeIf { !it.isJsonNull }?.asDouble ?: 0.0},""" +
+                        """"n":${gson.toJson(sh.get("noteDesigner")?.takeIf { !it.isJsonNull }?.asString ?: "-")},""" +
+                        """"t":$total,"r":${gson.toJson(servers)},"nt":$dist}"""
+                }
+                dxSongs.add(
+                    """{"i":$mainId,"t":${gson.toJson(title)},""" +
+                        """"a":${gson.toJson(s.get("artist")?.takeIf { !it.isJsonNull }?.asString ?: "")},""" +
+                        """"b":${s.get("bpm")?.takeIf { !it.isJsonNull }?.asInt ?: 0},""" +
+                        """"m":${gson.toJson(s.get("imageName")?.takeIf { !it.isJsonNull }?.asString ?: "")},""" +
+                        """"g":${gson.toJson(s.get("id")?.takeIf { !it.isJsonNull }?.asString ?: "")},""" +
+                        """"v":${gson.toJson(ver)},"o":${if (verIdx in 0..finaleIdx) 1 else 0},""" +
+                        """"l":${if (s.get("isLocked")?.takeIf { !it.isJsonNull }?.asBoolean == true) 1 else 0},""" +
+                        """"ids":$ids,"s":[${sheetsJson.joinToString(",")}]}"""
+                )
+            }
+
+            // 手写 JSON 组装（快照即存储格式，字段与 assets 版本一致）
+            val sb = StringBuilder()
+            sb.append("{")
+            sb.append("\"v\":").append(gson.toJson(root.get("updatedAt")?.asString ?: "")).append(",")
+            sb.append("\"songs\":").append(gson.toJson(base.songs)).append(",")
+            sb.append("\"ver\":").append(gson.toJson(versions)).append(",")
+            sb.append("\"cnVer\":").append(gson.toJson(base.cnVer)).append(",")
+            sb.append("\"dx\":[").append(dxSongs.joinToString(",")).append("]")
+            sb.append("}")
+            sb.toString()
+        }
 }
