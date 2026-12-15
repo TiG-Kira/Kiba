@@ -1458,46 +1458,24 @@ fun KibaMainScreen() {
                       KibaTopBar(
                           title = topTab?.title.orEmpty(),
                           scrollBehavior = sb,
-                          // 曲目页折叠态：把「舞萌 / 中二」开关移到小标题栏左侧（navigationIcon 位）。
-                          // 与展开态大标题行那颗严格互补：展开（switchInteractive=true）时这颗 alpha=0
-                          // 隐藏且 interactive=false 不吃事件，大标题行那颗可见；折叠时反过来。
-                          // 复用同一个 KibaGameSwitch（88dp×28dp），尺寸与展开态天然一致。
-                          // alpha 走 graphicsLayer（draw 相位读），折叠过渡不触发重组。
+                          // 曲目页「舞萌 / 中二」开关：v4.2.29 起固定在左侧工具栏
+                          // （navigationIcon 位）常驻，展开 / 折叠两态都显示、都可点。
+                          // 之前是「展开态放 titleTrailing、折叠态放这里」两颗互补切换，
+                          // 现在合并成这一颗；底版随按钮材质走（见 KibaGameSwitch）。
+                          // 放在左工具栏与大标题行不重叠，不会再出现「透明开关吃掉按钮点击」
+                          // 的问题，故 interactive 恒 true、无需 alpha 互补。
                           navigationIcon = if (topTab == KibaTab.Songs) {
-                              {
-                                  val collapsedSwitchAlpha by animateFloatAsState(
-                                      targetValue = if (switchInteractive) 0f else 1f,
-                                      animationSpec = KibaMotion.snapOr(spring()),
-                                      label = "collapsedGameSwitchAlpha",
-                                  )
-                                  Box(
-                                      modifier = Modifier.graphicsLayer { alpha = collapsedSwitchAlpha },
-                                  ) {
-                                      KibaGameSwitch(
-                                          current = gameType,
-                                          onSelect = { selectGameType(it) },
-                                          // 与展开态那颗互补：折叠态（switchInteractive=false）才可点
-                                          interactive = !switchInteractive,
-                                      )
-                                  }
-                              }
-                          } else {
-                              {}
-                          },
-                          // 曲目页：游戏切换开关塞进大标题行，与大标题同频折叠
-                          titleTrailing = if (topTab == KibaTab.Songs) {
                               {
                                   KibaGameSwitch(
                                       current = gameType,
                                       onSelect = { selectGameType(it) },
-                                      // 折叠后大标题只是透明了，开关仍会吃掉按钮的点击——
-                                      // 折叠过半就摘掉它的 clickable，让事件穿透（见 gameSwitchInteractive）
-                                      interactive = switchInteractive,
                                   )
                               }
                           } else {
-                              null
+                              {}
                           },
+                          // v4.2.29：展开态大标题行不再重复渲染开关（已挪到左工具栏常驻）
+                          titleTrailing = null,
                           actions = {
                               when (topTab) {
                                   KibaTab.Songs -> {

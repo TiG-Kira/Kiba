@@ -32,17 +32,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.standardTopBarSkin
+import com.kira.kiba.ui.material.liquid.LiquidBarHighlight
+import com.kira.kiba.ui.material.liquid.LiquidBarShadow
 import com.kira.kiba.ui.material.liquid.LiquidIconButton
 import com.kira.kiba.ui.material.liquid.LiquidTopBarSkin
 import com.kira.kiba.ui.material.liquid.LocalInLiquidTopBar
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
+import com.kira.kiba.ui.material.liquid.liquidPillEffects
+import com.kira.kiba.ui.material.glass.GlassTopAppBarDefaults
+import com.kyant.backdrop.BackdropEffectScope
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.glass.glass
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassShape
 import com.kira.kiba.ui.material.glass.GlassIconButton
 import com.kira.kiba.ui.material.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -310,6 +323,9 @@ fun KibaDisplayAction(
     }
 }
 
+/** 游戏切换指示器底版的材质档位（跟随「标题栏按钮」区域材质）。 */
+private enum class GameSwitchSurface { STANDARD, SOFT, LIQUID }
+
 /**
  * 顶栏「舞萌 / 中二」游戏切换开关（2.4.0）。
  *
@@ -331,6 +347,14 @@ fun KibaDisplayAction(
  * 事件穿透给下面的按钮。判定沿用顶栏自己的折叠信号，与按钮材质切换同频。
  *
  * @param interactive 是否接收点击；折叠态传 false（视觉隐藏由大标题 alpha 负责）
+ *
+ * ## 底版跟随按钮材质（v4.2.29）
+ * 底版按「标题栏按钮」区域材质（[LocalTopBarActionMaterial]）分三档：
+ * - 标准（含材质关闭）：纯色低透明底（原生 miuix 观感，改动前的样子）；
+ * - 柔光玻璃+：miuix glass 取景胶囊（采样 [LocalGlassTopAppBarBackdrop]）；
+ * - 液态玻璃：kyant `drawBackdrop` 胶囊（采样 [LocalLiquidBackdrop]）。
+ * 与顶栏动作按钮（[KibaActionButton]）同口径：混搭下按钮区选什么材质，本指示器底版就
+ * 跟着走，不跟随顶栏本体。滑块与文字画在底版之上，三档观感一致。
  */
 @Composable
 fun KibaGameSwitch(
@@ -352,14 +376,71 @@ fun KibaGameSwitch(
         animationSpec = KibaMotion.snapOr(spring(dampingRatio = 0.82f, stiffness = 460f)),
         label = "kibaGameSwitchThumb",
     )
+
+    // ── 底版材质三档判定 ──
+    // 按钮材质与顶栏本体解耦（同 KibaTopBar 的 liquidButtonMaterial 口径）：混搭下只看
+    // 「标题栏按钮」区域材质，不看顶栏本体；真·高级材质关闭时按钮区回落 SOFT，因此还要
+    // 叠加 LocalAdvancedMaterialEnabled 闸门——关闭时三档一律走标准纯色底。
+    val actionMaterial = LocalTopBarActionMaterial.current
+    val advancedEnabled = LocalAdvancedMaterialEnabled.current
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val glassBackdrop = LocalGlassTopAppBarBackdrop.current
+    val surface = remember(actionMaterial, advancedEnabled, liquidBackdrop, glassBackdrop) {
+        when {
+            actionMaterial == MaterialFamily.LIQUID && advancedEnabled && liquidBackdrop != null ->
+                GameSwitchSurface.LIQUID
+            actionMaterial == MaterialFamily.SOFT && advancedEnabled && glassBackdrop != null ->
+                GameSwitchSurface.SOFT
+            else -> GameSwitchSurface.STANDARD
+        }
+    }
+
+    // 胶囊外形（液态/柔光 effect lambda 一律 remember 恒定身份，避免 drawBackdrop 逐帧
+    // 重录取景导致滚动细抖——与 LiquidIconButton 同纪律）。
+    val capsule: () -> Shape = remember { { Capsule() } }
+    val liquidEffects: BackdropEffectScope.() -> Unit = remember { { liquidPillEffects() } }
+    val liquidHighlight = remember { { LiquidBarHighlight } }
+    val liquidShadow = remember { { LiquidBarShadow } }
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val liquidFill = remember(isDark) {
+        if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFFAFAFA).copy(alpha = 0.55f)
+    }
+    val onDrawLiquid: DrawScope.() -> Unit = remember(liquidFill) { { drawRect(liquidFill) } }
+    val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
+    val glassStroke = GlassTopAppBarDefaults.buttonStroke()
+
     Box(
         modifier = modifier
             // 宽度必须显式给：matchParentSize 的 Row 不参与尺寸计算，
             // 只靠滑块（44dp）撑宽会变成「只有半截」的胶囊（AVD 实测踩过）。
             .width(segmentWidth * 2)
             .height(barHeight)
-            .clip(RoundedCornerShape(barHeight / 2))
-            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+            .then(
+                when (surface) {
+                    GameSwitchSurface.LIQUID -> Modifier.drawBackdrop(
+                        backdrop = liquidBackdrop!!,
+                        shape = capsule,
+                        effects = liquidEffects,
+                        highlight = liquidHighlight,
+                        shadow = liquidShadow,
+                        onDrawSurface = onDrawLiquid,
+                    )
+                    GameSwitchSurface.SOFT -> Modifier.glass(
+                        backdrop = glassBackdrop!!,
+                        shape = GlassShape(barHeight / 2),
+                        style = GlassDefaults.Style,
+                        alpha = 1f,
+                        material = glassMaterial,
+                        stroke = glassStroke,
+                        enabled = true,
+                        shading = false,
+                    )
+                    GameSwitchSurface.STANDARD -> Modifier.background(
+                        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                    )
+                },
+            )
+            .clip(RoundedCornerShape(barHeight / 2)),
     ) {
         // 选中滑块：主色调低饱和底，避免在浅色顶栏上过于跳
         Box(

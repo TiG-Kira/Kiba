@@ -526,6 +526,43 @@
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，4 executed）。
 - 版本号 `4.2.27/vc221` → `4.2.28/vc222`。
+
+### 发版
+- 用户确认后发版：commit `2341b5d`，tag `v4.2.28` 已推送。
+- CI：main CI `49594538183` ✅ / Release APK `49594558687` ✅（分支 v4.2.28）。
+- Release `Kiba 4.2.28` 已产出 `app-release.apk`（69,288,583 bytes）。
+- 工作区干净，本地 main 与 origin/main 同步（`2341b5d`）。
+- **待真机实测**：系统返回 / 页面返回按钮回曲库页，滚动位置保留不再置顶；曲库页内
+  下拉刷新产生提示卡时照常回顶（v4.2.26 修复不回退）。
+
+---
+
+## 三·二十五、v4.2.29 —— 曲库游戏切换指示器：底版跟随按钮材质 + 挪位常驻左工具栏
+
+### 需求
+- 曲库页「舞萌 / 中二」切换指示器的底版按用户**按钮材质**决定：标准（现有）/ 柔光+ / 液态。
+- 指示器改为常驻 topbar 左侧工具栏（navigationIcon 位，即原折叠态位置），展开 / 收缩
+  两态都显示；移除原展开态大标题行（titleTrailing）那颗 —— 变相挪位。
+
+### 实现
+- `TopBar.kt / KibaGameSwitch` 新增 `GameSwitchSurface` 三档底版判定，读
+  `LocalTopBarActionMaterial`（按钮区材质，**与顶栏本体解耦**，同 KibaTopBar 的
+  liquidButtonMaterial 口径）+ `LocalAdvancedMaterialEnabled` 闸门（关闭一律标准）：
+  - 标准：`onSurface 0.07f` 纯色（改动前观感）；
+  - 柔光：miuix `Modifier.glass`（`GlassShape(barHeight/2)`，采样 `LocalGlassTopAppBarBackdrop`）；
+  - 液态：kyant `Modifier.drawBackdrop`（`Capsule()` + `liquidPillEffects`，采样
+    `LocalLiquidBackdrop`）。effects / highlight / shadow / onDraw lambda 全部 remember
+    恒定身份，避免滚动取景重录细抖（同 LiquidIconButton 纪律）。
+  - 滑块与文字画在底版之上，三档观感一致。
+- `KibaMainScreen.kt`：navigationIcon 的 switch 去掉 alpha 互补隐藏、`interactive` 恒 true，
+  常驻；`titleTrailing` 传 null（移除展开态那颗）。原先「透明开关吃掉按钮点击」的问题
+  随双颗合并自然消失（左工具栏与大标题行不重叠）。`pageTopBar` 的 `switchInteractive`
+  参数保留未用（签名被预览层共用，不扩大改动面）。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks）。
+- 版本号 `4.2.28/vc222` → `4.2.29/vc223`。
+- 两条 warn（KibaMainScreen 1702 / 2702）为既有代码，与本次改动无关。
 - 待用户确认后发版。
 
 ---
