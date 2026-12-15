@@ -435,8 +435,12 @@ fun KibaGameSwitch(
                         enabled = true,
                         shading = false,
                     )
+                    // 标准档必须自带 shape：外层 .clip() 排在底版之后，只裁剪它后面绘制的
+                    // 内容，background 在其之前绘制、不被裁剪——不传 shape 会画成直角矩形。
+                    // 液态/柔光档由 drawBackdrop / glass 自身 shape 裁剪，不受此顺序影响。
                     GameSwitchSurface.STANDARD -> Modifier.background(
-                        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                        shape = RoundedCornerShape(barHeight / 2),
                     )
                 },
             )

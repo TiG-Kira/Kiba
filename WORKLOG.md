@@ -563,6 +563,27 @@
 - `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks）。
 - 版本号 `4.2.28/vc222` → `4.2.29/vc223`。
 - 两条 warn（KibaMainScreen 1702 / 2702）为既有代码，与本次改动无关。
+
+### 发版
+- 用户确认后发版：commit `d38deab`，tag `v4.2.29` 已推送。
+- CI：main CI `49607100867` ✅ / Release APK `49607119522` ✅（分支 v4.2.29）。
+- Release `Kiba 4.2.29` 已产出 `app-release.apk`（69,288,583 bytes）。
+- 工作区干净，本地 main 与 origin/main 同步（`d38deab`）。
+- **待真机实测**：切换指示器在标准 / 柔光+ / 液态三档下的底版观感；展开态与折叠态
+  左工具栏均常驻显示、可点；混搭模式底版是否跟随「按钮区」材质而非顶栏本体。
+
+### 三·二十六：修复关闭高级材质时切换指示器底版圆角丢失（v4.2.30/vc224）
+
+- **现象**：关掉真·高级材质（标准档）时，切换指示器底版变回直角矩形、圆角丢失；
+  柔光 / 液态档正常。
+- **根因**：v4.2.29 三档底版改造把 `.clip(RoundedCornerShape)` 放在了 `.then(底版)`
+  **之后**。Compose 中 clip 只裁剪链上排在它后面绘制的内容，而标准档的
+  `Modifier.background(color)` 排在 clip 之前绘制，不被裁剪 → 画成直角。液态 / 柔光
+  档因 `drawBackdrop` / `glass` 自身带 shape 裁剪，不受外层顺序影响，故只有标准档暴露。
+- **修复**：标准档 `background` 显式带 `shape = RoundedCornerShape(barHeight / 2)`，
+  底版自带圆角，不依赖外层 clip 顺序；液态 / 柔光分支不动（避免扰动取景 / 玻璃顺序）。
+- **验证**：`compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，4 executed）。
+  版本号 `4.2.29/vc223` → `4.2.30/vc224`。warning 均为既有代码，与本次改动无关。
 - 待用户确认后发版。
 
 ---
