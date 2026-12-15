@@ -280,6 +280,22 @@ object DxRatingInfo {
         }
 
     /**
+     * 虚拟曲上线转换：虚拟 id（[VIRTUAL_ID_BASE] + mainId）与正式上线 id 不同。
+     * 给定旧虚拟 id 与新曲库 id 集合，返回该曲已上线的正式 id；
+     * 未上线（曲仍超前，新库会重新注入同虚拟 id）或非虚拟曲返回 null。
+     */
+    suspend fun resolveOnlineId(
+        context: Context,
+        virtualId: Int,
+        newSongIds: Set<Int>,
+    ): Int? = withContext(Dispatchers.Default) {
+        if (virtualId < VIRTUAL_ID_BASE) return@withContext null
+        val main = virtualId - VIRTUAL_ID_BASE
+        val song = snapshot(context).dx.firstOrNull { it.mainId == main } ?: return@withContext null
+        song.ids.firstOrNull { it in newSongIds }
+    }
+
+    /**
      * 构造国服缺失的「超前歌曲」虚拟曲目（SongData），供曲库注入。
      * 仅返回 tag != NONE 的日服曲目；id 用 [idBase] + 序号保证稳定且不与国服冲突。
      * @param idBase 虚拟 id 基址（调用方给一个远离国服 id 空间的值，如 2_000_000）

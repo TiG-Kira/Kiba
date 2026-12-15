@@ -82,6 +82,10 @@ interface SongWithChartsDao : ChartDao, SongDao, AliasDao {
     @Query("SELECT COUNT(*) FROM song_data")
     suspend fun getAllSongsWithChartsCount(): Int
 
+    /** 虚拟曲 id（>= 基址）列表：虚拟曲正式上线后，用户数据需从虚拟 id 迁移到正式 id。 */
+    @Query("SELECT id FROM song_data WHERE id >= :idBase")
+    suspend fun getVirtualSongIds(idBase: Int): List<Int>
+
 
     /**
      * 根据指定的筛选条件搜索歌曲数据，并获取其关联的谱面信息。

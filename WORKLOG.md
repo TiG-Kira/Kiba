@@ -363,6 +363,30 @@
 - `compileDebugKotlin` BUILD SUCCESSFUL；真实快照模拟：1497 首缺档全部可安全压缩。
 - 版本号 `4.2.22/vc216` → `4.2.23/vc217`。
 
+## 三·二十、v4.2.24：虚拟曲正式上线后的 id 转换
+
+### 口径（用户明确）
+- 虚拟曲 id = `VIRTUAL_ID_BASE(2_000_000) + dxrating mainId`，**与国服正式上线 id 不同**；
+- 原虚拟曲正式上线后（曲库更新，新库含该曲正式 id、虚拟曲不再注入），
+  绑定在旧虚拟 id 上的用户数据必须迁移到正式 id，否则脱钩丢失。
+
+### 实现（`SongDataSync.importToDatabase` 尾部）
+- 替换前：`SongWithChartsDao.getVirtualSongIds(2_000_000)` 记录旧库虚拟 id 集合；
+- 替换成功后：`migrateAdvancedSongIds` 逐个解析——
+  `DxRatingInfo.resolveOnlineId(virtualId, newIds)`：mainId 反查快照曲目，
+  该曲任一 dxrating id 出现在新库即视为已上线，返回正式 id；
+  未上线的曲新库重新注入同一虚拟 id，绑定数据自然保留；
+- 迁移内容：收藏（SpUtil songInfoPrefs，key=id 字符串）+ 成绩（`RecordDao.migrateSongId`
+  UPDATE record.song_id，虚拟曲正常无成绩，保险迁移）；
+- 迁移逐条 runCatching，失败只记日志不阻断曲库更新。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL。
+- 版本号 `4.2.23/vc217` → `4.2.24/vc218`。
+- 注：v4.2.23 Release CI 首次失败在「Create GitHub Release」step（Build success，
+  Release API 瞬时抖动，Release 未产出 404），删 tag 重推 run 49531681863，
+  结果因 GitHub API 匿名限流（403）暂无法查询，待确认。
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。

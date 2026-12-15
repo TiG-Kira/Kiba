@@ -61,6 +61,10 @@ interface RecordDao {
     @Query("SELECT * FROM record WHERE song_id = :songId")
     suspend fun getRecordListBySongId(songId: Int): List<RecordEntity>
 
+    /** 虚拟曲上线转换：把旧虚拟 id 的成绩迁移到正式上线 id（返回迁移行数）。 */
+    @Query("UPDATE record SET song_id = :toId WHERE song_id = :fromId")
+    suspend fun migrateSongId(fromId: Int, toId: Int): Int
+
     @Insert
     fun insertAllRecord(list: List<RecordEntity>)
 

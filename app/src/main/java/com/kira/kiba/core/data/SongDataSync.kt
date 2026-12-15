@@ -243,10 +243,52 @@ object SongDataSync {
                 val virtual = DxRatingInfo.buildVirtualSongs(context, localIds)
                 songs + virtual
             } else songs
-            SongWithChartRepository.getInstance(
+            // 虚拟曲 id 与正式上线 id 不同：替换前先记录库中现有虚拟 id，
+            // 入库成功后把已上线曲的用户数据（收藏/成绩）迁移到正式 id。
+            val dao = AppDataBase.getInstance().songWithChartDao()
+            val oldVirtualIds = dao.getVirtualSongIds(DxRatingInfo.VIRTUAL_ID_BASE)
+            val replaced = SongWithChartRepository.getInstance(
                 AppDataBase.getInstance().songWithChartDao()
             ).updateDatabase(finalList)
+            if (replaced) migrateAdvancedSongIds(context, oldVirtualIds, songs)
+            replaced
         }.onFailure { Log.w(TAG, "import failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * 虚拟曲 id 转换（口径：虚拟 id = VIRTUAL_ID_BASE + dxrating mainId，≠ 国服正式 id）。
+     *
+     * 曲库更新后，原虚拟曲若已正式上线（该曲任一 dxrating id 出现在新曲库）：
+     * 把绑定旧虚拟 id 的用户数据迁移到正式 id：
+     * - 收藏（SpUtil songInfoPrefs，key = id 字符串）；
+     * - 成绩（record.song_id，虚拟曲正常无成绩，保险迁移）。
+     * 未上线的曲新库会重新注入同一虚拟 id，绑定数据自然保留，无需处理。
+     */
+    private suspend fun migrateAdvancedSongIds(
+        context: Context,
+        oldVirtualIds: List<Int>,
+        newSongs: List<SongData>,
+    ) {
+        if (oldVirtualIds.isEmpty()) return
+        val newIds = newSongs.mapNotNull { it.id.toIntOrNull() }.toSet()
+        val recordDao = AppDataBase.getInstance().recordDao()
+        for (virtualId in oldVirtualIds) {
+            val realId = DxRatingInfo.resolveOnlineId(context, virtualId, newIds) ?: continue
+            if (realId == virtualId) continue
+            runCatching {
+                if (SpUtil.isFavorite(virtualId.toString())) {
+                    SpUtil.setFavorite(virtualId.toString(), false)
+                    if (!SpUtil.isFavorite(realId.toString())) {
+                        SpUtil.setFavorite(realId.toString(), true)
+                    }
+                }
+                val moved = recordDao.migrateSongId(virtualId, realId)
+                Log.i(
+                    TAG,
+                    "advanced song migrated: $virtualId -> $realId (fav kept, records moved=$moved)",
+                )
+            }.onFailure { Log.w(TAG, "migrate advanced song $virtualId failed", it) }
+        }
     }
 
     /**
