@@ -453,6 +453,8 @@
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL。
 - 版本号 `4.2.25/vc219` → `4.2.26/vc220`。
+- 发版：main CI `49553061238` ✅ / Release APK `49553098313` ✅，commit `0edfaac`，
+  Release APK 69,288,583 bytes，工作区干净、main 与 origin/main 同步。
 
 ---
 
