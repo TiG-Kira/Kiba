@@ -383,9 +383,10 @@
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL。
 - 版本号 `4.2.23/vc217` → `4.2.24/vc218`。
+- 发版：2026-12-15 commit `ee01247` / tag `v4.2.24` 已推送。CI：main CI success（run 49532929121）、Release APK success（run 49532955884），Release `Kiba 4.2.24` 已产出 `app-release.apk`（69,272,199 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测：详情页对应标准版本横行卡片、超前谱面只显示总物量、无 RE:MASTER 曲不再出现 0.0 占位、虚拟曲收藏/上线转换**。
 - 注：v4.2.23 Release CI 首次失败在「Create GitHub Release」step（Build success，
   Release API 瞬时抖动，Release 未产出 404），删 tag 重推 run 49531681863，
-  结果因 GitHub API 匿名限流（403）暂无法查询，待确认。
+  **已 success、Release `Kiba 4.2.23` 已产出**（69,270,xxx bytes 口径未复核）。
 
 ## 四、发版流程备忘
 
