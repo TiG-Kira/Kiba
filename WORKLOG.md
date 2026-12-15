@@ -429,6 +429,7 @@
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL；转换口径离线复测通过。
 - 版本号 `4.2.24/vc218` → `4.2.25/vc219`。
+- 发版：2026-12-15 commit `f5a5be7` / tag `v4.2.25` 已推送。CI：main CI success（run 49545784753）、Release APK success（run 49545814166），Release `Kiba 4.2.25` 已产出 `app-release.apk`（69,288,583 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测：下拉刷新触发快照在线更新（首次约 4.6MB 下载）、新快照虚拟曲显示真实 note 分布、超前曲居前/居后开关（平铺+分组）**。
 
 ## 四、发版流程备忘
 
