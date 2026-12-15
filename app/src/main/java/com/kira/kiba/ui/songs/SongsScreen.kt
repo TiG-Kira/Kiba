@@ -393,6 +393,25 @@ fun SongsScreen(
             }
     }
 
+    // 卡片插入 / 移除后的列表回顶（v4.2.26 修复「已是最新的提示卡顶进标题栏」）。
+    //
+    // 机制：列表 item 全带 key，LazyColumn 以 key 锚定首个可见项。置顶卡片
+    // （进度卡 / 提示卡）插在锚点**上方**时，LazyColumn 为保住锚点的视觉位置，
+    // 会把滚动偏移顶高一个卡高 —— 新卡因此落在视口上方、被顶栏盖住（顶栏画在
+    // 内容上层，大标题直接压在卡上）；「进度卡 → 提示卡」换场再来一次反向漂移，
+    // 提示卡就被顶进顶栏底下，且此后没有任何逻辑再纠正。
+    //
+    // 上面的 snapshotFlow 回顶为什么救不了：它跑在帧的 animation 阶段，
+    // 早于该帧 composition 把新 item 插进列表 —— 时机撞不上换场帧。
+    // 这里改以「卡片可见性 + 提示列表」为 key 重启 LaunchedEffect：effect 在
+    // 组合应用**之后**才执行，此刻新 item 已在组合里，回顶必中；等下一帧布局
+    // 落定，卡片恒在顶栏净空之下。仅卡片生命周期变化时触发，不打扰正常浏览。
+    LaunchedEffect(maimaiCardVisible, chuniCardVisible, refreshNotices) {
+        if (maimaiCardVisible || chuniCardVisible || refreshNotices.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
+
     // 曲库数据更新提示（对齐 MaimaiData 的 MaterialDialog）
     if (updateAvailable != null) {
         SongDataUpdateDialog(

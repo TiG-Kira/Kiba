@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-15 19:35 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.21 / vc215**（hotfix：dxrating 快照 Gson 重复 SerializedName）；本轮 **4.2.22 / vc216**（hotfix 二：release R8 keep core.data + 开关重导入 songdata.json 兜底，修复「秒失败」与「标准版本不显示」）
+> 最后更新：2026-12-15 21:35 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.25 / vc219**（双源刷新：dxrating 快照在线更新 + 超前曲居前/居后 + 真实 note 分布）；本轮 **4.2.26 / vc220**（hotfix：修复下拉刷新收尾「已是最新」提示卡顶进标题栏）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -430,6 +430,31 @@
 - `compileDebugKotlin` BUILD SUCCESSFUL；转换口径离线复测通过。
 - 版本号 `4.2.24/vc218` → `4.2.25/vc219`。
 - 发版：2026-12-15 commit `f5a5be7` / tag `v4.2.25` 已推送。CI：main CI success（run 49545784753）、Release APK success（run 49545814166），Release `Kiba 4.2.25` 已产出 `app-release.apk`（69,288,583 bytes）。工作区干净，main 与 origin/main 同步。**待真机实测：下拉刷新触发快照在线更新（首次约 4.6MB 下载）、新快照虚拟曲显示真实 note 分布、超前曲居前/居后开关（平铺+分组）**。
+
+## 三·二十二、v4.2.26：修复下拉刷新收尾提示卡顶进标题栏
+
+### 现象 / 根因
+- 下拉刷新后，会话收尾提示卡（「舞萌曲库已是最新」等，见 [SongRefreshSession]）
+  被 LazyColumn 顶进标题栏底下，大标题「曲库」压在卡片上。
+- 机制：列表 item 全带 key，LazyColumn 以 key 锚定首个可见项。进度卡 /
+  提示卡插在锚点**上方**时，LazyColumn 为保住锚点视觉位置把滚动偏移顶高一个
+  卡高，新卡落在视口上方被顶栏盖住；「进度卡 → 提示卡」换场再做一次反向漂移，
+  提示卡彻底躲进顶栏下，此后没有逻辑纠正。
+- 原 `snapshotFlow { refreshCardVisible }` 回顶救不了：跑在帧的 animation 阶段，
+  早于该帧 composition 把新 item 插进列表。
+
+### 修复（`SongsScreen.kt`）
+- 新增 `LaunchedEffect(maimaiCardVisible, chuniCardVisible, refreshNotices)`：
+  以「卡片可见性 + 提示列表」为 key 重启。effect 在组合应用**之后**才执行，
+  此刻新 item 已在组合里，`listState.scrollToItem(0)` 必中；下一帧布局落定后
+  卡片恒在顶栏净空之下。仅在卡片生命周期变化时触发，不打扰正常浏览。
+- 保留原 `snapshotFlow` effect（它还负责顶栏动画恢复 contentOffset/heightOffset）。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL。
+- 版本号 `4.2.25/vc219` → `4.2.26/vc220`。
+
+---
 
 ## 四、发版流程备忘
 
