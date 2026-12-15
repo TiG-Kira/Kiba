@@ -1,5 +1,6 @@
 package com.kira.kiba.core.stats
 
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.VersionReleaseGate
@@ -43,7 +44,9 @@ object MaimaiStats {
     suspend fun versionProgress(): List<ProgressItem> = withContext(Dispatchers.IO) {
         runCatching {
             val db = AppDataBase.getInstance()
-            val songs = db.songDao().getAllSongsList().filter { it.genre != "宴会場" }
+            val songs = db.songDao().getAllSongsList().filter {
+                it.genre != "宴会場" && it.id < DxRatingInfo.VIRTUAL_ID_BASE // 超前曲不参与曲库统计
+            }
             val records = db.recordDao().getAllRecordList().filter { it.songId > 0 }
             val bySong = records.groupBy { it.songId }
             songs.groupBy { it.from }

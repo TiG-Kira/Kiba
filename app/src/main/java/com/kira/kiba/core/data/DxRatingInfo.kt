@@ -103,13 +103,16 @@ object DxRatingInfo {
 
     /**
      * 谱面 tag 细分（归类统一为「超前谱面」，此处仅决定 tag 文案）：
-     * - [AHEAD]   超前：标准版本 ≥ 国服进度版本（国服尚未发布的日服新版）；
+     * - [REMOVED]  下架曲：所有谱面的 serverIds 全空（该地区已无任何服务器提供，
+     *   dxrating 表达「削除/下架」的方式）。优先级最高——下架曲不应被误判为日限；
+     * - [AHEAD]    超前：标准版本 ≥ 国服进度版本（国服尚未发布的日服新版）；
      * - [OVERSEAS] 非国服：标准版本 < 国服进度，但国际服有 (intl/usa) 而国服无；
      * - [JP_ONLY] 日限：标准版本 < 国服进度，仅日服 (jp) 独占；
-     * - [NONE]    正常：国服已上线（或无有效信息）。
+     * - [NONE]     正常：国服已上线（或无有效信息）。
      */
     enum class TagKind(val label: String) {
         NONE(""),
+        REMOVED("下架曲"),
         AHEAD("超前"),
         OVERSEAS("非国服"),
         JP_ONLY("日限"),
@@ -185,6 +188,36 @@ object DxRatingInfo {
 
     // ---------- 新 API ----------
 
+    /**
+     * 曲目所有谱面的 serverIds 并集（jp/intl/usa/cn）。
+     * 空集 = 所有服务器都不再提供 = dxrating 口径的「下架曲」。
+     */
+    private fun allServers(song: DxSong): Set<String> =
+        song.sheets.flatMap { it.servers() }.toSet()
+
+    /**
+     * 国服未上线曲的 tag 判定（统一口径，供 [songTagKind] / [buildVirtualSongs] 复用）。
+     *
+     * 优先级（下架曲最高，避免旧版下架曲被误判为日限）：
+     * 1. 所有谱面 serverIds 全空 → [TagKind.REMOVED]（下架曲，地区显示「无任何地区提供」）；
+     * 2. 标准版本序号 ≥ 国服进度 → [TagKind.AHEAD]（超前）；
+     * 3. 服务器含 intl/usa 且不含 cn → [TagKind.OVERSEAS]（非国服）；
+     * 4. 否则 → [TagKind.JP_ONLY]（日限，含无 server 标注但有版本的曲）。
+     */
+    private fun offlineTagKind(
+        song: DxSong,
+        verIdx: Int,
+        boundary: Int,
+    ): TagKind {
+        if (allServers(song).isEmpty()) return TagKind.REMOVED
+        if (verIdx >= 0 && verIdx >= boundary) return TagKind.AHEAD
+        val servers = allServers(song)
+        if (servers.any { it == "intl" || it == "usa" } && "cn" !in servers) {
+            return TagKind.OVERSEAS
+        }
+        return TagKind.JP_ONLY
+    }
+
     /** 把本地 id 还原为 dxrating mainId：虚拟曲（>= base）减去基址，其余原样。 */
     private fun toDxMainId(songId: Int): Int =
         if (songId >= VIRTUAL_ID_BASE) songId - VIRTUAL_ID_BASE else songId
@@ -197,11 +230,15 @@ object DxRatingInfo {
 
     /**
      * 对应标准版本：日服 [DxSong.standardVersion]。
-     * FiNALE 及之前旧版（[DxSong.old]==1）返回 null——国服这些曲本就是标准版，不显示。
+     *
+     * FiNALE 及之前旧版（[DxSong.old]==1）的隐藏**只针对国服上架曲**——这些曲国服本就是
+     * 标准版，无需「对应标准版本」。超前曲（虚拟曲 id ≥ [VIRTUAL_ID_BASE]，国服无此曲）
+     * 即使是 FiNALE 及之前的版本，也要正常显示对应标准版本 tag。
      */
     suspend fun standardVersion(context: Context, songId: Int): String? = withContext(Dispatchers.Default) {
         val s = songById(context, songId) ?: return@withContext null
-        if (s.old == 1) null else s.standardVersion.ifBlank { null }
+        val isAdvance = songId >= VIRTUAL_ID_BASE
+        if (s.old == 1 && !isAdvance) null else s.standardVersion.ifBlank { null }
     }
 
     /** canonical 谱面页 URL（详情页「数据来源 Dxrating Net」跳转用）。 */
@@ -242,7 +279,6 @@ object DxRatingInfo {
         val song = songById(context, songId) ?: return@withContext TagKind.NONE
         val boundary = boundaryIndex(context)
         val verIdx = snap.ver.indexOf(song.standardVersion)
-        val standardIsFuture = verIdx >= 0 && verIdx >= boundary
 
         // 定位谱面（按本地 songId + 难度；STD/DX 用 internalId 精确匹配）
         val sheet = song.sheets.firstOrNull { sh ->
@@ -261,19 +297,13 @@ object DxRatingInfo {
             return@withContext TagKind.NONE
         }
 
-        // 国服无此曲：标准版本 >= 进度 → 超前
-        if (standardIsFuture) return@withContext TagKind.AHEAD
-        // 否则按 serverIds 细分
-        val servers = song.sheets.flatMap { it.servers() }.toSet()
-        if (servers.any { it == "intl" || it == "usa" } && "cn" !in servers) {
-            return@withContext TagKind.OVERSEAS
-        }
-        return@withContext TagKind.JP_ONLY
+        // 国服无此曲：下架曲优先，其次超前 / 非国服 / 日限（统一口径）
+        return@withContext offlineTagKind(song, verIdx, boundary)
     }
 
     /**
-     * 曲目级 tag（用于曲库卡片 / 分组）：取该曲所有谱面 tag 的「最高级」。
-     * 超前 > 非国服 > 日限 > 正常。
+     * 曲目级 tag（用于曲库卡片 / 分组）。
+     * 国服已上线曲返回 NONE；否则按 [offlineTagKind] 判定（下架曲 > 超前 > 非国服 > 日限）。
      */
     suspend fun songTagKind(context: Context, song: DxSong, localSongIds: Set<Int>): TagKind =
         withContext(Dispatchers.Default) {
@@ -281,13 +311,7 @@ object DxRatingInfo {
             val boundary = boundaryIndex(context)
             val verIdx = snap.ver.indexOf(song.standardVersion)
             val online = song.ids.any { it in localSongIds }
-            if (online) return@withContext TagKind.NONE
-            if (verIdx >= 0 && verIdx >= boundary) return@withContext TagKind.AHEAD
-            val servers = song.sheets.flatMap { it.servers() }.toSet()
-            if (servers.any { it == "intl" || it == "usa" } && "cn" !in servers) {
-                return@withContext TagKind.OVERSEAS
-            }
-            TagKind.JP_ONLY
+            if (online) TagKind.NONE else offlineTagKind(song, verIdx, boundary)
         }
 
     /** 按本地 id（含虚拟曲）查曲目级 tag。查不到曲目返回 NONE。 */
@@ -329,13 +353,10 @@ object DxRatingInfo {
         for (song in snap.dx) {
             if (song.ids.any { it in localSongIds }) continue
             val verIdx = snap.ver.indexOf(song.standardVersion)
-            val servers = song.sheets.flatMap { it.servers() }.toSet()
-            val kind = when {
-                verIdx >= 0 && verIdx >= boundary -> TagKind.AHEAD
-                servers.any { it == "intl" || it == "usa" } && "cn" !in servers -> TagKind.OVERSEAS
-                else -> TagKind.JP_ONLY
-            }
-            // tag == NONE 的情况（标准版本小于进度但无任何 server 标注）也归日限，仍视为超前展示
+            // 统一判定口径（与 songTagKind / chartTagKind 复用 offlineTagKind）：
+            // 下架曲（所有谱面 serverIds 全空）> 超前 > 非国服 > 日限。
+            // 这里只注入国服缺失曲，故必然走 offlineTagKind 的某个非 NONE 分支。
+            val kind = offlineTagKind(song, verIdx, boundary)
             if (song.title.isBlank()) continue
             // 用 mainId 编码保证可逆：详情页 id - base 即得 dxrating mainId 反查标准版本/tag
             val virtualId = (idBase + song.mainId).toString()

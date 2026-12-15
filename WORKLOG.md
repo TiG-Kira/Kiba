@@ -456,6 +456,39 @@
 - 发版：main CI `49553061238` ✅ / Release APK `49553098313` ✅，commit `0edfaac`，
   Release APK 69,288,583 bytes，工作区干净、main 与 origin/main 同步。
 
+## 三·二十三、v4.2.27：超前曲可见范围收紧 + 独立查询接口 + tag 细分
+
+### 需求（用户，含两条补充）
+1. tag 细分为「超前 / 日限 / 非国服 / 下架曲」，曲库卡片不再统一写死「超前」，显示真实 tag；
+2. 超前曲（虚拟曲）仅曲库页（正常列表 + 曲库页搜索）可见，前提「显示超前谱面信息」开关打开；
+3. 曲库页以外一律屏蔽超前曲：插件正常歌曲接口、成绩查询、名牌/进度统计均不含超前曲；
+4. 插件侧只保留**独立的超前曲查询接口**，从这里查超前曲；
+5. 开关关闭 → 超前曲查询接口随之关闭、不返回任何歌曲。
+
+### 实现
+- **统一 tag 判定**：`DxRatingInfo.buildVirtualSongs` 的 kind 判定改为复用 `offlineTagKind`
+  （之前是独立 when 分支，漏判下架曲）。优先级：下架曲（所有谱面 serverIds 全空）> 超前
+  > 非国服 > 日限。`songTagKind`/`chartTagKind`/`buildVirtualSongs` 三处口径合一。
+- **曲库卡片真实 tag**：`SongsScreen.SongCard` 用 `produceState` + `songTagKindById`
+  异步取 `TagKind.label` 替代写死「超前」；虚拟曲 id ≥ base 才查，本地曲库 id 传空集
+  （虚拟曲本是国服缺失曲，必走 offline 分支）。
+- **插件接口隔离**（core-host 契约 + app 实现）：
+  - `HostServices` 新增 `advanceSongSearch` / `advanceSongById` 独立超前曲接口
+    （带默认实现，跨 dex 兼容）；`SafeHostServices` 透传。
+  - `HostDefaults.DefaultHostServices`：正常接口（`songSearch`/`songById`/`songsFrom`/
+    `songVersions`/`chartInfo`/`chartNotes`/`recordById`）全部排除虚拟曲
+    （id ≥ `VIRTUAL_ID_BASE`）；`songVersions` 另排除「超前谱面」分组。
+  - 超前曲接口受开关控制：`SpUtil.isShowAdvanceCharts()` 关闭时恒返回空 / null。
+  - `docs/plugin-dev.md` 同步契约表格 + 使用示例。
+- **统计/名牌排除**：`PlateProgress`（loadGroups/loadOverview/loadDetail）、
+  `ProgressDetail.load`、`MaimaiStats.versionProgress` 均加 `id < VIRTUAL_ID_BASE` 过滤。
+- **头像文案**（上一轮遗留）：设置页 / 头像裁切页「右上角」→「顶部封面」。
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks）。
+- 版本号 `4.2.26/vc220` → `4.2.27/vc221`。
+- 待用户确认后发版。
+
 ---
 
 ## 四、发版流程备忘

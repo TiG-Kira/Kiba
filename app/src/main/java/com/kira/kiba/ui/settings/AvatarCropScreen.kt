@@ -207,7 +207,7 @@ private fun PreviewStage(
                 Text(
                     text = when {
                         loading -> "正在读取图片…"
-                        hasImage -> "账户页右上角显示这张图"
+                        hasImage -> "账户页顶部封面显示这张图"
                         else -> "尚未设置，账户页显示默认头像"
                     },
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -247,7 +247,7 @@ private fun PreviewStage(
         }
 
         Text(
-            text = notice ?: "头像只有这一份，舞萌与中二共用；没设置时右上角是昵称首字的默认头像。",
+            text = notice ?: "头像只有这一份，舞萌与中二共用；没设置时顶部封面是昵称首字的默认头像。",
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = MiuixTheme.textStyles.footnote1.fontSize,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

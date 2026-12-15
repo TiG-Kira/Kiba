@@ -80,6 +80,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import com.kira.kiba.core.data.ChuniSongSync
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.data.SongDataSync
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.ChartEntity
@@ -1132,6 +1133,15 @@ fun SongCard(
     modifier: Modifier = Modifier,
 ) {
     val menu = rememberSongCardMenuState()
+    val context = LocalContext.current
+    // 虚拟曲（超前分类）真实 tag：下架曲 / 超前 / 非国服 / 日限，替代旧版统一写死的「超前」。
+    // 虚拟曲 id >= VIRTUAL_ID_BASE，按 id 反查 dxrating 曲目后走 offlineTagKind 判定；
+    // 本地曲库 id 传空集——虚拟曲本来就是国服缺失曲，其 dxrating ids 不会命中国服库。
+    val advanceTagLabel by produceState(initialValue = "", key1 = song.songData.id) {
+        value = if (song.songData.id >= DxRatingInfo.VIRTUAL_ID_BASE) {
+            DxRatingInfo.songTagKindById(context, song.songData.id, emptySet()).label
+        } else ""
+    }
     // 展开式转场来源：记住行自身的窗口矩形，点击时上报给 pushPage 消费（高级动画闸门另控）
     var cardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val openDetail = {
@@ -1151,8 +1161,8 @@ fun SongCard(
             },
             title = song.songData.title,
             trailing = {
-                // 超前曲目（虚拟曲 from=超前谱面）：谱面前挂醒目 tag
-                if (song.songData.from == "超前谱面") {
+                // 超前分类曲目（虚拟曲）：显示真实 tag（下架曲 / 超前 / 非国服 / 日限）
+                if (advanceTagLabel.isNotBlank()) {
                     Box(
                         modifier = Modifier
                             .background(
@@ -1162,7 +1172,7 @@ fun SongCard(
                             .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = "超前",
+                            text = advanceTagLabel,
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.primary,
                         )

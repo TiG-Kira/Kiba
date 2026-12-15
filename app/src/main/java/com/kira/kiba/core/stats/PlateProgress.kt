@@ -1,5 +1,6 @@
 package com.kira.kiba.core.stats
 
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.ChartEntity
 import com.kira.kiba.core.db.entity.RecordEntity
@@ -235,6 +236,7 @@ object PlateProgress {
     suspend fun loadGroups(): List<Group> = withContext(Dispatchers.IO) {
         runCatching {
             val present = AppDataBase.getInstance().songDao().getAllSongsList()
+                .filter { it.id < DxRatingInfo.VIRTUAL_ID_BASE } // 超前曲（虚拟曲）不参与名牌进度
                 .map { normalizeFrom(it.from) }
                 .filter { it.isNotBlank() }
                 .toSet()
@@ -280,7 +282,9 @@ object PlateProgress {
     suspend fun loadOverview(): List<GroupSummary> = withContext(Dispatchers.IO) {
         runCatching {
             val db = AppDataBase.getInstance()
-            val songs = db.songDao().getAllSongsList().filter { it.genre != "宴会場" }
+            val songs = db.songDao().getAllSongsList().filter {
+                it.genre != "宴会場" && it.id < DxRatingInfo.VIRTUAL_ID_BASE // 超前曲不参与名牌进度
+            }
             val records = db.recordDao().getAllRecordList()
                 .associateBy { it.songId to it.levelIndex }
             val chartsBySong = db.chartDao().getAllChartsList().groupBy { it.songId }
@@ -315,7 +319,9 @@ object PlateProgress {
     ): List<Item> = withContext(Dispatchers.IO) {
         runCatching {
             val db = AppDataBase.getInstance()
-            val songs = db.songDao().getAllSongsList().filter { it.genre != "宴会場" }
+            val songs = db.songDao().getAllSongsList().filter {
+                it.genre != "宴会場" && it.id < DxRatingInfo.VIRTUAL_ID_BASE // 超前曲不参与名牌进度
+            }
             val records = db.recordDao().getAllRecordList()
                 .associateBy { it.songId to it.levelIndex }
             val chartsBySong = db.chartDao().getAllChartsList().groupBy { it.songId }

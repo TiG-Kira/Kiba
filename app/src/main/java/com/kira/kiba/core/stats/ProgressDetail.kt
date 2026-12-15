@@ -1,5 +1,6 @@
 package com.kira.kiba.core.stats
 
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.db.entity.ChartEntity
 import com.kira.kiba.core.db.entity.RecordEntity
@@ -88,6 +89,7 @@ object ProgressDetail {
         runCatching {
             val db = AppDataBase.getInstance()
             val songs = db.songDao().getAllSongsList()
+                .filter { it.id < DxRatingInfo.VIRTUAL_ID_BASE } // 超前曲（虚拟曲）不参与进度统计
             val charts = db.chartDao().getAllChartsList()
             val records = db.recordDao().getAllRecordList()
                 .associateBy { it.songId to it.levelIndex }

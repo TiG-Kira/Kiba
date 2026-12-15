@@ -194,14 +194,18 @@ class MyPlugin : AppExtensions.Provider {
 
 ```kotlin
 suspend fun demo(host: AppExtensions.HostServices) {
-    val songs: List<AppExtensions.ExtSong> = host.songSearch("new world", limit = 20)
+    val songs: List<AppExtensions.ExtSong> = host.songSearch("new world", limit = 20)  // 国服正式曲
     val song: AppExtensions.ExtSong? = host.songById(1145)
     val chart: AppExtensions.ExtChartInfo? = host.chartInfo(1145, 3)          // 定数/等级
     val notes: AppExtensions.ExtChartNotes? = host.chartNotes(1145, 3)        // 物量
     val record: AppExtensions.ExtRecord? = host.recordById(1145, 3)           // 本地机台成绩
     val versions: List<String> = host.songVersions()                          // 全部「添加版本」
     val batch: List<AppExtensions.ExtSong> = host.songsFrom("MAIMAI 2.0")     // 按版本批量取曲
-    host.toast(context, "找到 ${songs.size} 首")
+
+    // 超前曲（虚拟曲）走独立接口；开关关闭时 advance 接口返回空
+    val advance: List<AppExtensions.ExtSong> = host.advanceSongSearch("...", limit = 20)
+    val advanceOne: AppExtensions.ExtSong? = host.advanceSongById(2_000_123)
+    host.toast(context, "找到 ${songs.size} 首正式曲 / ${advance.size} 首超前曲")
 }
 ```
 
@@ -257,15 +261,24 @@ suspend fun demo(host: AppExtensions.HostServices) {
 经 `onHostReady` 注入。全部方法可选调用；**社区插件拿到的是只读裁剪版**，
 发布/写入类方法静默 no-op。
 
+> **超前曲（虚拟曲）隔离**：曲库的「超前曲」（国服未上线、由 dxrating 注入的虚拟曲，
+> id ≥ 2_000_000）**不通过常规歌曲接口提供**——`songSearch` / `songById` / `songsFrom` /
+> `songVersions` / `chartInfo` / `chartNotes` / `recordById` 一律只返回国服正式曲，
+> 超前曲在这些接口里查不到也不参与成绩/定数。超前曲统一走独立的
+> `advanceSongSearch` / `advanceSongById` 接口；当宿主「显示超前谱面信息」开关关闭时，
+> 这两个接口恒返回空（等同于接口随之关闭）。
+
 | 方法 | 说明 | 社区插件 |
 |---|---|---|
-| `songSearch(query, limit)` | 曲库按标题检索 | ✅ |
-| `songById(songId)` | 按 id 取曲 | ✅ |
-| `chartInfo(songId, levelIndex)` | 谱面定数/等级标签 | ✅ |
-| `chartNotes(songId, levelIndex)` | 谱面物量（`weightedTotal` 已按 T+2H+3S+1Touch+5Break 加权） | ✅ |
-| `recordById(songId, levelIndex)` | 本地机台成绩（只读） | ✅ |
-| `songsFrom(from)` | 按「添加版本」取全量歌曲 | ✅ |
-| `songVersions()` | 全部「添加版本」去重列表 | ✅ |
+| `songSearch(query, limit)` | 国服正式曲按标题检索（不含超前曲） | ✅ |
+| `songById(songId)` | 按 id 取国服正式曲（超前曲 id 返回 null） | ✅ |
+| `advanceSongSearch(query, limit)` | **超前曲独立查询接口**：仅超前曲；开关关闭返回空 | ✅ |
+| `advanceSongById(songId)` | 按 id 取超前曲；开关关闭/非超前曲返回 null | ✅ |
+| `chartInfo(songId, levelIndex)` | 谱面定数/等级标签（超前曲返回 null） | ✅ |
+| `chartNotes(songId, levelIndex)` | 谱面物量（`weightedTotal` 已按 T+2H+3S+1Touch+5Break 加权；超前曲返回 null） | ✅ |
+| `recordById(songId, levelIndex)` | 本地机台成绩（只读；超前曲返回 null） | ✅ |
+| `songsFrom(from)` | 按「添加版本」取全量国服正式曲（不含超前曲） | ✅ |
+| `songVersions()` | 全部「添加版本」去重列表（不含「超前谱面」分组） | ✅ |
 | `publishRecords(records, nickname, historySourceKey)` | 发布外部成绩（走宿主落库/B50/账户状态管线） | ❌ no-op |
 | `publishError(message)` | 外部通道失败上报 | ❌ no-op |
 | `rawScoreSourceKey(game)` | 当前常规源持久化 key | ❌ null |

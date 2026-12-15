@@ -313,36 +313,64 @@ object AppExtensions {
 
     /** 宿主向插件开放的通用能力（全部可选，未设置即不可用）。 */
     interface HostServices {
-        /** 曲库按标题检索（score 查询用）。 */
+        /**
+         * 曲库按标题检索（score 查询用）。**仅国服正式曲**：
+         * 超前曲（虚拟曲，id ≥ 2_000_000）不在此接口返回——统一走 [advanceSongSearch]。
+         */
         suspend fun songSearch(query: String, limit: Int = 50): List<ExtSong> = emptyList()
 
-        /** 按 id 取歌曲；null 表示不存在。 */
+        /**
+         * 按 id 取歌曲；null 表示不存在。
+         * **仅国服正式曲**：传入超前曲虚拟 id 返回 null，请用 [advanceSongById]。
+         */
         suspend fun songById(songId: Int): ExtSong? = null
 
-        /** 按 (songId, levelIndex) 取谱面定数 / 等级标签；null 表示无此谱面。 */
+        /**
+         * 超前曲（虚拟曲）按标题检索——超前曲的**独立查询接口**。
+         *
+         * - 仅当宿主「显示超前谱面信息」开关打开时有数据；关闭时恒返回空列表；
+         * - 只返回超前曲，不含国服正式曲（正式曲请用 [songSearch]）；
+         * - 带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        suspend fun advanceSongSearch(query: String, limit: Int = 50): List<ExtSong> = emptyList()
+
+        /**
+         * 按 id 取超前曲（虚拟曲）；非超前曲 / 开关关闭 / 不存在均返回 null。
+         * 带默认实现（跨 dex 二进制兼容铁律）。
+         */
+        suspend fun advanceSongById(songId: Int): ExtSong? = null
+
+        /**
+         * 按 (songId, levelIndex) 取谱面定数 / 等级标签；null 表示无此谱面。
+         * 超前曲虚拟 id 一律返回 null（超前曲不参与成绩 / 定数查询）。
+         */
         suspend fun chartInfo(songId: Int, levelIndex: Int): ExtChartInfo? = null
 
         /**
          * 按 (songId, levelIndex) 取谱面物量（各类 note 数量）；null 表示无数据。
+         * 超前曲虚拟 id 一律返回 null（超前曲不参与成绩 / 物量查询）。
          * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
          */
         suspend fun chartNotes(songId: Int, levelIndex: Int): ExtChartNotes? = null
 
         /**
          * 按「添加版本」（song_data.from）取全量歌曲（插件一键下埋按版本批量
-         * 生成任务用）。空列表 = 宿主不支持（旧版本宿主）或该版本无歌曲。
+         * 生成任务用）。**仅国服正式曲**：不含超前曲（虚拟曲）；
+         * 空列表 = 宿主不支持（旧版本宿主）或该版本无歌曲。
          * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
          */
         suspend fun songsFrom(from: String): List<ExtSong> = emptyList()
 
         /**
          * 按 (songId, levelIndex) 取本地机台成绩（只读，第三方游玩器确认页展示用）。
+         * **仅国服正式曲**：超前曲虚拟 id 一律返回 null（超前曲不参与成绩查询）。
          * null = 无成绩 / 无此谱面。带默认实现（跨 dex 二进制兼容铁律）。
          */
         suspend fun recordById(songId: Int, levelIndex: Int): ExtRecord? = null
 
         /**
          * 曲库全部「添加版本」去重列表（一键下埋的版本选择器数据源）。
+         * **不含超前曲分组「超前谱面」**。
          * 空列表 = 宿主不支持（旧版本宿主）。带默认实现（跨 dex 二进制兼容铁律）。
          */
         suspend fun songVersions(): List<String> = emptyList()
@@ -427,6 +455,11 @@ object AppExtensions {
             base?.songSearch(query, limit) ?: emptyList()
 
         override suspend fun songById(songId: Int): ExtSong? = base?.songById(songId)
+
+        override suspend fun advanceSongSearch(query: String, limit: Int): List<ExtSong> =
+            base?.advanceSongSearch(query, limit) ?: emptyList()
+
+        override suspend fun advanceSongById(songId: Int): ExtSong? = base?.advanceSongById(songId)
 
         override suspend fun chartInfo(songId: Int, levelIndex: Int): AppExtensions.ExtChartInfo? =
             base?.chartInfo(songId, levelIndex)

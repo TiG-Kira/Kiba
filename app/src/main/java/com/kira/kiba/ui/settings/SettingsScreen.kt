@@ -222,11 +222,11 @@ fun SettingsScreen(
                         summary = if (dynamicColor) "已开启（跟随壁纸取色）" else "已关闭",
                         startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
                     )
-                    // 账户页右上角那张方形大图：自定义优先，没设就回落到自动抓取 / 默认头像。
+                    // 账户页顶部封面：自定义优先，没设就回落到自动抓取 / 默认头像。
                     ArrowPreference(
                         title = "自定义头像",
                         summary = if (customAvatar.hasImage) {
-                            "已设置 · 显示在账户页右上角"
+                            "已设置 · 显示在账户页顶部封面"
                         } else {
                             "未设置 · 上传并裁切为 1:1"
                         },

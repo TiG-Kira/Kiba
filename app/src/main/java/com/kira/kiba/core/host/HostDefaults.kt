@@ -2,6 +2,7 @@ package com.kira.kiba.core.host
 
 import android.content.Context
 import android.os.Build
+import com.kira.kiba.core.data.DxRatingInfo
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.GameType
@@ -19,35 +20,58 @@ object HostDefaults {
 
     /** 宿主能力的默认实现：曲库 / 谱面只读检索 + 轻提示。 */
     class DefaultHostServices : AppExtensions.HostServices {
+        /** 虚拟曲（超前曲）id 判定：统一以 [DxRatingInfo.VIRTUAL_ID_BASE] 为界。 */
+        private fun isAdvance(songId: Int): Boolean = songId >= DxRatingInfo.VIRTUAL_ID_BASE
+
+        /** 超前曲分组名（虚拟曲 from 固定值），从版本选择器中排除。 */
+        private fun isAdvanceVersion(from: String): Boolean = from.trim() == "超前谱面"
+
+        private fun toExtSong(song: com.kira.kiba.core.db.entity.SongDataEntity) =
+            AppExtensions.ExtSong(
+                id = song.id,
+                title = song.title,
+                artist = song.artist,
+                isNew = song.isNew,
+                type = song.type,
+                genre = song.genre,
+            )
+
+        /** 曲库按标题检索——仅国服正式曲，排除虚拟曲（超前曲走独立接口）。 */
         override suspend fun songSearch(query: String, limit: Int): List<AppExtensions.ExtSong> =
             runCatching {
-                AppDataBase.getInstance().songDao().searchSongsList(query, limit).map {
-                    AppExtensions.ExtSong(
-                        id = it.id,
-                        title = it.title,
-                        artist = it.artist,
-                        isNew = it.isNew,
-                        type = it.type,
-                        genre = it.genre,
-                    )
-                }
+                AppDataBase.getInstance().songDao().searchSongsList(query, limit)
+                    .filterNot { isAdvance(it.id) }
+                    .map(::toExtSong)
             }.getOrDefault(emptyList())
 
+        /** 按 id 取曲——仅国服正式曲，超前曲虚拟 id 返回 null。 */
         override suspend fun songById(songId: Int): AppExtensions.ExtSong? = runCatching {
-            AppDataBase.getInstance().songDao().getSongById(songId)?.let {
-                AppExtensions.ExtSong(
-                    id = it.id,
-                    title = it.title,
-                    artist = it.artist,
-                    isNew = it.isNew,
-                    type = it.type,
-                    genre = it.genre,
-                )
-            }
+            if (isAdvance(songId)) return@runCatching null
+            AppDataBase.getInstance().songDao().getSongById(songId)?.let(::toExtSong)
+        }.getOrNull()
+
+        /**
+         * 超前曲独立查询接口：开关关闭恒返回空；开关打开只返回虚拟曲（id ≥ base）。
+         * 查询走全量曲库按 id 过滤（虚拟曲数量有限，且避免正常接口复用时污染）。
+         */
+        override suspend fun advanceSongSearch(query: String, limit: Int): List<AppExtensions.ExtSong> =
+            runCatching {
+                if (!SpUtil.isShowAdvanceCharts()) return@runCatching emptyList()
+                AppDataBase.getInstance().songDao().getAllSongsList()
+                    .filter { isAdvance(it.id) && it.title.contains(query, ignoreCase = true) }
+                    .take(limit)
+                    .map(::toExtSong)
+            }.getOrDefault(emptyList())
+
+        /** 按 id 取超前曲：开关关闭 / 非虚拟 id 返回 null。 */
+        override suspend fun advanceSongById(songId: Int): AppExtensions.ExtSong? = runCatching {
+            if (!isAdvance(songId) || !SpUtil.isShowAdvanceCharts()) return@runCatching null
+            AppDataBase.getInstance().songDao().getSongById(songId)?.let(::toExtSong)
         }.getOrNull()
 
         override suspend fun chartInfo(songId: Int, levelIndex: Int): AppExtensions.ExtChartInfo? =
             runCatching {
+                if (isAdvance(songId)) return@runCatching null // 超前曲不参与定数查询
                 // levelIndex 与官方难度序号对齐：0..4 = BASIC..REMASTER，10 = 宴会场
                 val difficulty = when (levelIndex) {
                     0 -> DifficultyType.BASIC
@@ -65,6 +89,7 @@ object HostDefaults {
 
         override suspend fun chartNotes(songId: Int, levelIndex: Int): AppExtensions.ExtChartNotes? =
             runCatching {
+                if (isAdvance(songId)) return@runCatching null // 超前曲不参与物量查询
                 // levelIndex 与官方难度序号对齐：0..4 = BASIC..REMASTER，10 = 宴会场
                 val difficulty = when (levelIndex) {
                     0 -> DifficultyType.BASIC
@@ -98,6 +123,7 @@ object HostDefaults {
             songId: Int,
             levelIndex: Int,
         ): AppExtensions.ExtRecord? = runCatching {
+            if (isAdvance(songId)) return@runCatching null // 超前曲不参与成绩查询
             AppDataBase.getInstance().recordDao().getRecordListBySongId(songId)
                 .firstOrNull { it.levelIndex == levelIndex }
                 ?.let {
@@ -196,22 +222,15 @@ object HostDefaults {
         }
 
         override suspend fun songsFrom(from: String): List<AppExtensions.ExtSong> = runCatching {
-            AppDataBase.getInstance().songDao().getSongsByFrom(from).map {
-                AppExtensions.ExtSong(
-                    id = it.id,
-                    title = it.title,
-                    artist = it.artist,
-                    isNew = it.isNew,
-                    type = it.type,
-                    genre = it.genre,
-                )
-            }
+            AppDataBase.getInstance().songDao().getSongsByFrom(from)
+                .filterNot { isAdvance(it.id) } // 超前曲（虚拟曲）不通过正常接口提供
+                .map(::toExtSong)
         }.getOrDefault(emptyList())
 
         override suspend fun songVersions(): List<String> = runCatching {
             val game = com.kira.kiba.core.model.GameType.MAIMAI
             AppDataBase.getInstance().songDao().getDistinctFrom()
-                .filter { it.isNotBlank() }
+                .filter { it.isNotBlank() && !isAdvanceVersion(it) }
                 .sortedWith { a, b ->
                     // 新版本在前（版本时间轴分值；未知版本沉底）
                     com.kira.kiba.core.model.SongVersionOrder.rank(game, b)
