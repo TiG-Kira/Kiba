@@ -38,7 +38,8 @@ jobs:
           # 已成功的依赖留在 GRADLE_USER_HOME，重试只补缺失部分，避免整包重下。
           for attempt in 1 2 3; do
             echo "::group::assembleDebug attempt $attempt"
-            if ./gradlew assembleDebug --no-daemon; then
+            # 与 release 同口径：覆盖 gradle.properties 的 -Xmx4096m，给 runner 留 headroom
+            if ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx2560m; then
               echo "::endgroup::"
               exit 0
             fi

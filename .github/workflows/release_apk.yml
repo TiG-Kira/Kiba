@@ -73,7 +73,10 @@ jobs:
           # 留在 GRADLE_USER_HOME 里，重试只补缺失的依赖，避免整包重下。
           for attempt in 1 2 3; do
             echo "::group::assembleRelease attempt $attempt"
-            if ./gradlew assembleRelease --no-daemon; then
+            # 覆盖 gradle.properties 的 -Xmx4096m：R8 阶段与 Gradle daemon 同进程，
+            # 4GB heap 在 GitHub runner（约 7GB 可用内存）上偶发 OOM 被 kill；降到 2560m
+            # 留足 headroom，本地实测该值可完整跑通 assembleRelease。
+            if ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx2560m; then
               echo "::endgroup::"
               break
             fi
