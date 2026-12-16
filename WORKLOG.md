@@ -852,7 +852,16 @@
   - 范围隔离：`songThemed` 来自 `LocalActive`，仅曲库主列表页为 true，切页自动回落原灰/白液滴。
 - 改动文件：`LiquidNavigationBar.kt`（19+/15-）+ `app/build.gradle.kts`。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `5597955`，tag `v4.3.10`。CI `49839009437` ✅、Release `49839061167` ✅（head_sha=`5597955`）—— Release `Kiba 4.3.10` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.9/vc235` → `4.3.10/vc236`。
+
+### 4.3.11 · 收窄态玻璃方跟随国服主题染色（vc237）
+- 背景：4.3.10 发版期间用户补充「柔光玻璃+ / 标准下，导航栏收窄态主题打开时没有染色」。
+- 根因：`CompactGlassCell`（收窄态单格玻璃方，柔光 / 标准 / 关高级材质共用）的 `material` 用原始 `GlassMaterials.puredThinGlass(isDark)`，从未按主题染色；而展开态 `GlassNavigationBar` 4.3.8 已染、液态 4.3.8 已染，唯独收窄态漏了。
+- 修复：`CompactGlassCell` 读 `SongTheme.LocalActive.current`（本 lambda 处于 pageBottomBar 的 provide 作用域内），`remember(isDark, songThemed)` 的 material 在主题激活时经 `tintedGlassMaterial(base, Tint)` 染色（换色不换质）；切页自动回落原材质。图标 tint 保持各自 tab 色不染白（沿用 4.3.10 口径）。
+- 改动文件：`KibaMainScreen.kt` + `app/build.gradle.kts`。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.10/vc236` → `4.3.11/vc237`。
 
 ---
 

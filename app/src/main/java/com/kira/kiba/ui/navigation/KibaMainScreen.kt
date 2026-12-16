@@ -1818,7 +1818,15 @@ fun KibaMainScreen() {
                       onClick: () -> Unit,
                   ) {
                       val isDark = isSystemInDarkTheme()
-                      val material = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
+                      // 4.3.11 曲库国服主题：收窄态单格玻璃方也跟随主题染色（换色不换质），
+                      // 与展开态 GlassNavigationBar / 液态底栏同口径。本 lambda 处于
+                      // pageBottomBar 的 LocalActive provide 作用域内，仅曲库主列表页为 true，
+                      // 切页自动回落原材质。图标 tint 保持各自 tab 色（不染白，用户要求）。
+                      val songThemed = SongTheme.LocalActive.current
+                      val material = remember(isDark, songThemed) {
+                          val base = GlassMaterials.puredThinGlass(isDark)
+                          if (songThemed) SongTheme.tintedGlassMaterial(base, SongTheme.Tint) else base
+                      }
                       val stroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
                       // v4.2.10：shape 必须 remember 固定身份。此前每次重组新建
                       // GlassShape(29.dp)，glassPanel 元素判等失败 → invalidateDrawCache
