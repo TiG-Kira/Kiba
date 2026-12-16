@@ -871,6 +871,7 @@
   1. `pillSurface` 撤销品红染色，恢复中性深色（静止 `Black/White 0.1f`、按住 `White 0.38f/0.14f`），不再盖品红 → 图标不再染紫；`remember` key 去掉 `songThemed`。
   2. 导出层 Row B（`layerBackdrop(tabsBackdrop)`）在彩色图标下层 `.then(if (songThemed) background(containerColor) else Modifier)` 铺容器同色粉底——液滴折射看到「粉底 + 原色图标」而非页面白；粉底 + `pillSurface` 中性深色 = 深粉选中态，图标浮在粉底上保持各自 tab 原色。非国服主题完全不铺，原样。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `9eec320`，tag `v4.3.12`。CI `49851322729` ✅、Release `49851356529` ✅（head_sha=`9eec320`）—— Release `Kiba 4.3.12` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.11/vc237` → `4.3.12/vc238`。
 
 ---
