@@ -747,6 +747,37 @@
 
 ---
 
+## 4.3.4 —— 段位查询页重设计 + 通过率预估工具 + 返回状态保持
+
+### 需求（用户原话）
+1. 「修复段位查询功能在进入歌曲详情页再返回后页面重置的问题。」
+2. 「段位查询新增工具，允许输入每个谱面的 Great/Good/Miss 数量判定此段位是否有概率通过。给予预估通过百分比和通过后可能剩余的血量值（未通过血量值则为 0），剩余血量越低，通过概率百分比越低。最低为 0%，对于真段位，如果无法通过，判断用户最终可能在第几首被强制结束游戏。」
+3. 「使用技能重新设计段位查询功能的 UI。」
+4. 补充口径：「段位模式没有歌曲的附加条件，只有链接段位歌单的总血量，按落雪口径扣血/恢复血量；maimai 机器上不是打完结算血量，而是实时扣血。真段位扣光即使歌曲未结束游戏也会被强制结束。除了血越低过关比例越低，还可以参考心理学相关综合给通关概率。」
+5. 补充口径：「maimai 的回血机制是下一首刚开始时回血，满血了不回血，不会溢出总血量。」
+6. 补充口径：「里皆传段位极其特殊，总共只有10血，且不回血。段位曲是极高难歌曲。一个 Miss 都不得出现，出现立刻失败。里皆传的心理曲线可能更特殊。」
+
+### 关键实现
+- **返回不重置**：新增 `ui/tools/CourseQueryStateCache.kt`（进程级缓存，仿 Best50/PlateQuery 模式），缓存 tab/selectedId/通过率输入/心理开关/所属游戏；导航层本就用 SaveableStateProvider 包裹，但页面用普通 remember 故返回组合时状态丢失——改从 object 读回 + 操作写回。切游戏时 reset。
+- **通过率计算**：新增 `core/model/CoursePassEstimator.kt`（纯逻辑）。血量主线数据驱动：扣血取 API `damage`（过滤 0 值项），**回血在「下一首开始时」**（第1首不回、满血不回、clamp 不溢出、最后一首后不回），任意时刻归零即失败（真段位指出第 N 首被强制结束）。通过百分比 = 血量占比(线性，血越低越低，最低0%) + 可解释心理项；未通过则百分比/剩余血量均 0。
+- **心理学模型（具名理论，标注为启发式娱乐估计，非心理测量）**：压力窒息(Choking, Baumeister)、损失厌恶(前景理论 Kahneman&Tversky)、表现一致性(运动心理学 consistency, 变异系数)、Yerkes–Dodson 倒 U；每项 ±1~6 百分点、带 theory 文案，UI 逐条展示，用户可关闭只看血量主线。
+- **里皆传（rank23）**：数据驱动识别「一次 Miss 扣血 ≥ 总血 且 recover=0」→ 零容错段位（实测 API：life=10/recover=0/miss=−10）。算法天然正确：1 个 Miss 即该曲中途归零失败，全程 0 Miss 才满血通过；专属心理项「零容错·表现焦虑」（Choking 的零失误变体，−3），UI 加醒目提示。未写死 rank 数字，落雪调整照样命中。
+- **UI 重设计**：用 ui-ux-pro-max 设计引擎产出 Data/Dashboard 风格（KPI 卡 + 高对比 + 状态胶囊），落地为项目既有 KibaPanel/KibaStatTile/KibaStatusPill 组件；胶囊大类 tab + 徽章卡片二级选择 + 血量 KPI 行 + 通过率工具卡（每曲判定数值输入 + 开关 + 结果面板 + 心理项逐条 + 免责声明）。
+
+### 改动文件
+- 新增：`core/model/CoursePassEstimator.kt`、`ui/tools/CourseQueryStateCache.kt`
+- 改：`ui/tools/CourseQueryScreen.kt`（重构，+324/−218）、`app/build.gradle.kts`（vc230/4.3.4）
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，2560m heap）。
+- Python 复刻算法验证：常规段位实时扣血/下首回血/clamp；里皆传 0 Miss 满血通过、1 Miss 立即失败、Great 逐次扣血不回血——均符合口径。
+- 里皆传真实 API 数据核对：life=10/recover=0/miss=−10（rank23），真皆传 life=50/recover=5/miss=−5（rank22）。
+
+- 发版：commit + tag `v4.3.4`，CI / Release 走 `release_apk.yml`。
+- 版本 `4.3.3/vc229` → `4.3.4/vc230`。
+
+---
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。
