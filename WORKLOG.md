@@ -828,7 +828,8 @@
   4. **状态栏白色**：`KibaMainScreen` 状态栏兜底 effect 新增 `songThemeStatusBar`（= LocalEnabled && Songs tab && 无子页）作为 key 与取值条件，激活时 `isAppearanceLightStatusBars=false`（白图标），其余页面保持主题默认色。
 - 改动文件：`SongTheme.kt`、`GlassTopAppBar.kt`、`LiquidNavigationBar.kt`、`KibaMainScreen.kt`（共 64 行）。
 - 验证：`compileDebugKotlin` ✅、JDK21 `assembleDebug` ✅。
-- 发版：commit + tag `v4.3.8`，CI / Release 走 `release_apk.yml`。
+- 发版：commit `31f9994`，tag `v4.3.8`。CI `49824154476` ✅、Release `49824180361` ✅（head_sha=`31f9994`） —— `app-release.apk`（70,419,725 bytes，纯逻辑改动无新资源，体积与 4.3.7 一致属正常）。
+  - 旁注：`8a9556f`（4.3.7 WORKLOG 文档提交）曾触发一次 CI `49820459353` 偶发 failure，与本轮代码无关；4.3.8 代码提交 CI/Release 均成功。
 - 版本 `4.3.7/vc233` → `4.3.8/vc234`。
 
 ---
