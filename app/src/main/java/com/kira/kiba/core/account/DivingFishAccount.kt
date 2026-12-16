@@ -783,6 +783,16 @@ object DivingFishAccount {
                 new = sorted.filter { isNewBySongId[it.songId] == true }.take(15),
             )
             if (result.nickname.isNotBlank()) SpUtil.saveLxnsName(result.nickname)
+            // 落雪段位：玩家端点直接给 course_rank（1-23，即统一 rank），单独拉一次；
+            // 失败只影响段位展示，不影响成绩（故 runCatching 吞掉）。
+            runCatching {
+                val player = com.kira.kiba.core.network.LxnsApi.getObject("/user/maimai/player")
+                val el = player.get("course_rank")
+                val rank = el?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+                if (rank > 0) {
+                    SpUtil.saveMaimaiCourseRank(ScoreSource.LXNS, rank)
+                }
+            }
             // 落雪通道同样记历史：曲线口径 = 官方 B50 Rating 的变化点（落雪自己的桶）
             RatingHistory.record(GameType.MAIMAI, ScoreSource.LXNS, best50Cache.rating.toDouble())
             _state.value = AccountState(
@@ -814,6 +824,15 @@ object DivingFishAccount {
         } else {
             val env = gson.fromJson(trimmed, RecordsEnvelope::class.java)
             recordsNickname = env?.nickname.orEmpty()
+            // 水鱼段位：additional_rating（0-22）转成落雪统一 rank 缓存，供账户卡展示。
+            // 字段缺失（0）时保留上次值，避免某次响应不带该字段就把段位清掉。
+            val ar = env?.additionalRating ?: 0
+            if (ar > 0) {
+                SpUtil.saveMaimaiCourseRank(
+                    com.kira.kiba.core.model.ScoreSource.WATER_FISH,
+                    com.kira.kiba.core.model.CourseRank.fromWaterfish(ar),
+                )
+            }
             env?.records?.map { it.toEntity() } ?: emptyList()
         }
     }

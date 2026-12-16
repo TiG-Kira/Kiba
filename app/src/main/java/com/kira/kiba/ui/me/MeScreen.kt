@@ -215,6 +215,10 @@ fun MeScreen(
                     val b30 = remember(chuniSyncState) { SpUtil.getChuniNonCurrentAvg() }
                     val b20 = remember(chuniSyncState) { SpUtil.getChuniCurrentAvg() }
                     val hasData = chuniRecordCount > 0
+                    // 中二用户段位（CLASS 体系，落雪 class_emblem → 文字），按当前源取
+                    val chuniCourseRank = remember(chuniSource, chuniSyncState) {
+                        SpUtil.getChuniCourseRank(chuniSource)
+                    }
                     RatingHeroCard(
                         eyebrow = "CHUNITHM RATING",
                         value = if (chuniRating > 0.0) chuniRatingText(chuniRating) else "—",
@@ -248,11 +252,16 @@ fun MeScreen(
                                 else -> ChuniRecordSync.refreshAsync()
                             }
                         },
+                        subBadge = chuniCourseRank.ifBlank { null },
                     )
                 } else {
                     // 舞萌 Best 50 = 旧曲 35 + 新曲 15，Rating 就是两段 ra 之和
                     val best = remember(account.bound, account.recordCount, account.rating) {
                         if (account.bound) DivingFishAccount.best50() else DivingFishAccount.Best50()
+                    }
+                    // 用户当前段位：按当前 maimai 数据源取对应 SP 缓存（水鱼/落雪各自口径）
+                    val courseRank = remember(maimaiSource, account.recordCount) {
+                        SpUtil.getMaimaiCourseRank(maimaiSource)
                     }
                     RatingHeroCard(
                         eyebrow = "DX RATING",
@@ -285,9 +294,22 @@ fun MeScreen(
                             }
                         },
                         // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
-                        // 204dp 宽对应 664×130 HD 素材在账户页的显示尺寸，窄屏由外层约束
+                        // 204dp 宽对应 664×130 HD 素材在账户页的显示尺寸，窄屏由外层约束。
+                        // 4.3.2：贴纸下方并列显示用户当前段位徽章（落雪同源素材），无段位则不显示。
                         tag = if (account.bound && account.rating > 0) {
-                            { DxRatingTag(rating = account.rating, width = 204.dp) }
+                            {
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    DxRatingTag(rating = account.rating, width = 204.dp)
+                                    if (courseRank > 0) {
+                                        Spacer(Modifier.height(6.dp))
+                                        com.kira.kiba.ui.common.CourseRankBadge(
+                                            rank = courseRank,
+                                            name = com.kira.kiba.core.model.CourseRank.name(courseRank),
+                                            width = 132.dp,
+                                        )
+                                    }
+                                }
+                            }
                         } else null,
                     )
                 }
@@ -684,6 +706,8 @@ private fun RatingHeroCard(
     onCta: () -> Unit,
     // 主视觉位：非空时顶替大数字的位置（舞萌 DX 用官方评分贴纸，中二不用）
     tag: (@Composable () -> Unit)? = null,
+    // 眉标行附加徽标（中二段位 CLASS 文字；不影响大数字 Rating 展示）
+    subBadge: String? = null,
 ) {
     val dimmed = value == "—"
     Box(
@@ -705,6 +729,10 @@ private fun RatingHeroCard(
                     letterSpacing = 1.2.sp,
                 )
                 Spacer(Modifier.weight(1f))
+                if (!subBadge.isNullOrBlank()) {
+                    KibaStatusPill(text = subBadge, color = accent2, filled = false)
+                    Spacer(Modifier.width(6.dp))
+                }
                 KibaStatusPill(text = "${sourceLabel}源", color = accent, filled = true)
             }
             Spacer(Modifier.height(8.dp))

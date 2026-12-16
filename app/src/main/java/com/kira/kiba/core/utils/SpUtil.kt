@@ -562,6 +562,60 @@ object SpUtil {
         userInfoPrefs.edit { putString(KEY_LXNS_NAME, name) }
     }
 
+    // ── 用户段位（舞萌）──
+    //
+    // 两个查分器分开存：水鱼给 additional_rating（0-22，需转成落雪统一 rank），
+    // 落雪给 course_rank（1-23，直接就是统一 rank）。UI 按当前 maimai 数据源取对应值。
+    // 0 = 初学者 / 无段位，不显示徽章。
+
+    private const val KEY_MAIMAI_COURSE_RANK_WF = "maimai_course_rank_waterfish"
+    private const val KEY_MAIMAI_COURSE_RANK_LXNS = "maimai_course_rank_lxns"
+
+    fun getMaimaiCourseRank(source: com.kira.kiba.core.model.ScoreSource): Int {
+        val key = if (source == com.kira.kiba.core.model.ScoreSource.LXNS) {
+            KEY_MAIMAI_COURSE_RANK_LXNS
+        } else {
+            KEY_MAIMAI_COURSE_RANK_WF
+        }
+        return userInfoPrefs.getInt(key, 0)
+    }
+
+    fun saveMaimaiCourseRank(source: com.kira.kiba.core.model.ScoreSource, rank: Int) {
+        val key = if (source == com.kira.kiba.core.model.ScoreSource.LXNS) {
+            KEY_MAIMAI_COURSE_RANK_LXNS
+        } else {
+            KEY_MAIMAI_COURSE_RANK_WF
+        }
+        userInfoPrefs.edit { putInt(key, rank) }
+    }
+
+    // 中二段位：CLASS 体系（文字，落雪 class_emblem → "CLASS Ⅳ · 2"），按源分桶
+    private const val KEY_CHUNI_COURSE_RANK_LXNS = "chuni_course_rank_lxns"
+    private const val KEY_CHUNI_COURSE_RANK_WF = "chuni_course_rank_waterfish"
+
+    fun getChuniCourseRank(source: com.kira.kiba.core.model.ScoreSource): String =
+        userInfoPrefs.getString(
+            if (source == com.kira.kiba.core.model.ScoreSource.LXNS) {
+                KEY_CHUNI_COURSE_RANK_LXNS
+            } else {
+                KEY_CHUNI_COURSE_RANK_WF
+            },
+            "",
+        ) ?: ""
+
+    fun saveChuniCourseRank(source: com.kira.kiba.core.model.ScoreSource, text: String) {
+        userInfoPrefs.edit {
+            putString(
+                if (source == com.kira.kiba.core.model.ScoreSource.LXNS) {
+                    KEY_CHUNI_COURSE_RANK_LXNS
+                } else {
+                    KEY_CHUNI_COURSE_RANK_WF
+                },
+                text,
+            )
+        }
+    }
+
     // ── 落雪 OAuth 令牌 ──
     //
     // access_token 只有 15 分钟，refresh_token 30 天且**每次刷新都换新**（旧的立即失效）。

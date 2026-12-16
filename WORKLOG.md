@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-16 16:40 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.3.0 / vc226**（Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并去重）；本轮 **4.3.1 / vc227**（修复曲库版本链路，读取 update.json 第 5 档 1216 曲库，舞萌DX 2027 分类与新曲恢复）
+> 最后更新：2026-12-16 18:05 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.3.1 / vc227**（曲库版本链路修复，舞萌DX 2027 恢复）；本轮 **4.3.2 / vc228**（舞萌+中二段位查询页 + 账户页用户段位展示，落雪 courses 数据源）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -698,6 +698,30 @@
 - 发版：commit `93f48f8`，tag `v4.3.1` 已推送。Release APK `49755672456` ✅ —— `app-release.apk`（69,331,399 bytes）。
 - **CI `49755653230` 首次 failure**：job 仅 29 秒即 exit 1、无编译错误注解；同一份代码/同一 secrets 的 Release 却完整成功。根因是 CI workflow 裸跑一次 `assembleDebug`，命中 GitHub runner 到 Maven Central / services.gradle.org 的偶发 504/读超时（Gradle 不重试下载）——release workflow 早有 3 次重试循环而 CI 没有。给 `ci.yml` 补上同款 3 次重试循环，commit `4436da8` 重新 push 触发 CI `49757254990` **completed/success** ✅ 确认修复。
 - 版本 `4.3.0/vc226` → `4.3.1/vc227`。
+
+---
+
+## 三·二十八、v4.3.2 —— 段位查询（舞萌+中二）+ 账户页用户段位
+
+**数据源**：落雪公开 API `{maimai,chunithm}/course/list`（无需鉴权）。分类 / 段位名 / 曲目 / 血量规则**全部实时拉取、数据驱动**，落雪版本更新自动生效，App 内不写死页面数据。段位徽章素材（仅舞萌）随包预置 `assets/course/rank_{1..23}.webp`（落雪同源，长期稳定）。
+
+**需求1 · 段位查询页**（工具箱入口，两游戏通用）：
+- 新增 `core/network/LxnsCourseApi.kt`：`fetch(chunithm)` 按游戏走 `{maimai,chunithm}/course/list`，两游戏 DTO 通用；damage 兼容舞萌（perfect/great/good/miss）与中二（justice_critical/justice/attack/miss）两套字段；pools（中二候选曲目组）/level_ranges 一并解析。
+- 新增 `ui/tools/CourseQueryScreen.kt`：两级选择（大类 tab 从 category 动态去重 + 细分段位徽章/文字）；展示血量/回复/伤害扣减；曲目列表点击进本地曲库详情。
+  - 舞萌：course song id 按 `type=dx → +10000` 对齐水鱼/DX Rating 本地 id（实测 88 首全命中，0 漏）；course_rank 徽章走本地素材。
+  - 中二：course song id 直接用落雪 id（对齐本地中二曲库）；无徽章（落雪中二页本身用文字）；随机段位按 pools 候选组展示。
+  - 真段位血量归零提示：数据驱动（分类下存在 course_rank 11-23 即显示），文案「`{分类}`：血量一旦归零，本轮游戏会被立刻结束。」——中二 CLASS 体系不显示。
+- 路由：新增 `KibaSubPage.CourseQuery`，`KibaMainScreen` 传 `chunithm=gameType==CHUNITHM` 与带 chuni 标志的歌曲点击回调（进 SongDetail / ChuniSongDetail）；`ToolboxScreen` 入口从舞萌限定改为两游戏通用。
+
+**需求2 · 账户页 DX Rating 卡显示用户段位**：
+- 新增 `core/model/CourseRank.kt`：统一 rank（落雪 course_rank 1-23：1-10 初段~十段、11 真传、12-21 真初段~真十段、22 真皆传、23 里皆传）；水鱼 `additional_rating`（0-22）经 `fromWaterfish` 转成统一 rank（真段位段 +1，跳过水鱼没有的「真传」档）。
+- 舞萌：水鱼在 `parseRecords` 从 `additional_rating` 转 rank 存 SP；落雪在 `refreshFromLxns` 从 `/user/maimai/player` 的 `course_rank` 存 SP。`MeScreen` 按当前 maimai 源读 SP，在 Rating 评分贴纸下方加段位徽章（`CourseRankBadge`，落雪同源素材）。
+- 中二：落雪在 `ChuniRecordSync.fetchFromLxns` 从 `/user/chunithm/player` 的 `class_emblem`（base/medal）拼「CLASS 罗马数字 · medal」文字存 SP；`MeScreen` 中二 Rating 卡眉标行加 `subBadge` 胶囊显示（不占大数字位）。
+- SP：`SpUtil` 增 `get/saveMaimaiCourseRank(source)`（按水鱼/落雪分桶）与 `get/saveChuniCourseRank(source)`；0/空 = 初学者/无段位，不显示。
+
+**验证**：舞萌 course 30 条 88 首段位曲 100% 命中本地曲库；中二 course 40 条（96 固定曲 + 20 候选曲、7 个 CLASS 分类）；素材 23 张齐全；`compileDebugKotlin` BUILD SUCCESSFUL（JDK21）；无密钥明文。
+- 待真机实测：段位查询两游戏切换/歌曲跳转、真段位提示、账户页两源段位显示。
+- 版本 `4.3.1/vc227` → `4.3.2/vc228`。
 
 ---
 

@@ -138,6 +138,7 @@ import com.kira.kiba.ui.songdetail.ChartPreviewPlayer
 import com.kira.kiba.ui.songdetail.ChartPreviewScreen
 import com.kira.kiba.ui.tools.DxConverterScreen
 import com.kira.kiba.ui.tools.FriendQueryScreen
+import com.kira.kiba.ui.tools.CourseQueryScreen
 import com.kira.kiba.ui.tools.HotChartsScreen
 import com.kira.kiba.ui.tools.MachineUpdateScreen
 import com.kira.kiba.ui.tools.QrImportScreen
@@ -407,6 +408,11 @@ sealed interface KibaSubPage {
     /** 查朋友（落雪开发者 API，按好友码查他人公开数据）。 */
     data object FriendQuery : KibaSubPage {
         override val title: String = "查朋友"
+    }
+
+    /** 段位查询（落雪 courses：段位/真段位/随机，含曲目与血量规则）。 */
+    data object CourseQuery : KibaSubPage {
+        override val title: String = "段位查询"
     }
 
     /** Agent 模型配置（LLM）。 */
@@ -1192,6 +1198,7 @@ fun KibaMainScreen() {
                 onOpenHotCharts = { pushPage(KibaSubPage.HotCharts) },
                 onOpenVersionMap = { pushPage(KibaSubPage.VersionMap) },
                 onOpenFriendQuery = { pushPage(KibaSubPage.FriendQuery) },
+                onOpenCourseQuery = { pushPage(KibaSubPage.CourseQuery) },
                 onOpenGatewayAccount = { pushPage(KibaSubPage.GatewayAccount) },
                 onOpenMachineLogin = { WeChatJump.openOfficialAccount(context) },
             )
@@ -1203,6 +1210,16 @@ fun KibaMainScreen() {
             )
             is KibaSubPage.FriendQuery -> FriendQueryScreen(
                 scrollBehavior = scrollBehavior,
+                onOpenSong = { songId, chuni ->
+                    pushPage(
+                        if (chuni) KibaSubPage.ChuniSongDetail(songId)
+                        else KibaSubPage.SongDetail(songId)
+                    )
+                },
+            )
+            is KibaSubPage.CourseQuery -> CourseQueryScreen(
+                scrollBehavior = scrollBehavior,
+                chunithm = gameType == GameType.CHUNITHM,
                 onOpenSong = { songId, chuni ->
                     pushPage(
                         if (chuni) KibaSubPage.ChuniSongDetail(songId)

@@ -46,6 +46,7 @@ fun ToolboxScreen(
     onOpenHotCharts: () -> Unit,
     onOpenVersionMap: () -> Unit,
     onOpenFriendQuery: () -> Unit,
+    onOpenCourseQuery: () -> Unit,
     onOpenGatewayAccount: () -> Unit,
     onOpenMachineLogin: () -> Unit,
 ) {
@@ -137,6 +138,16 @@ fun ToolboxScreen(
                             onClick = onOpenDxConverter,
                         )
                     }
+                    ArrowPreference(
+                        title = "段位查询",
+                        summary = if (isChunithm) {
+                            "CLASS 各段位的认定曲目与血量规则（落雪）"
+                        } else {
+                            "段位 / 真段位 / 随机段位的曲目与血量规则（落雪）"
+                        },
+                        startAction = { PrefIcon(MiuixIcons.ContactsBook, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
+                        onClick = onOpenCourseQuery,
+                    )
                     ArrowPreference(
                         title = "查朋友",
                         summary = "输入好友码查看对方公开的落雪数据（玩家信息 / Best / 全量成绩统计）",

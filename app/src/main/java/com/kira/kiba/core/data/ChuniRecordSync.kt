@@ -196,6 +196,21 @@ object ChuniRecordSync {
     /** 落雪源：全量成绩 + 官方分池，见 [ChuniLxnsSync]。 */
     private suspend fun fetchFromLxns(): Parsed {
         val result = ChuniLxnsSync.fetch()
+        // 中二段位：落雪玩家端点的 class_emblem（base 1-6 → CLASS Ⅰ~∞，medal 子级）。
+        // 单独拉一次，runCatching 吞掉失败——段位展示失败不影响成绩同步。
+        runCatching {
+            val player = com.kira.kiba.core.network.LxnsApi.getObject("/user/chunithm/player")
+            val emblem = player.get("class_emblem")?.takeIf { it.isJsonObject }?.asJsonObject
+            val base = emblem?.get("base")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+            val medal = emblem?.get("medal")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+            if (base > 0) {
+                val roman = listOf("", "Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "∞").let { rs ->
+                    rs.getOrNull(base) ?: base.toString()
+                }
+                val text = "CLASS $roman" + if (medal > 0) " · $medal" else ""
+                SpUtil.saveChuniCourseRank(com.kira.kiba.core.model.ScoreSource.LXNS, text)
+            }
+        }
         return Parsed(
             rating = 0.0,
             serverRating = result.serverRating,
