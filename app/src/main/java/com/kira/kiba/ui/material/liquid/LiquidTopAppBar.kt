@@ -355,7 +355,13 @@ fun LiquidTopBarSkin(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .graphicsLayer { alpha = glassAlpha() }
+                .graphicsLayer {
+                    // 4.3.7 曲库国服主题：展开态也保持渐隐。glassAlpha() 展开时为 0，
+                    // 原逻辑会隐藏整层渐隐；主题色激活时恒定显示，色值=fadeColor（已跟随
+                    // 主题色）。此 Box 高度受 glassHeight 限制（仅状态栏+折叠高度），
+                    // 纯色蒙版 drawBehind 不挡大标题。折叠态与其他页面行为完全不变。
+                    alpha = if (songThemed) 1f else glassAlpha()
+                }
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(

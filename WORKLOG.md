@@ -807,8 +807,17 @@
 - 修复：给 `GlassTopAppBar`（两个重载都加）新增 `bandTintColor: Color? = null`，在 progressiveBlur 分支用它替换 surface 作为三处底色，并转发到主重载；`topFadeColor` 同步覆盖。液态分支的 GlassTopAppBar 也传 `bandTintColor`（band 本体仍交给 `LiquidTopBarSkin`）。曲库主题激活时传 `SongTheme.Tint`（品红 #FC38A7），其余页面传 null，行为完全不变。**换色不换质**：模糊/纹理/渐进蒙版保留。
 - 改动文件：`GlassTopAppBar.kt`、`TopBar.kt`（共 24 行）。
 - 验证：`compileDebugKotlin`（JDK21）BUILD SUCCESSFUL。
-- 发版：commit + tag `v4.3.6`，CI / Release 走 `release_apk.yml`。
+- 发版：commit `e67bc99`，tag `v4.3.6`。CI `49816172280` ✅、Release `49816211382` ✅ —— `app-release.apk`（70,403,341 bytes）。
 - 版本 `4.3.5/vc231` → `4.3.6/vc232`。
+
+### 4.3.7 · 曲库主题顶栏展开态渐隐（vc233）
+- 背景：用户补充「打开国服主题时，顶栏展开态也保持渐隐效果，渐隐效果颜色追随顶栏主题色」。
+- 根因：顶栏上缘渐隐层（柔光 `GlassTopAppBar` 的 topFade / 液态 `LiquidTopBarSkin` 的 fade）alpha 绑定 `materialProgress` / `glassAlpha()`，展开态为 0 → 整层隐藏；4.3.6 虽已让色值跟随主题色，但展开态根本不显示。
+- 修复：国服主题激活时（`bandTintColor != null` / `songThemed`）渐隐层 alpha 恒为 1，展开态也显示；渐隐 stops 不变、色值继续跟随主题色。纯色蒙版 drawBehind，白字大标题画在其上不受影响；液态该层高度受 glassHeight 限制（仅状态栏+折叠高度），不挡标题。折叠态与其他页面（非曲库主题）行为完全不变。
+- 改动文件：`GlassTopAppBar.kt`、`LiquidTopAppBar.kt`（各 1 处 alpha 逻辑）。
+- 验证：`compileDebugKotlin`（JDK21）BUILD SUCCESSFUL。
+- 发版：commit + tag `v4.3.7`，CI / Release 走 `release_apk.yml`。
+- 版本 `4.3.6/vc232` → `4.3.7/vc233`。
 
 ---
 

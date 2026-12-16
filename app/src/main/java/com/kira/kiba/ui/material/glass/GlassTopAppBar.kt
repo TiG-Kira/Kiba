@@ -747,7 +747,11 @@ fun GlassTopAppBar(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        this.alpha = materialProgress.value.coerceIn(0f, 1f)
+                        // 4.3.7 曲库国服主题：展开态也保持渐隐。materialProgress 展开时为 0，
+                        // 原逻辑会隐藏整层渐隐；主题色激活时恒定显示，色值=topFadeColor（已跟随
+                        // 主题色）。此层为纯色渐变蒙版且 drawBehind，白字大标题画在其上不受影响。
+                        // 折叠态与其他页面（bandTintColor=null）行为完全不变。
+                        this.alpha = if (bandTintColor != null) 1f else materialProgress.value.coerceIn(0f, 1f)
                     }
                     .drawBehind {
                         drawRect(
