@@ -66,6 +66,12 @@ object DeviceGrade {
     /** 达标分数线：达到此分才允许开启真·高级材质。 */
     const val PASS_SCORE = 55
 
+    /**
+     * 曲库页国服动态背景门槛（4.3.5）：逐帧 Canvas 绘制 6 层 + 20 张素材缩放旋转，
+     * 开销高于玻璃材质，要求设备评分 ≥75 分（与完整档 HIGH 同门槛）才可用。
+     */
+    const val DYNAMIC_BG_SCORE = 75
+
     const val W_RAM = 30
     const val W_CORES = 20
     const val W_FREQ = 15

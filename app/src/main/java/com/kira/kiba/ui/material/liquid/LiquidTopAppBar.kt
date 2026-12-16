@@ -229,6 +229,8 @@ fun LiquidTopBarSkin(
      * 半透明玻璃停在标题后面反而糊）。
      */
     fullRangeProgress: Boolean = false,
+    /** 4.3.5 曲库国服主题：玻璃底版与上缘渐隐改用品红，折射 / lens / 高光质感保留。 */
+    songThemed: Boolean = false,
 ) {
     val collapse: () -> Float = remember(scrollBehavior) {
         if (scrollBehavior == null) {
@@ -239,8 +241,12 @@ fun LiquidTopBarSkin(
     }
 
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val glassColor = remember(isDark) {
-        if (isDark) Color(0xFF121212).copy(alpha = 0.55f) else Color(0xFFFAFAFA).copy(alpha = 0.62f)
+    val glassColor = remember(isDark, songThemed) {
+        when {
+            songThemed -> com.kira.kiba.ui.material.SongTheme.Tint.copy(alpha = 0.62f)
+            isDark -> Color(0xFF121212).copy(alpha = 0.55f)
+            else -> Color(0xFFFAFAFA).copy(alpha = 0.62f)
+        }
     }
     // 底角跟设备屏幕圆角同源（并夹上限，避免大 R 角机型把底边画成胶囊）；顶角在形状里是 0，
     // 顶部残留的弧形轮廓靠整体上溢推出屏幕。多铺「圆角 + 余量」是为了吃掉 lens/blur 按
@@ -286,8 +292,13 @@ fun LiquidTopBarSkin(
     val glassHeight = collapsedHeight +
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    // 上缘渐隐蒙版色 = 主题页面底色（与柔光玻璃+ 顶栏上缘蒙版、底部 BottomBarEdgeMask 同源）
-    val fadeColor = MiuixTheme.colorScheme.surface
+    // 上缘渐隐蒙版色 = 主题页面底色（曲库国服主题时改品红，与柔光玻璃+ 顶栏上缘蒙版、
+    // 底部 BottomBarEdgeMask 同源同色）。
+    val fadeColor = if (songThemed) {
+        com.kira.kiba.ui.material.SongTheme.Tint
+    } else {
+        MiuixTheme.colorScheme.surface
+    }
 
     Box(
         modifier = modifier
@@ -388,8 +399,14 @@ fun LiquidIconButton(
 ) {
     val backdrop = LocalLiquidBackdrop.current
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val surface = remember(isDark) {
-        if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.42f)
+    // 4.3.5 曲库国服主题：按钮底版改品红，保留 vibrancy / blur / lens 折射质感。
+    val songThemed = com.kira.kiba.ui.material.SongTheme.LocalActive.current
+    val surface = remember(isDark, songThemed) {
+        when {
+            songThemed -> com.kira.kiba.ui.material.SongTheme.Tint.copy(alpha = 0.62f)
+            isDark -> Color.White.copy(alpha = 0.12f)
+            else -> Color.White.copy(alpha = 0.42f)
+        }
     }
     val shape: () -> Shape = remember { { Capsule() } }
     val effects: BackdropEffectScope.() -> Unit = remember {

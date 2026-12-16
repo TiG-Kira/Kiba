@@ -999,6 +999,16 @@ object SpUtil {
     private const val KEY_MATERIAL_FAMILY = "advanced_material_family"
     private const val KEY_DEVICE_SCORE = "advanced_material_device_score"
 
+    /** 曲库页使用当前国服主题（动态背景 + 顶栏/底栏主题色着色；需设备评分 ≥75 分）。 */
+    private const val KEY_SONG_THEME_BG = "song_page_use_theme_bg"
+
+    fun isSongThemeBgEnabled(): Boolean =
+        userInfoPrefs.getBoolean(KEY_SONG_THEME_BG, false)
+
+    fun setSongThemeBgEnabled(enabled: Boolean) {
+        userInfoPrefs.edit { putBoolean(KEY_SONG_THEME_BG, enabled) }
+    }
+
     /** 真·高级材质开关（只有在设备评分达标时才允许用户打开）。 */
     fun isAdvancedMaterialEnabled(): Boolean =
         userInfoPrefs.getBoolean(KEY_ADVANCED_MATERIAL, false)

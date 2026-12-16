@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.kira.kiba.core.model.GameType
 import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
+import com.kira.kiba.ui.material.SongTheme
 import com.kira.kiba.ui.material.LocalTopBarActionMaterial
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
@@ -63,6 +65,13 @@ import com.kira.kiba.ui.icon.*
 import com.kira.kiba.ui.icon.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kira.kiba.ui.theme.KibaMotion
+
+/**
+ * 曲库国服主题激活时，顶栏图标 / 文字统一用的染色（白）。
+ * null = 未激活，各图标回落自己的 onSurface 默认色。
+ * 由 [KibaTopBar] 在读 [SongTheme.LocalActive] 后 provide 给 actions 与 GameSwitch。
+ */
+internal val LocalSongIconTint = staticCompositionLocalOf<Color?> { null }
 
 /**
  * 当前顶栏本身是否要用液态玻璃实现。
@@ -130,6 +139,24 @@ fun KibaTopBar(
 ) {
     // 顶栏本体材质（标题栏和对话框区域）：决定骨架是否走液态皮肤。
     val liquidBar = useLiquidBar()
+    // 4.3.5 曲库国服主题：标题/副标题改白字、band 底版改主题色渐变，图标染色下发到按钮。
+    // 仅曲库主列表页 localActive=true（MainScreen 按 tab 计算），其余页面恒 false。
+    val songThemed = SongTheme.LocalActive.current
+    val songTitleColor = if (songThemed) Color.White else MiuixTheme.colorScheme.onSurface
+    val songSubtitleColor =
+        if (songThemed) Color.White.copy(alpha = 0.82f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val songBandBrush = if (songThemed) {
+        Brush.verticalGradient(
+            0.00f to SongTheme.Tint,
+            0.45f to SongTheme.Tint,
+            0.58f to SongTheme.Tint.copy(alpha = 0.82f),
+            0.72f to SongTheme.Tint.copy(alpha = 0.58f),
+            0.86f to SongTheme.Tint.copy(alpha = 0.34f),
+            1.00f to SongTheme.Tint.copy(alpha = 0f),
+        )
+    } else {
+        GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface)
+    }
     // 按钮材质（标题栏按钮区域）：独立于顶栏本体——松绑「按钮被标题栏绑死」。
     // 需要在两条骨架分支之外单独算出，混搭下「顶栏柔光 + 按钮液态」才不会漏。
     val liquidButtonMaterial =
@@ -154,11 +181,13 @@ fun KibaTopBar(
         // 液态皮肤（折叠时整块玻璃包住状态栏与标题栏、底部 28dp 圆角）+ 液态圆钮。
         // 骨架的 backdrop 传 null：miuix 自己的玻璃与按钮材质不渲染，band 笔刷透明化，
         // 内容之下只剩液态皮肤；KibaActionButton 经 LocalInLiquidTopBar 渲染为液态圆钮。
+        CompositionLocalProvider(LocalSongIconTint provides if (songThemed) Color.White else null) {
         Box(modifier.fillMaxWidth()) {
             LiquidTopBarSkin(
                 backdrop = LocalLiquidBackdrop.current,
                 scrollBehavior = scrollBehavior,
                 modifier = Modifier.matchParentSize(),
+                songThemed = songThemed,
             )
             CompositionLocalProvider(LocalInLiquidTopBar provides liquidButtons) {
                 GlassTopAppBar(
@@ -166,6 +195,9 @@ fun KibaTopBar(
                     largeTitle = largeTitle,
                     subtitle = subtitle,
                     smallSubtitle = collapsedSubtitle,
+                    titleColor = songTitleColor,
+                    largeTitleColor = songTitleColor,
+                    subtitleColor = songSubtitleColor,
                     // 混搭「顶栏液态 + 按钮柔光」：按钮走柔光玻璃（需 glass backdrop 取景），
                     // 否则实底白按钮。band 靠透明 bandBrush + LiquidTopBarSkin 遮住，不渲染。
                     // 按钮液态时保持 null——液态圆钮采样 LocalLiquidBackdrop，不依赖此链。
@@ -181,6 +213,7 @@ fun KibaTopBar(
                 )
             }
         }
+        }
     } else {
         // 柔光骨架下按钮仍按「标题栏按钮」区域材质分派：混搭「顶栏柔光 + 按钮液态」时
         // liquidButtons 仍可为 true → KibaActionButton 渲染液态圆钮（采样 LocalLiquidBackdrop，
@@ -189,16 +222,21 @@ fun KibaTopBar(
         // 标准 miuix 皮肤（混搭「标题栏和对话框」选 STANDARD）：顶栏 band 退化为纯渐隐
         // （关渐进模糊 + 高斯模糊），与标准状态栏观感匹配；按钮仍走 LocalInLiquidTopBar
         // 按「标题栏按钮」区域材质渲染柔光 / 液态——顶栏本体与按钮材质严格解耦。
+        CompositionLocalProvider(LocalSongIconTint provides if (songThemed) Color.White else null) {
         CompositionLocalProvider(LocalInLiquidTopBar provides liquidButtons) {
             GlassTopAppBar(
                 title = title,
                 largeTitle = largeTitle,
                 subtitle = subtitle,
                 smallSubtitle = collapsedSubtitle,
+                titleColor = songTitleColor,
+                largeTitleColor = songTitleColor,
+                subtitleColor = songSubtitleColor,
                 modifier = modifier,
                 backdrop = LocalGlassTopAppBarBackdrop.current,
                 progressiveBlur = true,
                 bandBlurEnabled = !standardTopBarSkin(),
+                bandBrush = songBandBrush,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
@@ -206,6 +244,7 @@ fun KibaTopBar(
                 actions = actions,
                 minExpansionPx = minExpansionPx,
             )
+        }
         }
     }
 }
@@ -229,7 +268,17 @@ fun KibaActionButton(
     if (LocalInLiquidTopBar.current) {
         LiquidIconButton(onClick = onClick, modifier = modifier, content = content)
     } else {
-        GlassIconButton(onClick = onClick, modifier = modifier) { content() }
+        val songTint = LocalSongIconTint.current
+        if (songTint != null) {
+            // 曲库国服主题：玻璃按钮底版改品红半透明，取景模糊 / 描边 / 投影材质照旧
+            GlassIconButton(
+                onClick = onClick,
+                modifier = modifier,
+                fill = SongTheme.Tint.copy(alpha = 0.62f),
+            ) { content() }
+        } else {
+            GlassIconButton(onClick = onClick, modifier = modifier) { content() }
+        }
     }
 }
 
@@ -258,11 +307,12 @@ fun KibaBackAction(
 /** 顶栏搜索按钮（glass 系）。 */
 @Composable
 fun KibaSearchAction(onClick: () -> Unit) {
+    val songTint = LocalSongIconTint.current
     KibaActionButton(onClick = onClick) {
         Icon(
             MiuixIcons.Search,
             contentDescription = "搜索",
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = songTint ?: MiuixTheme.colorScheme.onSurface,
         )
     }
 }
@@ -282,11 +332,12 @@ fun KibaRefreshAction(onClick: () -> Unit) {
 /** 顶栏排序 / 归类按钮（glass 系，曲目页用；舞萌与中二节奏都能排序）。 */
 @Composable
 fun KibaSortAction(onClick: () -> Unit) {
+    val songTint = LocalSongIconTint.current
     KibaActionButton(onClick = onClick) {
         Icon(
             MiuixIcons.Sort,
             contentDescription = "排序与归类",
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = songTint ?: MiuixTheme.colorScheme.onSurface,
         )
     }
 }
@@ -401,9 +452,15 @@ fun KibaGameSwitch(
     val liquidEffects: BackdropEffectScope.() -> Unit = remember { { liquidPillEffects() } }
     val liquidHighlight = remember { { LiquidBarHighlight } }
     val liquidShadow = remember { { LiquidBarShadow } }
+    // 4.3.5 曲库国服主题：文字转白、底版 / 滑块换品红（保留玻璃 / 液态折射质感）。
+    val songThemed = LocalSongIconTint.current != null
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val liquidFill = remember(isDark) {
-        if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFFAFAFA).copy(alpha = 0.55f)
+    val liquidFill = remember(isDark, songThemed) {
+        when {
+            songThemed -> SongTheme.Tint.copy(alpha = 0.55f)
+            isDark -> Color.White.copy(alpha = 0.10f)
+            else -> Color(0xFFFAFAFA).copy(alpha = 0.55f)
+        }
     }
     val onDrawLiquid: DrawScope.() -> Unit = remember(liquidFill) { { drawRect(liquidFill) } }
     val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
@@ -439,7 +496,11 @@ fun KibaGameSwitch(
                     // 内容，background 在其之前绘制、不被裁剪——不传 shape 会画成直角矩形。
                     // 液态/柔光档由 drawBackdrop / glass 自身 shape 裁剪，不受此顺序影响。
                     GameSwitchSurface.STANDARD -> Modifier.background(
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                        color = if (songThemed) {
+                            SongTheme.TintDeep.copy(alpha = 0.45f)
+                        } else {
+                            MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                        },
                         shape = RoundedCornerShape(barHeight / 2),
                     )
                 },
@@ -453,7 +514,10 @@ fun KibaGameSwitch(
                 .width(segmentWidth)
                 .height(barHeight - inset * 2)
                 .clip(RoundedCornerShape((barHeight - inset * 2) / 2))
-                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                .background(
+                    if (songThemed) SongTheme.Tint.copy(alpha = 0.78f)
+                    else MiuixTheme.colorScheme.primary.copy(alpha = 0.18f),
+                ),
         )
         Row(modifier = Modifier.matchParentSize()) {
             options.forEachIndexed { index, (type, label) ->
@@ -482,7 +546,9 @@ fun KibaGameSwitch(
                         text = label,
                         fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isSelected) {
+                        color = if (songThemed) {
+                            Color.White.copy(alpha = if (isSelected) 1f else 0.8f)
+                        } else if (isSelected) {
                             MiuixTheme.colorScheme.primary
                         } else {
                             MiuixTheme.colorScheme.onSurfaceVariantSummary

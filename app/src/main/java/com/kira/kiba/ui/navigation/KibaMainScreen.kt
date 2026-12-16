@@ -100,6 +100,7 @@ import com.kira.kiba.core.share.ShareService
 import com.kira.kiba.core.state.KibaState
 import com.kira.kiba.core.model.GameType
 import com.kira.kiba.core.utils.SpUtil
+import com.kira.kiba.ui.material.SongTheme
 import com.kira.kiba.core.utils.WeChatJump
 import com.kira.kiba.ui.agent.AgentMemoryScreen
 import com.kira.kiba.ui.agent.AgentScreen
@@ -1415,6 +1416,11 @@ fun KibaMainScreen() {
         { topPage, sb, sabState, switchInteractive, glassBackdrop, hideTopBarForSearch ->
               val sub = topPage as? KibaSubPage
               val topTab = topPage as? KibaTab
+              // 4.3.5 曲库国服主题仅曲库主列表页生效：顶栏着色读这个 Local。
+              CompositionLocalProvider(
+                  SongTheme.LocalActive provides
+                      (topTab == KibaTab.Songs && sub == null && SongTheme.LocalEnabled.current),
+              ) {
               CompositionLocalProvider(
                   // 顶栏取景层：真·高级材质开启时提供；关于页不再豁免（顶栏同步应用主题）。
                   // 音乐播放页**无条件**提供——播放列表面板打开时顶栏 band 强制柔光玻璃+
@@ -1678,6 +1684,7 @@ fun KibaMainScreen() {
                       )
                   }
               }
+              }
         }
 
     // ── 底栏统一渲染入口（主 Scaffold 与预测性返回预览层共用）──
@@ -1702,7 +1709,13 @@ fun KibaMainScreen() {
         progressive: Boolean,
         modifier: Modifier = Modifier,
     ) {
-        val fadeColor = MiuixTheme.colorScheme.surface
+        // 4.3.5 曲库国服主题：下侧渐隐改品红（与顶栏 band / 液态上缘蒙版同源），
+        // 渐进模糊材质照旧叠加。
+        val fadeColor = if (SongTheme.LocalActive.current) {
+            SongTheme.Tint
+        } else {
+            MiuixTheme.colorScheme.surface
+        }
         val blurActive = progressive && backdrop != null && isRuntimeShaderSupported()
         val blurColors = if (blurActive) {
             BlurDefaults.blurColors(
@@ -1742,6 +1755,11 @@ fun KibaMainScreen() {
     }
 
     val pageBottomBar: @Composable (KibaTab, KibaSubPage?) -> Unit = { tab, sub ->
+              // 4.3.5：底栏渐隐着色仅曲库主列表页生效。
+              CompositionLocalProvider(
+                  SongTheme.LocalActive provides
+                      (tab == KibaTab.Songs && sub == null && SongTheme.LocalEnabled.current),
+              ) {
               if (sub == null) {
                   val playerState = rememberPlayerBarSnapshot()
                   // 底栏导航项与切页回调：两套材质共用同一份数据，只换渲染控件
@@ -2435,6 +2453,7 @@ fun KibaMainScreen() {
                           }
                       }
                   }
+              }
               }
     }
 

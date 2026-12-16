@@ -110,6 +110,9 @@ fun SettingsScreen(
     // 评分在启动时评测并落盘，这里只做展示与手动重评
     var advancedOn by remember { mutableStateOf(SpUtil.isAdvancedMaterialEnabled()) }
     var materialFamily by remember { mutableStateOf(SpUtil.getMaterialFamily()) }
+    // 曲库页国服主题（动态背景 + 顶栏/底栏着色）：门槛 75 分，独立于真·高级材质总开关。
+    var songThemeBgOn by remember { mutableStateOf(SpUtil.isSongThemeBgEnabled()) }
+    val bgPasses = remember { SpUtil.getDeviceScore() >= DeviceGrade.DYNAMIC_BG_SCORE }
     var advanceChartsOn by remember { mutableStateOf(SpUtil.isShowAdvanceCharts()) }
     var advanceChartsMsg by remember { mutableStateOf<String?>(null) }
     // 评分本身在独立页面（DeviceScoreScreen）里重新评测，这里只需要「是否达标」这一个布尔：
@@ -267,6 +270,25 @@ fun SettingsScreen(
                         },
                         enabled = passes,
                         startAction = { PrefIcon(MiuixIcons.Layers, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
+                    )
+                    // 4.3.5：曲库页国服主题（动态背景 + 顶栏/底栏主题色）。与真·高级材质解耦，
+                    // 标准 miuix 皮肤下也能用；但动态背景开销高，门槛 75 分。
+                    SwitchPreference(
+                        checked = songThemeBgOn,
+                        onCheckedChange = {
+                            songThemeBgOn = it
+                            SpUtil.setSongThemeBgEnabled(it)
+                            // CompositionLocal 与背景组合都依赖该值，重启最干净
+                            context.restartMainActivity()
+                        },
+                        title = "曲库页使用当前国服主题",
+                        summary = when {
+                            !bgPasses -> "设备评分低于 ${DeviceGrade.DYNAMIC_BG_SCORE}，不可用"
+                            songThemeBgOn -> "已开启 · 曲库动态背景 + 主题色顶栏"
+                            else -> "已关闭 · 曲库页保持原样"
+                        },
+                        enabled = bgPasses,
+                        startAction = { PrefIcon(MiuixIcons.Image, com.kira.kiba.ui.common.KibaIconTint.PINK) },
                     )
                     // 风格选择：三档（柔光玻璃+ / 液态玻璃 / 混搭），实现差异很大
                     //（液态是胶囊 + 透镜着色器，柔光是取景柔化，混搭按区域各选一种），

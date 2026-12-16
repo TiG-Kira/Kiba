@@ -107,6 +107,10 @@ class MainActivity : ComponentActivity(), NavigationEventDispatcherOwner {
                 LocalTopBarActionMaterial provides zoneTopBarAction,
                 LocalNavBarMaterial provides zoneNavBar,
                 LocalDeviceTier provides grade.tier,
+                // 4.3.5 曲库国服主题开关：与真·高级材质解耦，但动态背景门槛 75 分。
+                com.kira.kiba.ui.material.SongTheme.LocalEnabled provides
+                    (SpUtil.isSongThemeBgEnabled() &&
+                        grade.total >= com.kira.kiba.core.utils.DeviceGrade.DYNAMIC_BG_SCORE),
             ) {
                 KibaTheme {
                     KibaMainScreen()

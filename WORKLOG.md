@@ -778,6 +778,29 @@
 
 ---
 
+## 4.3.5 —— 曲库页国服动态背景 + 主题色着色
+
+- 需求：把 MaimaiData 新版本曲目列表的动态背景动画移植到曲库页；设置页「材质」组加开关「曲库页使用当前国服主题」，打开后按皮肤分派着色（标准 miuix：收缩态 band + 下侧渐隐跟随主题色、顶栏白字、按钮底版主题色；液态/柔光+：顶栏/底栏渐变底版 + 按钮底版跟随主题色、顶栏白字）。**只有曲库主列表页生效，其他页面保持原样；变色保留材质质感**。动画门槛设备评分 ≥75 分；更新设备评分口径（新增动画门槛展示）。
+- 上游参考：拉取 `PaperPig/MaimaiData`（tarball 落临时目录），动画源码 `widgets/MaimaiDxBackgroundView.kt`（6 层 Canvas）+ `res/drawable-nodpi/bg_*.png`（20 张）。
+- 定案：主题色固定取左上装饰品红 `#FC38A7`（用户选）；「更新评分口径」按权重不变、仅新增门槛项展示 + 固化常量执行（选项目标描述明确「权重口径不变，仅补充展示」，不动全局评分算法）。
+- 实现：
+  - 素材：20 张 `bg_*.png` → `app/src/main/res/drawable-nodpi/`。
+  - `ui/songs/MaimaiDynamicBackground.kt`（新）：Compose Canvas 完整复刻 6 层——径向渐变底 / 500s 旋转图案 / 7 漂浮元素 riseAndFade / 中心黄光晕+100s 缓动逆转彩环+110s 逆转白环 / 8 个 3D 环绕物组转 70s+自转 / 四角装饰；`rememberMaimaiBgTime` 逐帧 State 只在 draw 阶段读，不触发重组；素材用 BitmapFactory+asImageBitmap 解码一次常驻；`running=false` 停钟。缩放/旋转走 `drawImage(dstOffset,dstSize)` + canvas translate/rotate/scale；cubic-bezier 用 Newton 迭代近似。
+  - `ui/material/SongTheme.kt`（新）：Tint=#FC38A7 / TintDeep；`LocalActive`（当前是否曲库主页，顶栏/底栏/按钮读）、`LocalEnabled`（开关+评分，MainActivity provide + SongsScreen 铺背景读）。
+  - `SpUtil`：开关 `song_page_use_theme_bg` + is/setSongThemeBgEnabled。
+  - `DeviceGrade`：新增 `DYNAMIC_BG_SCORE=75`；`DeviceScoreScreen` 新增「曲库动态背景 ≥75分」功能行 + 口径说明补一句。
+  - `SettingsScreen`：材质组加开关（enabled=评分≥75，独立于真高级材质），改动走 Activity 重启。
+  - `MainActivity`：provide `LocalEnabled = 开关 && 评分≥75`。
+  - `KibaMainScreen`：`pageTopBar`/`pageBottomBar` 按 `KibaTab.Songs && sub==null` provide `LocalActive`；`BottomBarEdgeMask` fadeColor 激活时用品红。
+  - `TopBar.kt`：`KibaTopBar` 激活时 titleColor/subtitleColor 白、bandBrush 品红渐变；`LocalSongIconTint` 下发到 Sort/Search 图标；`KibaGameSwitch` 文字白、底版/滑块品红；`KibaActionButton` 玻璃按钮 fill 品红（保留取景/描边/投影）。
+  - `LiquidTopBarSkin` 加 `songThemed`：glassColor/fadeColor 品红（保留折射/lens/高光）；`LiquidIconButton` 读 LocalActive，底版品红（保留 vibrancy/blur/lens）。
+  - `SongsScreen`：最外层 Box 铺 `MaimaiDynamicBackground`（开关开时），Scaffold `containerColor=Transparent`。
+  - 「换色不换质」：所有分支只替换颜色参数，玻璃/液态的模糊、折射、色散、高光、渐进模糊全部保留。
+- 编译：`compileDebugKotlin` BUILD SUCCESSFUL（修 staticCompositionLocalOf import、imageResource→BitmapFactory+asImageBitmap、drawImage dstSize、rotate pivot→translate/rotate/translate）。
+- 版本 `4.3.4/vc230` → `4.3.5/vc231`。
+
+---
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。

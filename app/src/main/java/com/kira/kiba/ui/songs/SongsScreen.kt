@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import com.kira.kiba.ui.common.KibaButton
 import com.kira.kiba.ui.material.LocalAdvancedMaterialEnabled
+import com.kira.kiba.ui.material.SongTheme
 import com.kira.kiba.ui.material.LocalTopBarDialogMaterial
 import com.kira.kiba.ui.material.MaterialFamily
 import com.kira.kiba.ui.material.standardTopBarSkin
@@ -458,9 +459,15 @@ fun SongsScreen(
     val songsEffectiveExtra = 16.dp + (songsBottomExtra - 16.dp) * (1f - barCollapsed)
 
     Box(Modifier.fillMaxSize()) {
+        // 4.3.5 曲库国服主题：开关开 + 评分达标时铺 MaimaiData 同款动态背景。
+        // 铺在 Scaffold 之下（z 序在前），列表卡片 / 顶栏 / 底栏照常叠在其上。
+        if (SongTheme.LocalEnabled.current) {
+            MaimaiDynamicBackground(Modifier.matchParentSize())
+        }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = Color.Transparent,
     ) { padding ->
         // miuix 下拉刷新：包裹可滚动列表，接管 nestedScroll 并协调顶栏折叠。
         // isRefreshing 用刷新会话信号（见上），刷新文案走中文四态；

@@ -177,6 +177,19 @@ fun DeviceScoreScreen(
                             },
                         )
                         Spacer(Modifier.height(10.dp))
+                        // 曲库页国服动态背景（4.3.5）：6 层逐帧 Canvas，开销高于玻璃材质，
+                        // 门槛与完整档一致（≥75 分）。达标且用户在设置页打开开关后才生效。
+                        FeatureGateRow(
+                            title = "曲库动态背景",
+                            threshold = "≥ ${DeviceGrade.DYNAMIC_BG_SCORE} 分",
+                            enabled = score.total >= DeviceGrade.DYNAMIC_BG_SCORE,
+                            detail = if (score.total >= DeviceGrade.DYNAMIC_BG_SCORE) {
+                                "已解锁：曲库页可开启国服动态背景 + 主题色顶栏 / 底栏（需设置页打开开关）"
+                            } else {
+                                "未解锁：动态背景逐帧绘制 6 层 + 素材缩放，低分设备会掉帧，曲库页保持静态"
+                            },
+                        )
+                        Spacer(Modifier.height(10.dp))
                         // 高级页面转场：评分 > 40 分（严格大于）才启用卡片展开 / 播放页上拉
                         FeatureGateRow(
                             title = "高级页面转场",
@@ -209,6 +222,7 @@ fun DeviceScoreScreen(
                     text = "评分口径：内存 ${DeviceGrade.W_RAM} 分、CPU 核数 ${DeviceGrade.W_CORES} 分、" +
                         "主频 ${DeviceGrade.W_FREQ} 分、刷新率 ${DeviceGrade.W_REFRESH} 分、" +
                         "GL ES ${DeviceGrade.W_GLES} 分、系统版本 ${DeviceGrade.W_SDK} 分，合计 100 分。" +
+                        "曲库动态背景与完整材质档同为 ≥${DeviceGrade.DYNAMIC_BG_SCORE} 分。" +
                         "只读取系统静态信息，不做跑分，几毫秒即可完成。",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
