@@ -465,29 +465,21 @@ fun LiquidNavigationBar(
     }
     // 内容淡出 lambda 稳定桥接：draw 相位读 .value，动画期不重组
     val latestContentAlpha = rememberUpdatedState(contentAlpha)
-    val pillSurface: DrawScope.() -> Unit = remember(isLightTheme, songThemed, dragAnimation) {
+    val pillSurface: DrawScope.() -> Unit = remember(isLightTheme, dragAnimation) {
         {
             val progress = dragAnimation.pressProgress
             // 静止 = 提示泡；按住/飞行 = 玻璃气泡（透镜正对图标时也有清晰液滴）
+            // 4.3.12 曲库国服主题：液滴/选中态**不主动染色**——底栏 containerColor 已是
+            // 品红（玻璃底栏本身的粉色），选中态靠这层中性深色（静止 Black 0.1f）叠在
+            // 粉底上，自然组合出更浓的深粉选中态；液滴不再盖品红，选中图标（各自
+            // tabAccentColor）就不会被染成偏粉 / 偏紫。透镜折射 / 高光 / 色散一律不变。
             val fade = latestContentAlpha.value()
-            // 4.3.10 曲库国服主题：选中液滴的**表面色**染成品红（换色不换质）——
-            // 深品红=静止选中提示、稍亮品红=按住玻璃泡；底栏容器已是 Tint 0.34，
-            // 液滴用更深/更亮的同色系形成选中对比。透镜折射 / 高光 / 色散一律不变，
-            // 选中图标文字保持各自 tabAccentColor（不染白，用户明确要求）。
             drawRect(
-                when {
-                    songThemed -> com.kira.kiba.ui.material.SongTheme.TintDeep.copy(0.5f)
-                    isLightTheme -> Color.Black.copy(0.1f)
-                    else -> Color.White.copy(0.1f)
-                },
+                if (isLightTheme) Color.Black.copy(0.1f) else Color.White.copy(0.1f),
                 alpha = (1f - progress) * fade,
             )
             drawRect(
-                when {
-                    songThemed -> com.kira.kiba.ui.material.SongTheme.Tint.copy(0.42f)
-                    isLightTheme -> Color.White.copy(0.38f)
-                    else -> Color.White.copy(0.14f)
-                },
+                if (isLightTheme) Color.White.copy(0.38f) else Color.White.copy(0.14f),
                 alpha = progress * fade,
             )
         }
@@ -716,6 +708,11 @@ fun LiquidNavigationBar(
                         Modifier
                     },
                 )
+                // 4.3.12 曲库国服主题：把**容器粉底**录进 tabsBackdrop（绘制在彩色图标下层）。
+                // 液滴折射 tabsBackdrop 时看到「粉底 + 原色图标」而非穿透到页面白（白透）；
+                // 图标在粉底之上保持各自 tab 原色，pillSurface 只叠中性深色，不染图标。
+                // 粉底与容器同色 containerColor，叠加口径一致；非国服主题完全不铺，原样。
+                .then(if (songThemed) Modifier.background(containerColor) else Modifier)
                 .then(interactiveHighlight.modifier)
                 .height(height - 8f.dp)
                 .fillMaxWidth()

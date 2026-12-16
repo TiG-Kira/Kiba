@@ -861,7 +861,17 @@
 - 修复：`CompactGlassCell` 读 `SongTheme.LocalActive.current`（本 lambda 处于 pageBottomBar 的 provide 作用域内），`remember(isDark, songThemed)` 的 material 在主题激活时经 `tintedGlassMaterial(base, Tint)` 染色（换色不换质）；切页自动回落原材质。图标 tint 保持各自 tab 色不染白（沿用 4.3.10 口径）。
 - 改动文件：`KibaMainScreen.kt` + `app/build.gradle.kts`。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `bbecd54`，tag `v4.3.11`。CI `49841237075` ✅、Release `49841259560` ✅（head_sha=`bbecd54`）—— Release `Kiba 4.3.11` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.10/vc236` → `4.3.11/vc237`。
+
+### 4.3.12 · 液态选中态改「容器粉底衬色」不白透、图标不染色（vc238）
+- 背景：4.3.10 直接把选中液滴表面染品红（`TintDeep/Tint`），选中图标被盖成品红偏紫。用户给出新方案——液滴/选中态不主动染色，让底栏容器粉 + 选中态自身深色叠加出主题色，且图标不被染；并追加硬约束：选中态必须显示导航栏容器颜色，不能穿透成白色透明。
+- 根因：`LiquidNavigationBar` 液滴折射 `combinedBackdrop = 页面内容 + tabsBackdrop`，而容器粉底（`containerColor`）只画在容器自身 `barSurface`，没进液滴 backdrop → 液滴位置折射到页面内容（曲库浅色区）而白透。
+- 修复（`LiquidNavigationBar.kt`）：
+  1. `pillSurface` 撤销品红染色，恢复中性深色（静止 `Black/White 0.1f`、按住 `White 0.38f/0.14f`），不再盖品红 → 图标不再染紫；`remember` key 去掉 `songThemed`。
+  2. 导出层 Row B（`layerBackdrop(tabsBackdrop)`）在彩色图标下层 `.then(if (songThemed) background(containerColor) else Modifier)` 铺容器同色粉底——液滴折射看到「粉底 + 原色图标」而非页面白；粉底 + `pillSurface` 中性深色 = 深粉选中态，图标浮在粉底上保持各自 tab 原色。非国服主题完全不铺，原样。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.11/vc237` → `4.3.12/vc238`。
 
 ---
 
