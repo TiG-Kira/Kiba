@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 曲库数据同步（复刻 MaimaiData 上游更新逻辑）：
  *
- * 1. 拉取 update.json 拿 dataVersion4 / dataUrl4（dx2026 数据集）；
+ * 1. 拉取 update.json 拿最高档 dataVersionN / dataUrlN（当前第 5 档 = 舞萌DX 2027）；
  * 2. 与本地数据版本比对（[isNewerVersion]），有新版本才提示 / 下载；
  * 3. 下载 songdata.json → 解析入库（[SongWithChartRepository.updateDatabase]）→ 写回数据版本；
  * 4. Room LiveData 自动推送，曲目页列表无需手动刷新即更新。
@@ -79,6 +79,25 @@ object SongDataSync {
     private val gson = Gson()
 
     /**
+     * 取当前可用的**最高**曲库版本档位（新 → 旧：5 → 4 → 3 → 2）。
+     *
+     * 上游 update.json 会随版本迭代不断往后追加 `data_version_N` / `data_url_N`
+     * （2026-12-16 新增第 5 档 = 舞萌DX 2027，含 2027 新曲）。修复前只读到第 4 档，
+     * 导致曲库永远停在 20261111、2027 分类与新曲都出不来。这里统一从最高档往下取，
+     * 后续上游再加档位只需在此追加一行 + [AppUpdateModel] 加字段即可。
+     *
+     * @return Pair(版本号, 下载地址)，两者同档配对；无任何档位返回 null。
+     */
+    private fun latestData(update: AppUpdateModel): Pair<String, String>? =
+        sequenceOf(
+            update.dataVersion5 to update.dataUrl5,
+            update.dataVersion4 to update.dataUrl4,
+            update.dataVersion3 to update.dataUrl3,
+            update.dataVersion2 to update.dataUrl2,
+        ).firstOrNull { (v, u) -> !v.isNullOrBlank() && !u.isNullOrBlank() }
+            ?.let { (v, u) -> v!! to u!! }
+
+    /**
      * 版本比较：上游版本形如日期串 "20261001"。
      * 两侧都能按数值解析时按数值比（避免 "1.9.0" < "1.10.0" 的字典序错误），否则退化为字典序。
      */
@@ -112,7 +131,7 @@ object SongDataSync {
             syncSnapshotIfEnabled(context)
             return
         }
-        val remote = update.dataVersion4 ?: update.dataVersion3 ?: update.dataVersion2
+        val remote = latestData(update)?.first
         if (remote.isNullOrBlank()) {
             _state.value = SyncState.Failed("更新信息缺少数据版本")
             syncSnapshotIfEnabled(context)
@@ -176,12 +195,12 @@ object SongDataSync {
             _state.value = SyncState.Failed("无法获取更新信息（网络异常），请稍后重试")
             return false
         }
-        val version = update.dataVersion4 ?: update.dataVersion3 ?: update.dataVersion2
-        val url = update.dataUrl4 ?: update.dataUrl3 ?: update.dataUrl2
-        if (version.isNullOrBlank() || url.isNullOrBlank()) {
+        val latest = latestData(update)
+        if (latest == null) {
             _state.value = SyncState.Failed("更新信息缺少数据地址")
             return false
         }
+        val (version, url) = latest
         val ok = download(context, url)
         if (!ok) return false // 失败状态已写入
         val imported = importToDatabase(context)

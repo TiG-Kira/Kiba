@@ -59,7 +59,21 @@ data class AppUpdateModel(
      * dx2026 json url
      */
     @SerializedName("data_url_4")
-    var dataUrl4: String? = null
+    var dataUrl4: String? = null,
+
+    /**
+     * dx2027 json data version string（舞萌DX 2027，含 2027 新曲）。
+     * 上游 update.json 持续往后追加版本档位，应用必须跟进读取最高档，
+     * 否则曲库永远停在旧版本（历史 4.3.0 只到 dataVersion4，漏掉了 1216 这一档）。
+     */
+    @SerializedName("data_version_5")
+    var dataVersion5: String? = null,
+
+    /**
+     * dx2027 json url
+     */
+    @SerializedName("data_url_5")
+    var dataUrl5: String? = null
 
 
 )

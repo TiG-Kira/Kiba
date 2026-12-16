@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-16 15:57 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.31 / vc225**（AP/AP+ 单曲 Rating +1）；本轮 **4.3.0 / vc226**（Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并去重）
+> 最后更新：2026-12-16 16:40 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.3.0 / vc226**（Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并去重）；本轮 **4.3.1 / vc227**（修复曲库版本链路，读取 update.json 第 5 档 1216 曲库，舞萌DX 2027 分类与新曲恢复）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -676,6 +676,26 @@
   Release `Kiba 4.3.0` 已产出 `app-release.apk`（69,331,399 bytes）。工作区干净，main 与 origin/main 同步（`bddb21e`）。
 - 待真机实测：公告一个月后消失 / 换版本再触发；三源别名在详情页显示且无重复；落雪更新联动曲库刷新；详情页来源文案。
 - 版本 `4.2.31/vc225` → `4.3.0/vc226`。
+
+---
+
+## 三·二十七、v4.3.1 —— 修复曲库版本链路：读取 update.json 第 5 档（舞萌DX 2027，1216 曲库）
+
+**背景**：4.3.0 用户反馈「分类里没有舞萌DX 2027、也没有新增歌曲」。落雪开发者公告称 2027 曲可用 `?version=26000` 提前获取；核查后发现落雪 song/list 默认已含 22 首 2027 曲（带不带参数 MD5 一致），水鱼 update.json 也早已上线第 5 档 `data_version_5=20261216`（含 21 首 2027 曲，实测能下载到 1440 首）。**真正断点在应用侧版本读取链路**，与网络/数据源无关。
+
+**根因**：
+- `AppUpdateModel` 只定义到 `dataVersion4/dataUrl4` —— Gson 解析 update.json 时**整个丢弃第 5 档**；
+- `SongDataSync.checkForUpdate` / `forceSync` 都硬取 `dataVersion4 ?: ...`，remote 永远 = 20261111 → 判定「无更新」→ 曲库始终停在旧版，无 2027 曲。
+- 门控 `VersionReleaseGate` 的 2027 运营日正是当天（2026-12-16）、`SongVersionOrder` 已含 2027、门控逻辑本已放开 —— 不是原因。
+
+**修复**：
+- `AppUpdateModel` 新增 `@SerializedName("data_version_5"/"data_url_5")` 两个字段。
+- `SongDataSync` 新增 `latestData(update)` 统一按 5→4→3→2 取**最高档**版本号与地址（同档配对），`checkForUpdate`/`forceSync` 全部改走它；头注释同步更新。后续上游再加档位只需加一行 + 模型加字段。
+- 落雪 `?version=26000` 无需改请求（实测默认已最新）；别名三源/门控/排序均无需改动。
+
+**验证**：1216 曲库 1440 首含 21 首 2027、SongData 必填字段齐全；`compileDebugKotlin` BUILD SUCCESSFUL（JDK21）。
+
+- 版本 `4.3.0/vc226` → `4.3.1/vc227`。
 
 ---
 
