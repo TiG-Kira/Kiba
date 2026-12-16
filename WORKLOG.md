@@ -773,7 +773,7 @@
 - Python 复刻算法验证：常规段位实时扣血/下首回血/clamp；里皆传 0 Miss 满血通过、1 Miss 立即失败、Great 逐次扣血不回血——均符合口径。
 - 里皆传真实 API 数据核对：life=10/recover=0/miss=−10（rank23），真皆传 life=50/recover=5/miss=−5（rank22）。
 
-- 发版：commit + tag `v4.3.4`，CI / Release 走 `release_apk.yml`。
+- 发版：commit `c646036`，tag `v4.3.4`。CI `49793126916` ✅、Release `49793181414` ✅ —— `app-release.apk`（69,611,915 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.3/vc229` → `4.3.4/vc230`。
 
 ---
