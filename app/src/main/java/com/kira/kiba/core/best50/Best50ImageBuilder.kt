@@ -111,6 +111,12 @@ object Best50ImageBuilder {
     }
 
     /**
+     * 单曲 ra（新口径）：机台口径 computeRa + AP/AP+ 的 +1 分。
+     * 与 DivingFishAccount.Best50 / 详情页口径一致——B50 图内每首曲的 ra 也要带 bonus。
+     */
+    private fun tileRa(r: RecordEntity): Int = computeRa(r.ds, r.achievements, true) + r.apRatingBonus
+
+    /**
      * 生成 Best 50 图片（PNG 字节）。
      *
      * @param old 旧曲 Best 35（按 ra 降序）
@@ -144,11 +150,10 @@ object Best50ImageBuilder {
             val ratingForHeader = if (rating > 0) {
                 rating
             } else {
-                old.sumOf { computeRa(it.ds, it.achievements, true) } +
-                    new.sumOf { computeRa(it.ds, it.achievements, true) }
+                old.sumOf { tileRa(it) } + new.sumOf { tileRa(it) }
             }
-            val totalSd = old.take(35).sumOf { computeRa(it.ds, it.achievements, true) }
-            val totalDx = new.take(15).sumOf { computeRa(it.ds, it.achievements, true) }
+            val totalSd = old.take(35).sumOf { tileRa(it) }
+            val totalDx = new.take(15).sumOf { tileRa(it) }
             runCatching {
                 drawHeader(context, canvas, nickname, ratingForHeader, totalSd, totalDx, avatar, plateAsset)
             }
@@ -189,7 +194,7 @@ object Best50ImageBuilder {
             if (ratingImg != null && old.isNotEmpty() && new.isNotEmpty()) {
                 val c = Canvas(ratingImg)
                 val andrea = font(context, "Andrea.otf")
-                val b50ra = { r: RecordEntity -> computeRa(r.ds, r.achievements, true) }
+                val b50ra = { r: RecordEntity -> tileRa(r) }
                 val ink = rgb(240, 246, 255)
                 drawText(c, "${b50ra(old.first())}", 146f, 25f, 68f, ink, andrea)
                 drawText(c, "${b50ra(old.last())}", 424f, 25f, 68f, ink, andrea)
@@ -406,7 +411,7 @@ object Best50ImageBuilder {
         val percent = if (fullScore > 0) (r.dxScore * 100 / fullScore) else 0
         drawTextBase(c, "$percent%", 84f, base, 13f, dim, font(context, "Exo.ttf"))
         drawTextBase(
-            c, "${computeRa(r.ds, r.achievements, true)}", 124f, base, 21f,
+            c, "${tileRa(r)}", 124f, base, 21f,
             cyan, font(context, "ExoM.ttf"),
         )
         // 小字说明：光三个数字看不出哪个是定数、哪个是 DX 率、哪个是单曲 ra。

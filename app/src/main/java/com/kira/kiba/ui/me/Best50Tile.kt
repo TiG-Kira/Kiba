@@ -178,7 +178,7 @@ fun Best50Tile(
     val context = LocalContext.current
     val diffColor = tileDifficultyColor(record.levelIndex)
     val dxStar = dxStarLevel(record.dxScore, fullScore)
-    val ra = Best50ImageBuilder.computeRa(record.ds, record.achievements, true)
+    val ra = Best50ImageBuilder.computeRa(record.ds, record.achievements, true) + record.apRatingBonus
     val percent = if (fullScore > 0) record.dxScore * 100 / fullScore else 0
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(TILE_H)) {

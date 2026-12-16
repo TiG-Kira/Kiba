@@ -636,6 +636,11 @@ private fun RatingTableCard(chart: ChartEntity) {
                 style = KibaType.caption,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
+            Text(
+                text = "注：实际成绩达 AP / AP+ 时，单曲 Rating 在此档位基础上再 +1 分。",
+                style = KibaType.caption,
+                color = MiuixTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -707,12 +712,12 @@ private fun RecordCard(chart: ChartEntity, record: RecordEntity) {
             KibaStatRow {
                 KibaStatTile(
                     label = "单曲 Rating",
-                    value = "${SongRating.songRating(chart.ds, record.achievements)}",
+                    value = "${SongRating.songRating(chart.ds, record.achievements) + record.apRatingBonus}",
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 KibaStatTile(
                     label = "本曲 ra",
-                    value = "${record.ra}",
+                    value = "${record.ra + record.apRatingBonus}",
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     accent = diffColor,
                 )

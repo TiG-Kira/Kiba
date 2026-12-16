@@ -584,6 +584,34 @@
   底版自带圆角，不依赖外层 clip 顺序；液态 / 柔光分支不动（避免扰动取景 / 玻璃顺序）。
 - **验证**：`compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，4 executed）。
   版本号 `4.2.29/vc223` → `4.2.30/vc224`。warning 均为既有代码，与本次改动无关。
+- **发版**：用户确认后发版：commit `74fb1eb`，tag `v4.2.30` 已推送。
+  CI：main CI `49609222510` ✅ / Release APK `49609243643` ✅（分支 v4.2.30）。
+  Release `Kiba 4.2.30` 已产出 `app-release.apk`（69,288,583 bytes）。工作区干净，
+  本地 main 与 origin/main 同步（`74fb1eb`）。
+- **待真机实测**：关闭高级材质时切换指示器底版圆角恢复；三档材质下底版观感无回退。
+
+### 三·二十七：新增 Rating 口径——AP / AP+ 单曲 +1 分（v4.2.31/vc225）
+
+- **需求**：获得 AP 及以上的成绩，在其单曲 Rating 上再 +1 分。用户确认两条口径：
+  ① 判定按**全连标记 fc = ap / app**（用 RecordEntity 现有口径，非达成率 100.5%）；
+  ② 作用域为**每首 AP 曲的单曲 Rating +1，B50 总分随 AP 曲数量相应累加**（非总分只加一次）。
+  用户追加：**单曲 Rating 档位表也要注明**这条口径。
+- **核心**：`RecordEntity` 加计算属性 `apRatingBonus`（fc=ap/app → 1，否则 0），
+  内联判定避免 db.entity → core.stats 循环依赖；计算属性不参与 Room / Parcelize。
+- **应用点**（全部基于成绩记录，叠加 apRatingBonus）：
+  - `DivingFishAccount.Best50.oldRa/newRa/rating` —— 联动「我」页大数字、B35/B15 分栏、
+    名牌卡、Agent 非本地分支（rating 参数传入 B50 图也自动带上）。
+  - `Best50ImageBuilder`：新增 `tileRa()`（computeRa + bonus），替换分栏合计 totalSd/totalDx、
+    底部四大数字 b50ra、每首卡片 ra 绘制；表头合计因 rating>0 直接走传入值已含 bonus。
+  - `Best50Tile` 卡片 ra；`ScoreQueryScreen` 列表 / 网格 RA 显示。
+  - `SongDetailScreen`（本曲 Rating + 单曲 Rating）、`ChartDetailScreen`（单曲 Rating tile + 本曲 ra tile）。
+  - `KibaAgent` 本地缓存 B50 分支的合计与逐首 ra。
+- **档位表注明**（表本身是理论值，数值不变）：`RatingCalcScreen` 系数表、`ChartDetailScreen`
+  的 RatingTableCard 各加一行「实际成绩达 AP / AP+ 时，单曲 Rating 在此档位基础上再 +1 分」。
+- **有意不改**：理论计算器 / 档位表数值、Agent 推分阈值逻辑（内部计算口径）、插件 `ExtRecord`
+  原始数据契约（对外透传）、遗留无调用的 `CreateBest50`、B50 选曲排序（仍按原始 ra，官方口径）。
+- **验证**：`compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，2 executed）。
+  现有 ra 单测直接测 `computeRa` 纯函数（未改），不受影响。版本号 `4.2.30/vc224` → `4.2.31/vc225`。
 - 待用户确认后发版。
 
 ---

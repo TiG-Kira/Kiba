@@ -758,7 +758,7 @@ private fun RecordListCard(
                     ) {
                         InfoPill("%.4f%%".format(record.achievements))
                         // 水鱼对未定数新曲（level 带「?」）返回 ra = 0，显示为「-」更优雅
-                        InfoPill(if (record.ra > 0) "RA ${record.ra}" else "RA -")
+                        InfoPill(if (record.ra > 0) "RA ${record.ra + record.apRatingBonus}" else "RA -")
                         InfoPill(difficultyLabel(difficultyOf(record.levelIndex)) + " ${record.level}")
                         // FC/FS 状态贴图（与 B50 / 网格角标同一套官方贴图资源）
                         if (record.fc.isNotBlank() && record.fc != "none") {
@@ -855,7 +855,7 @@ private fun GridCoverCell(
                     iconDisplay == "fc" -> ComboBadge(fc = record.fc, height = 20.dp)
                     iconDisplay == "fs" -> SyncBadge(fs = record.fs, height = 20.dp)
                     iconDisplay == "ra" -> Text(
-                        text = if (record.ra > 0) "${record.ra}" else "-",
+                        text = if (record.ra > 0) "${record.ra + record.apRatingBonus}" else "-",
                         style = MiuixTheme.textStyles.footnote1,
                         color = Color.White,
                     )

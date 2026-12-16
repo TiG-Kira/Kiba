@@ -158,6 +158,11 @@ fun RatingCalcScreen(scrollBehavior: ScrollBehavior) {
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
+                        Text(
+                            text = "注：实际成绩达 AP / AP+ 时，单曲 Rating 在此档位基础上再 +1 分。",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
                         Spacer(Modifier.height(10.dp))
                         TierTableHeader()
                         Spacer(Modifier.height(4.dp))

@@ -597,7 +597,7 @@ private fun ChartCard(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "本曲 Rating ${r.ra}",
+                            text = "本曲 Rating ${r.ra + r.apRatingBonus}",
                             style = MiuixTheme.textStyles.subtitle,
                             color = MiuixTheme.colorScheme.primary,
                         )
@@ -613,7 +613,7 @@ private fun ChartCard(
                     VGap(4.dp)
                     Text(
                         text = "DX ${r.dxScore} / ${chart.notesTotal * 3}" +
-                            "　单曲 Rating ${SongRating.songRating(chart.ds, r.achievements)}",
+                            "　单曲 Rating ${SongRating.songRating(chart.ds, r.achievements) + r.apRatingBonus}",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )

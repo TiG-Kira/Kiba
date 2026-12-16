@@ -71,6 +71,14 @@ data class RecordEntity(
     @ColumnInfo(name = "type")
     val type: String
 ) : Parcelable {
+    /**
+     * 新口径 Rating 加分：AP / AP+ 成绩的单曲 Rating 额外 +1 分。
+     * 与 core.stats 的 isAp 口径一致（fc = ap / app），内联在此避免跨模块依赖。
+     * 这是计算属性，不参与 Room 映射 / Parcelize 序列化。
+     */
+    val apRatingBonus: Int
+        get() = if (fc == "ap" || fc == "app") 1 else 0
+
     fun getFcIcon() = when (fc) {
         "fc" -> R.drawable.mmd_player_rtsong_fc
         "fcp" -> R.drawable.mmd_player_rtsong_fcp

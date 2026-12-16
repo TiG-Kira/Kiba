@@ -700,12 +700,12 @@ class KibaAgent(private val context: Context) {
                     "本地还没有成绩数据。\n请先在「我」页面登录查分器账户，登录后我会自动拉取你的 Best 50。"
                 )
             }
-            val total = local.sumOf { it.ra }
+            val total = local.sumOf { it.ra + it.apRatingBonus }
             return AgentReply(
                 "Best 50（本地缓存，合计 ra = $total）：\n" +
                     local.take(10).joinToString("\n") { r ->
                         "· ${r.title} [${difficultyLabel(r.levelIndex)} ${r.level}] " +
-                            "%.4f%%".format(r.achievements) + "  ra ${r.ra}"
+                            "%.4f%%".format(r.achievements) + "  ra ${r.ra + r.apRatingBonus}"
                     },
                 records = local,
             )

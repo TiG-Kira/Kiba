@@ -107,8 +107,9 @@ object DivingFishAccount {
         val old: List<RecordEntity> = emptyList(),
         val new: List<RecordEntity> = emptyList(),
     ) {
-        val oldRa: Int get() = old.sumOf { it.ra }
-        val newRa: Int get() = new.sumOf { it.ra }
+        // 新口径：AP / AP+ 单曲额外 +1 分（排序仍用原始 ra，按官方 B50 选曲口径）
+        val oldRa: Int get() = old.sumOf { it.ra + it.apRatingBonus }
+        val newRa: Int get() = new.sumOf { it.ra + it.apRatingBonus }
         val rating: Int get() = oldRa + newRa
         val all: List<RecordEntity> get() = new + old
     }
