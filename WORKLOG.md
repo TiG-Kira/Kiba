@@ -840,6 +840,7 @@
   3. **概览行**：`ListSummaryRow` 用 `onSurfaceVariantSummary`（近黑），品红动态背景下看不清。国服主题（`LocalEnabled`，内容区无 LocalActive 但本组件只在曲库列表出现）时改 `Color.White`，trailing 保留 0.75 alpha 层次。
 - 改动文件：`TopBar.kt`、`LiquidNavigationBar.kt`、`SongsScreen.kt`、`app/build.gradle.kts`（共 28 行）。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `bd5faa7`，tag `v4.3.9`。CI `49834643269` ✅、Release `49834676271` ✅（head_sha=`bd5faa7`）—— Release `Kiba 4.3.9` 已产出 `app-release.apk`（70,419,725 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.8/vc234` → `4.3.9/vc235`。
 
 ---
