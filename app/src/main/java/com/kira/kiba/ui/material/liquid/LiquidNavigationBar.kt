@@ -169,14 +169,6 @@ fun LiquidNavigationBar(
         isLightTheme -> Color(0xFFFAFAFA).copy(0.3f)
         else -> Color(0xFF121212).copy(0.3f)
     }
-    // 4.3.9 曲库国服主题：选中态 tag 也跟随主题——底版本体已染品红，选中图标 / 文字
-    // 改纯白（与顶栏白字同口径），否则仍是 tabAccentColor（曲库蓝）在品红底上突兀。
-    // 这里对每个 tab 统一覆盖：Row A 可见层 + Row B 导出层共用，保证玻璃折射取色一致。
-    fun themedSelectedColor(index: Int): Color = if (songThemed) {
-        Color.White
-    } else {
-        selectedColors?.getOrNull(index) ?: accentColor
-    }
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val density = LocalDensity.current
     // 切页触感：抬手提交时给一下短促的 clock tick，和视觉上的液滴吸附对齐。
@@ -473,17 +465,29 @@ fun LiquidNavigationBar(
     }
     // 内容淡出 lambda 稳定桥接：draw 相位读 .value，动画期不重组
     val latestContentAlpha = rememberUpdatedState(contentAlpha)
-    val pillSurface: DrawScope.() -> Unit = remember(isLightTheme, dragAnimation) {
+    val pillSurface: DrawScope.() -> Unit = remember(isLightTheme, songThemed, dragAnimation) {
         {
             val progress = dragAnimation.pressProgress
-            // 静止 = 灰色提示；按住/飞行 = 白玻璃气泡（透镜正对图标时也有清晰液滴）
+            // 静止 = 提示泡；按住/飞行 = 玻璃气泡（透镜正对图标时也有清晰液滴）
             val fade = latestContentAlpha.value()
+            // 4.3.10 曲库国服主题：选中液滴的**表面色**染成品红（换色不换质）——
+            // 深品红=静止选中提示、稍亮品红=按住玻璃泡；底栏容器已是 Tint 0.34，
+            // 液滴用更深/更亮的同色系形成选中对比。透镜折射 / 高光 / 色散一律不变，
+            // 选中图标文字保持各自 tabAccentColor（不染白，用户明确要求）。
             drawRect(
-                if (isLightTheme) Color.Black.copy(0.1f) else Color.White.copy(0.1f),
+                when {
+                    songThemed -> com.kira.kiba.ui.material.SongTheme.TintDeep.copy(0.5f)
+                    isLightTheme -> Color.Black.copy(0.1f)
+                    else -> Color.White.copy(0.1f)
+                },
                 alpha = (1f - progress) * fade,
             )
             drawRect(
-                if (isLightTheme) Color.White.copy(0.38f) else Color.White.copy(0.14f),
+                when {
+                    songThemed -> com.kira.kiba.ui.material.SongTheme.Tint.copy(0.42f)
+                    isLightTheme -> Color.White.copy(0.38f)
+                    else -> Color.White.copy(0.14f)
+                },
                 alpha = progress * fade,
             )
         }
@@ -662,8 +666,8 @@ fun LiquidNavigationBar(
                 TabContent(
                     item = item,
                     tint = if (i == highlightIndex) {
-                        // 多彩选中态：按 tab 取各自颜色；未配置回落统一 accent；国服主题改白
-                        themedSelectedColor(i)
+                        // 多彩选中态：按 tab 取各自颜色；未配置回落统一 accent
+                        selectedColors?.getOrNull(i) ?: accentColor
                     } else {
                         unselectedTint()
                     },
@@ -724,7 +728,7 @@ fun LiquidNavigationBar(
             items.forEachIndexed { i, item ->
                 TabContent(
                     item = item,
-                    tint = themedSelectedColor(i),
+                    tint = selectedColors?.getOrNull(i) ?: accentColor,
                     // 导出层的淡出同步进录制缓冲：玻璃折射的内容随之淡出，
                     // 收窄后胶囊里只剩背后页面的倒影（与 AM++ 口径一致）
                     modifier = Modifier.graphicsLayer { alpha = latestContentAlpha.value() }

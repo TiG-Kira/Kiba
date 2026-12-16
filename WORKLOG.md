@@ -836,12 +836,23 @@
 - 背景：用户截图反馈三点仍未染色——①柔光模式下「舞萌/中二」选择器；②液态玻璃底栏选中态 tag（底栏「曲库」）；③曲库概览行「1732 首 / 默认」仍黑色。
 - 根因 + 修复：
   1. **柔光选择器**：`KibaGameSwitch` 的 SOFT 档 `Modifier.glass` 直接用 `GlassTopAppBarDefaults.buttonMaterial()` 未染色，而 LIQUID / STANDARD 档早已按 `songThemed` 换主题色。SOFT 档 material 经 `SongTheme.tintedGlassMaterial(it, Tint)` 染成品红（换色不换质，三层 blend / blur 保留），与同页顶栏按钮口径一致。
-  2. **液态底栏选中 tag**：`LiquidNavigationBar` 底版本体（containerColor）4.3.8 已染品红，但选中项 tint 仍取调用方 `selectedColors`（曲库蓝 `0xFF2E7CF6`），在品红底上突兀。新增 `themedSelectedColor(index)`，`LocalActive` 时改纯白（与顶栏白字同口径）；Row A 可见层 + Row B 导出层同用，保证玻璃折射取色一致。非国服主题完全回落原多彩选中态。
+  2. **液态底栏选中 tag**：`LiquidNavigationBar` 底版本体（containerColor）4.3.8 已染品红，但选中项 tint 仍取调用方 `selectedColors`（曲库蓝 `0xFF2E7CF6`），在品红底上突兀。新增 `themedSelectedColor(index)`，`LocalActive` 时改纯白（与顶栏白字同口径）；Row A 可见层 + Row B 导出层同用，保证玻璃折射取色一致。非国服主题完全回落原多彩选中态。⚠️ **此方案方向错误，4.3.10 已撤销**——用户明确「曲库文字和图标变白更不对」，真正要染的是选中液滴气泡本身，见 4.3.10。
   3. **概览行**：`ListSummaryRow` 用 `onSurfaceVariantSummary`（近黑），品红动态背景下看不清。国服主题（`LocalEnabled`，内容区无 LocalActive 但本组件只在曲库列表出现）时改 `Color.White`，trailing 保留 0.75 alpha 层次。
 - 改动文件：`TopBar.kt`、`LiquidNavigationBar.kt`、`SongsScreen.kt`、`app/build.gradle.kts`（共 28 行）。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
 - 发版：commit `bd5faa7`，tag `v4.3.9`。CI `49834643269` ✅、Release `49834676271` ✅（head_sha=`bd5faa7`）—— Release `Kiba 4.3.9` 已产出 `app-release.apk`（70,419,725 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.8/vc234` → `4.3.9/vc235`。
+
+### 4.3.10 · 撤销液态底栏白字 + 改染选中液滴本身（vc236）
+- 背景：4.3.9 发版后用户反馈「液态底栏选中态依旧未染色，曲库文字图标变白更不对了」——4.3.9 把染色点放错了对象。
+- 根因：液态底栏选中态的视觉由两部分组成——① 底部液滴气泡（`pillSurface` 画的玻璃泡表面色）；② 气泡内叠加的图标文字（`TabContent` 的 tint）。4.3.9 误改了②（白字），而真正「未染色」的是①：`pillSurface` 静止态写死 `Color.Black.copy(0.1f)`、按住态 `Color.White.copy(0.38f)`，与主题无关。
+- 修复：
+  1. **撤销白字**：删除 `themedSelectedColor`，Row A / Row B 的 `tint` 恢复 `selectedColors?.getOrNull(i) ?: accentColor`（选中图标文字保持各自 tabAccentColor，曲库蓝）。
+  2. **染液滴本身**：`pillSurface` 的 `remember` key 加 `songThemed`，国服主题下静止泡改 `SongTheme.TintDeep.copy(0.5f)`、按住泡改 `SongTheme.Tint.copy(0.42f)`；底栏容器已是 `Tint 0.34`，液滴用更深/更亮同色系形成选中对比。透镜折射 / 高光 / 色散全部保留（换色不换质）。
+  - 范围隔离：`songThemed` 来自 `LocalActive`，仅曲库主列表页为 true，切页自动回落原灰/白液滴。
+- 改动文件：`LiquidNavigationBar.kt`（19+/15-）+ `app/build.gradle.kts`。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.9/vc235` → `4.3.10/vc236`。
 
 ---
 
