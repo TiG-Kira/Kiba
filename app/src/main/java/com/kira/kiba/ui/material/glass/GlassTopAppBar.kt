@@ -319,6 +319,13 @@ fun GlassTopAppBar(
     subtitleColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     scrollBehavior: ScrollBehavior? = null,
     bandBrush: Brush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),
+    /**
+     * 4.3.6 曲库国服主题：band 模糊/渐隐的染色覆盖。
+     * progressiveBlur 分支的 blurColors / scrim 与上缘渐隐默认取
+     * [MiuixTheme.colorScheme.surface]（亮色=白），传非 null 值可整体改为主题色，
+     * 模糊、纹理、渐进蒙版等材质效果保持不变。null 时与改动前完全一致。
+     */
+    bandTintColor: Color? = null,
     bandOverhang: Dp = GlassTopAppBarDefaults.BandOverhang,
     largeTitleBlurRadius: Dp = GlassTopAppBarDefaults.LargeTitleBlurRadius,
     style: GlassStyle = GlassDefaults.Style,
@@ -375,6 +382,7 @@ fun GlassTopAppBar(
         subtitleColor = subtitleColor,
         scrollBehavior = scrollBehavior,
         bandBrush = bandBrush,
+        bandTintColor = bandTintColor,
         bandOverhang = bandOverhang,
         largeTitleBlurRadius = largeTitleBlurRadius,
         style = style,
@@ -444,6 +452,13 @@ fun GlassTopAppBar(
     subtitleColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     scrollBehavior: ScrollBehavior? = null,
     bandBrush: Brush = GlassTopAppBarDefaults.bandBrush(MiuixTheme.colorScheme.surface),
+    /**
+     * 4.3.6 曲库国服主题：band 模糊/渐隐的染色覆盖。
+     * progressiveBlur 分支的 blurColors / scrim 与上缘渐隐默认取
+     * [MiuixTheme.colorScheme.surface]（亮色=白），传非 null 值可整体改为主题色，
+     * 模糊、纹理、渐进蒙版等材质效果保持不变。null 时与改动前完全一致。
+     */
+    bandTintColor: Color? = null,
     bandOverhang: Dp = GlassTopAppBarDefaults.BandOverhang,
     largeTitleBlurRadius: Dp = GlassTopAppBarDefaults.LargeTitleBlurRadius,
     style: GlassStyle = GlassDefaults.Style,
@@ -634,7 +649,8 @@ fun GlassTopAppBar(
             // ── Band Layer：官方 0.9.5 渐进模糊（progressiveBlur = true）──
             // 自身注册为 progressiveBackdrop 的内容层，纹理模糊的采样源是它背后的
             // [backdrop]；按钮经 LocalGlassTopAppBarContext.buttonBackdrop 从这条链取景。
-            val surfaceColor = MiuixTheme.colorScheme.surface
+            // 4.3.6 曲库国服主题：染色覆盖 progressiveBlur 的底色，保留模糊/纹理质感。
+            val surfaceColor = bandTintColor ?: MiuixTheme.colorScheme.surface
             // blurColors 内部自带 remember，可直接在组合期取用
             val blurColors = BlurDefaults.blurColors(
                 blendColors = listOf(BlendColorEntry(surfaceColor.copy(alpha = 0.2f))),
@@ -725,7 +741,8 @@ fun GlassTopAppBar(
         // （materialProgress）显示——band 底版、渐进模糊、渐隐三者同步。
         // 仅在玻璃链路可用时生效；材质关闭（bandBrush 纯色路径）不加。
         if (advancedGlass) {
-            val topFadeColor = MiuixTheme.colorScheme.surface
+            // 4.3.6 曲库国服主题：上缘渐隐同样跟随主题色（与底栏 BottomBarEdgeMask 对齐）。
+            val topFadeColor = bandTintColor ?: MiuixTheme.colorScheme.surface
             Box(
                 modifier = Modifier
                     .matchParentSize()

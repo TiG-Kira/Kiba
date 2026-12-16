@@ -801,6 +801,15 @@
 - 发版：commit `21465a0`，tag `v4.3.5`。CI `49812053668` ✅、Release `49812087630` ✅ —— `app-release.apk`（70,403,341 bytes）。工作区干净，main 与 origin/main 同步。本地 JDK20 导致 assembleDebug 报 `invalid source release: 21`，用 `/opt/jdk21` 完整 assembleDebug ✅ 确认资源/Java21/Dex/打包全通过（CI 本身用 temurin 21）。
 - 待真机验证：动态背景动画流畅度与 20 素材复刻观感；顶栏白字在品红 #FC38A7 底版上的对比度；液态/柔光下折射质感是否保留；仅曲库页生效的页面边界（返回/子页/切 tab 不串色）。
 
+### 4.3.6 · 柔光顶栏底版染色修复（vc232）
+- 背景：用户反馈柔光玻璃（真高级材质）下曲库页顶栏底版仍是白色。
+- 根因：柔光玻璃+走 `GlassTopAppBar` 的 `progressiveBlur` 分支，其模糊底色（`BlurDefaults.blurColors` 的 blendColor）、scrim 渐隐、顶部渐隐蒙版三处均硬取 `MiuixTheme.colorScheme.surface`（亮色=白）；4.3.5 只覆盖了另一分支的 `bandBrush`，未触及此分支。
+- 修复：给 `GlassTopAppBar`（两个重载都加）新增 `bandTintColor: Color? = null`，在 progressiveBlur 分支用它替换 surface 作为三处底色，并转发到主重载；`topFadeColor` 同步覆盖。液态分支的 GlassTopAppBar 也传 `bandTintColor`（band 本体仍交给 `LiquidTopBarSkin`）。曲库主题激活时传 `SongTheme.Tint`（品红 #FC38A7），其余页面传 null，行为完全不变。**换色不换质**：模糊/纹理/渐进蒙版保留。
+- 改动文件：`GlassTopAppBar.kt`、`TopBar.kt`（共 24 行）。
+- 验证：`compileDebugKotlin`（JDK21）BUILD SUCCESSFUL。
+- 发版：commit + tag `v4.3.6`，CI / Release 走 `release_apk.yml`。
+- 版本 `4.3.5/vc231` → `4.3.6/vc232`。
+
 ---
 
 ## 四、发版流程备忘

@@ -210,6 +210,8 @@ fun KibaTopBar(
                     bandBrush = Brush.verticalGradient(
                         listOf(Color.Transparent, Color.Transparent),
                     ),
+                    // 液态骨架的上缘渐隐蒙版也跟随主题色（band 本体仍交给液态皮肤绘制）。
+                    bandTintColor = if (songThemed) SongTheme.Tint else null,
                 )
             }
         }
@@ -237,6 +239,9 @@ fun KibaTopBar(
                 progressiveBlur = true,
                 bandBlurEnabled = !standardTopBarSkin(),
                 bandBrush = songBandBrush,
+                // 柔光玻璃+（真高级材质）走 progressiveBlur 分支：其模糊底色默认取
+                // surface(亮色=白)，必须显式覆盖，否则顶栏底板仍是白色。
+                bandTintColor = if (songThemed) SongTheme.Tint else null,
                 visualContentOffset = { scrollBehavior.state.visualContentOffset },
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
