@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -293,20 +294,41 @@ fun MeScreen(
                                 else -> onOpenLogin()
                             }
                         },
-                        // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）；
-                        // 204dp 宽对应 664×130 HD 素材在账户页的显示尺寸，窄屏由外层约束。
-                        // 4.3.2：贴纸下方并列显示用户当前段位徽章（落雪同源素材），无段位则不显示。
+                        // 已登录：官方 DX 评分贴纸直接占大数字的位置（与 40sp 数字等高）。
+                        // 4.3.3：段位徽章改到贴纸右侧同一行，按可用宽度自适应缩放：
+                        // 素材 380×160 的横向艺术字，基准 88dp，窄屏按剩余空间收窄
+                        // （BoxWithConstraints 的 maxWidth 已随 dpi/屏宽换算为 dp），最小 52dp
+                        // 保可读；无段位则贴纸独占。徽章用 CenterVertically 与贴纸中线对齐。
                         tag = if (account.bound && account.rating > 0) {
                             {
-                                Column(horizontalAlignment = Alignment.Start) {
-                                    DxRatingTag(rating = account.rating, width = 204.dp)
-                                    if (courseRank > 0) {
-                                        Spacer(Modifier.height(6.dp))
-                                        com.kira.kiba.ui.common.CourseRankBadge(
-                                            rank = courseRank,
-                                            name = com.kira.kiba.core.model.CourseRank.name(courseRank),
-                                            width = 132.dp,
-                                        )
+                                BoxWithConstraints {
+                                    val hasRank = courseRank > 0
+                                    val gap = 6.dp
+                                    // 贴纸 204dp + 徽章基准 88dp；窄屏先收徽章（下限 52dp），
+                                    // 再让贴纸轻微收缩，保证两者合计不超过可用宽度。
+                                    val badgeWidth = if (hasRank) {
+                                        val room = maxWidth - 204.dp - gap
+                                        when {
+                                            room >= 88.dp -> 88.dp
+                                            room >= 52.dp -> room
+                                            else -> 52.dp
+                                        }
+                                    } else 0.dp
+                                    val tagWidth = if (hasRank) {
+                                        (maxWidth - badgeWidth - gap).coerceAtMost(204.dp)
+                                    } else {
+                                        204.dp.coerceAtMost(maxWidth)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        DxRatingTag(rating = account.rating, width = tagWidth)
+                                        if (hasRank) {
+                                            Spacer(Modifier.width(gap))
+                                            com.kira.kiba.ui.common.CourseRankBadge(
+                                                rank = courseRank,
+                                                name = com.kira.kiba.core.model.CourseRank.name(courseRank),
+                                                width = badgeWidth,
+                                            )
+                                        }
                                     }
                                 }
                             }

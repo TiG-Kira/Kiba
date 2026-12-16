@@ -727,6 +727,26 @@
 
 ---
 
+## 4.3.3（账户页段位徽章布局微调）
+
+### 需求（用户原话）
+- 「这个段位位置放的不是太好看，放在 rating 徽章右侧，根据 dpi 适当缩放段位徽章即可。」
+
+### 改动
+- 舞萌账户页 DX Rating 卡：用户段位徽章由「评分贴纸**下方**居中竖排」改为「贴纸**右侧同一行**横排」，两者 `CenterVertically` 中线对齐；无段位时贴纸独占，行为不变。中二侧段位在眉标胶囊，不受影响。
+- 修复 `CourseRankBadge` 潜在问题：`width` 参数此前只声明未用于布局，徽章尺寸实际不受调用方控制（偏大）。现按素材 380×160 等比算出高度，`width` 真正生效，可按 dpi 传入不同宽度整体缩放。
+- 尺寸自适应（`BoxWithConstraints.maxWidth` 已随 dpi/屏宽换算为 dp）：徽章基准 88dp、下限 52dp；窄屏先收徽章、再让 204dp 贴纸轻微收缩，保证两者合计不溢出卡片。
+
+### 改动文件
+- `ui/me/MeScreen.kt`、`ui/common/CourseRankBadge.kt`、`app/build.gradle.kts`（vc229 / 4.3.3）
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，2560m heap）；无新密钥、无明文凭据。
+- 发版：commit + tag `v4.3.3`，CI / Release 走 `release_apk.yml`。
+- 版本 `4.3.2/vc228` → `4.3.3/vc229`。
+
+---
+
 ## 四、发版流程备忘
 
 - 版本号在 `app/build.gradle.kts`（`versionCode` / `versionName`）。本次交接时已核对：当前 **205 / "4.2.11"**，最新 tag `v4.2.10`。下一版应为 4.2.12/vc206。接续时仍建议再 `grep` 一次确认。

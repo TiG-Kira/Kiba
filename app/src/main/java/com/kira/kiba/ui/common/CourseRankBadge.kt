@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,7 +41,13 @@ fun CourseRankBadge(
             context.assets.open(CourseRank.asset(rank)).use { BitmapFactory.decodeStream(it) }
         }.getOrNull()
     }
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    // 素材 380×160，按传入宽度等比算出高度（原实现只收 width 却没用于布局，
+    // 导致 badge 尺寸不受调用方控制）。这样按 dpi 传入不同 width 即可整体缩放。
+    val height = width * 160f / 380f
+    Box(
+        modifier = modifier.size(width = width, height = height),
+        contentAlignment = Alignment.Center,
+    ) {
         if (bitmap != null) {
             Image(
                 bitmap = remember(bitmap) { bitmap.asImageBitmap() },
