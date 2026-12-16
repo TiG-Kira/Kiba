@@ -742,7 +742,7 @@
 
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，2560m heap）；无新密钥、无明文凭据。
-- 发版：commit + tag `v4.3.3`，CI / Release 走 `release_apk.yml`。
+- 发版：commit `6d3f76a`，tag `v4.3.3`。CI `49788540729` ✅、Release `49788558949` ✅ —— `app-release.apk`（69,579,147 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.2/vc228` → `4.3.3/vc229`。
 
 ---
