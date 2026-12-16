@@ -5,6 +5,8 @@ package com.kira.kiba.ui.material
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.material.GlassColorLayer
+import top.yukonga.miuix.kmp.material.GlassMaterial
 
 /**
  * 曲库页「国服主题」配色。
@@ -36,4 +38,26 @@ object SongTheme {
      * SongsScreen 用它决定是否铺动态背景；配合设备评分 75 分门槛一起用。
      */
     val LocalEnabled = staticCompositionLocalOf { false }
+
+    /**
+     * 把一份玻璃材质染色成国服主题色，保留全部质感（blurRadius、三层 blend mode）。
+     *
+     * 真高级材质下 `Modifier.glass` 只认 [GlassMaterial]（按钮的 `fill` 被忽略），
+     * 顶栏按钮 / 玻璃导航栏底色要跟随主题色，只能替换材质的三层颜色。这里逐层用
+     * 原层的 alpha 与 blend mode，仅把 RGB 换成目标色 —— 模糊 / 折射 / 高光不变。
+     *
+     * @param base 原始材质（按主题取 puredThinGlass / nav 材质）。
+     * @param tint 目标色（曲库主题传 [Tint] 品红）。
+     */
+    fun tintedGlassMaterial(base: GlassMaterial, tint: Color): GlassMaterial {
+        // miuix 的 getter 签名标注为可空，但 puredThinGlass / nav 材质三层恒非空，
+        // copy 也要求非空——此处安全断言。
+        fun tintLayer(layer: GlassColorLayer): GlassColorLayer =
+            GlassColorLayer(tint.copy(alpha = layer.color.alpha), layer.mode)
+        return base.copy(
+            first = tintLayer(base.first!!),
+            second = tintLayer(base.second!!),
+            third = tintLayer(base.third!!),
+        )
+    }
 }

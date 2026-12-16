@@ -612,7 +612,10 @@ fun GlassTopAppBar(
     val keepButtonMaterial by remember(floating, materialProgress) {
         derivedStateOf { floating || materialProgress.value > 0f }
     }
+    // 4.3.8 曲库国服主题：真高级材质下按钮底色走 Modifier.glass(material)，fill 被忽略，
+    // 必须染色 material 才能让顶栏按钮跟随主题色（换色不换质：三层 blend mode / blur 保留）。
     val baseMaterial = GlassTopAppBarDefaults.buttonMaterial()
+        .let { if (bandTintColor != null) com.kira.kiba.ui.material.SongTheme.tintedGlassMaterial(it, bandTintColor) else it }
     val material = if (keepButtonMaterial && buttonBackdrop != null) {
         baseMaterial.copy(blurRadius = GlassTopAppBarDefaults.nestedMaterialBlurRadius())
     } else {
@@ -740,7 +743,10 @@ fun GlassTopAppBar(
         // 滚到顶栏下的内容在状态栏一带微微沉进页面底色。与按钮底板同一时机
         // （materialProgress）显示——band 底版、渐进模糊、渐隐三者同步。
         // 仅在玻璃链路可用时生效；材质关闭（bandBrush 纯色路径）不加。
-        if (advancedGlass) {
+        // 4.3.8 曲库国服主题例外：即使真高级材质关闭（advancedGlass=false），只要主题色
+        // 激活（bandTintColor != null）也要渲染这层渐隐——用主题色替代玻璃 band 承担
+        // 展开/折叠态的顶部渐隐。非曲库页面（bandTintColor=null）行为完全不变。
+        if (advancedGlass || bandTintColor != null) {
             // 4.3.6 曲库国服主题：上缘渐隐同样跟随主题色（与底栏 BottomBarEdgeMask 对齐）。
             val topFadeColor = bandTintColor ?: MiuixTheme.colorScheme.surface
             Box(

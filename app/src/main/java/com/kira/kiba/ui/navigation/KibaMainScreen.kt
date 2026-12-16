@@ -194,6 +194,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import com.kira.kiba.ui.material.liquid.LiquidNavigationItem
 import com.kira.kiba.ui.material.liquid.LiquidNowPlayingBarHeight
 import top.yukonga.miuix.kmp.basic.Icon
@@ -1039,10 +1040,21 @@ fun KibaMainScreen() {
     // 把 composed 作为 snapshot state 纳入 key：sheet 收起动画结束卸载时兜底重启、写回
     // 主题默认色；展开时兜底先写默认、sheet 顶栏组合更深随后按封面覆盖，时序不变。
     val playerSheetComposed by remember { derivedStateOf { playerSheet.composed } }
-    LaunchedEffect(statusActivity, themeIsDark, subStack, selectedTab, playerSheetComposed) {
+    // 4.3.8 曲库国服主题：曲库主列表页且主题开关开启时，状态栏图标保持白色
+    // （顶栏已染成品红主题色，深色图标不可读）；切到子页/其他 tab 立即恢复主题默认。
+    // 激活口径与顶栏/底栏着色完全一致：Songs tab + 无子页 + LocalEnabled。
+    val songThemeEnabledHere = SongTheme.LocalEnabled.current
+    val songThemeStatusBar by remember(songThemeEnabledHere) {
+        derivedStateOf {
+            songThemeEnabledHere && selectedTab == KibaTab.Songs && subStack.isEmpty()
+        }
+    }
+    LaunchedEffect(
+        statusActivity, themeIsDark, subStack, selectedTab, playerSheetComposed, songThemeStatusBar,
+    ) {
         val window = statusActivity?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-            !themeIsDark
+            if (songThemeStatusBar) false else !themeIsDark
     }
 
     // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时整条顶栏连同按钮一起让位，
@@ -2179,6 +2191,17 @@ fun KibaMainScreen() {
                               // 多彩选中态：selectedColor 只作用于当前选中的那一项，
                               // 未选中项继续走默认中性色——即「选中变色、每 tab 不同色」。
                               selectedColor = tabAccentColor(tab, darkTheme),
+                              // 4.3.8 曲库国服主题：底栏玻璃底版本体色染成品红（三层 blend
+                              // mode / blur 保留，换色不换质）。LocalActive 仅曲库主列表页为 true，
+                              // 切到子页 / 其他 tab 自动回落官方默认材质，恢复正常颜色。
+                              material = if (SongTheme.LocalActive.current) {
+                                  SongTheme.tintedGlassMaterial(
+                                      GlassNavigationBarDefaults.material(),
+                                      SongTheme.Tint,
+                                  )
+                              } else {
+                                  GlassNavigationBarDefaults.material()
+                              },
                           )
                           }
                       }

@@ -819,6 +819,18 @@
 - 发版：commit `4494150`，tag `v4.3.7`。CI `49818844227` ✅、Release `49818874694` ✅ —— `app-release.apk`（70,419,725 bytes）。
 - 版本 `4.3.6/vc232` → `4.3.7/vc233`。
 
+### 4.3.8 · 国服主题按钮/底栏染色 + 状态栏白色 + 无高级材质渐隐（vc234）
+- 背景：用户反馈四点半——①柔光玻璃+顶栏按钮未染色；②底栏各材质都要染色、切其他页恢复；③关闭真高级材质但开国服主题也要展开态染色渐隐；④状态栏白色仅曲库页开国服主题时、非每页。
+- 修复：
+  1. **按钮染色根因**：真高级材质下 `Modifier.glass` 只认 `GlassMaterial`，按钮 `fill` 被忽略（4.3.5 传的 fill 只在不高级材质 fallback 生效）。在 `GlassTopAppBar` 的 material 构造处，当 `bandTintColor != null` 时用 `SongTheme.tintedGlassMaterial()` 染色三层颜色（保留 blend mode / blur）。液态按钮走 `LiquidIconButton`，已单独染色。
+  2. **底栏染色**：新增 `SongTheme.tintedGlassMaterial(base, tint)` 工具（逐层换色不换质）。柔光底栏 `GlassNavigationBar` 传染色 `material`；液态底栏 `LiquidNavigationBar` 的 `containerColor` 按 `LocalActive` 换品红半透明。两者都读 `LocalActive`（仅 Songs tab 无子页为 true），切页自动恢复官方默认色。
+  3. **无高级材质渐隐**：`GlassTopAppBar` 的上缘渐隐层原先被 `if (advancedGlass)` 门控，关闭真高级材质时不渲染；改为 `if (advancedGlass || bandTintColor != null)`，国服主题激活时即使无高级材质也渲染主题色渐隐。
+  4. **状态栏白色**：`KibaMainScreen` 状态栏兜底 effect 新增 `songThemeStatusBar`（= LocalEnabled && Songs tab && 无子页）作为 key 与取值条件，激活时 `isAppearanceLightStatusBars=false`（白图标），其余页面保持主题默认色。
+- 改动文件：`SongTheme.kt`、`GlassTopAppBar.kt`、`LiquidNavigationBar.kt`、`KibaMainScreen.kt`（共 64 行）。
+- 验证：`compileDebugKotlin` ✅、JDK21 `assembleDebug` ✅。
+- 发版：commit + tag `v4.3.8`，CI / Release 走 `release_apk.yml`。
+- 版本 `4.3.7/vc233` → `4.3.8/vc234`。
+
 ---
 
 ## 四、发版流程备忘

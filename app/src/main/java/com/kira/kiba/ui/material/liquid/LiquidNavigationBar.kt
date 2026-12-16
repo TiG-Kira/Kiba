@@ -161,8 +161,14 @@ fun LiquidNavigationBar(
     val isLightTheme = !isSystemInDarkTheme()
     val accentColor = if (isLightTheme) Color(0xFF0088FF) else Color(0xFF0091FF)
     // HyperIsland 口径：表面尽量淡，让折射/高光成为主角（旧值 40% 偏实、发闷）
-    val containerColor =
-        if (isLightTheme) Color(0xFFFAFAFA).copy(0.3f) else Color(0xFF121212).copy(0.3f)
+    // 4.3.8 曲库国服主题：底版本体色换品红（折射 / lens / 高光不变，换色不换质）；
+    // LocalActive 仅曲库主列表页为 true，切到子页 / 其他 tab 自动恢复原底版色。
+    val songThemed = com.kira.kiba.ui.material.SongTheme.LocalActive.current
+    val containerColor = when {
+        songThemed -> com.kira.kiba.ui.material.SongTheme.Tint.copy(0.34f)
+        isLightTheme -> Color(0xFFFAFAFA).copy(0.3f)
+        else -> Color(0xFF121212).copy(0.3f)
+    }
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val density = LocalDensity.current
     // 切页触感：抬手提交时给一下短促的 clock tick，和视觉上的液滴吸附对齐。
