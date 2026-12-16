@@ -720,7 +720,8 @@
 - SP：`SpUtil` 增 `get/saveMaimaiCourseRank(source)`（按水鱼/落雪分桶）与 `get/saveChuniCourseRank(source)`；0/空 = 初学者/无段位，不显示。
 
 **验证**：舞萌 course 30 条 88 首段位曲 100% 命中本地曲库；中二 course 40 条（96 固定曲 + 20 候选曲、7 个 CLASS 分类）；素材 23 张齐全；`compileDebugKotlin` BUILD SUCCESSFUL（JDK21）；无密钥明文。
-- **Release 首次 failure（run `49771064652`）**：CI（assembleDebug）success，但 Release（assembleRelease）失败。本地复现发现是 **R8 minify 阶段 Gradle daemon 被 OOM kill**（`daemon disappeared`）——根因 `gradle.properties` 的 `-Xmx4096m` 与 daemon 同进程，本版新增 Compose 页面让 R8 越过内存临界点。降 heap 到 2560m 本地完整 `assembleRelease` BUILD SUCCESSFUL。已在 `ci.yml` / `release_apk.yml` 的 gradle 命令加 `-Dorg.gradle.jvmargs=-Xmx2560m` 覆盖（保留 3 次重试），删 tag 重推触发新 Release。
+- **Release 首次 failure（run `49771064652`）→ 成功后重发**：CI（assembleDebug）success，但 Release（assembleRelease）失败。本地复现发现是 **R8 minify 阶段 Gradle daemon 被 OOM kill**（`daemon disappeared`）——根因 `gradle.properties` 的 `-Xmx4096m` 与 daemon 同进程，本版新增 Compose 页面让 R8 越过内存临界点。降 heap 到 2560m 本地完整 `assembleRelease` BUILD SUCCESSFUL。已在 `ci.yml` / `release_apk.yml` 的 gradle 命令加 `-Dorg.gradle.jvmargs=-Xmx2560m` 覆盖（保留 3 次重试），删 tag 重推触发新 Release。
+- 发版：commit `cb6bff9`（功能）+ `76200fd`（CI 修复）；tag `v4.3.2`。新 CI `49773332313` ✅、新 Release `49773398277` ✅ —— `app-release.apk`（69,579,147 bytes）。工作区干净，与 origin/main 同步。
 - 待真机实测：段位查询两游戏切换/歌曲跳转、真段位提示、账户页两源段位显示。
 - 版本 `4.3.1/vc227` → `4.3.2/vc228`。
 
