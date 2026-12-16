@@ -139,7 +139,9 @@ object KibaState {
                         RefreshGame.MAIMAI, true, "舞萌曲库已更新", "数据版本 ${state.version}",
                     )
                     pending != null -> SongRefreshSession.notify(
-                        RefreshGame.MAIMAI, true, "发现新版本 $pending", "在更新提示中可立即下载",
+                        RefreshGame.MAIMAI, true,
+                        if (pending == SongDataSync.LXNS_ONLY_UPDATE) "落雪曲库有更新" else "发现新版本 $pending",
+                        "在更新提示中可立即下载",
                     )
                     else -> SongRefreshSession.notify(
                         RefreshGame.MAIMAI, true, "舞萌曲库已是最新", "数据版本 ${state.version}",

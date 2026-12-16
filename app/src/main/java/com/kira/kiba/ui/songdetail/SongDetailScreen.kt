@@ -447,7 +447,7 @@ fun SongDetailScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "数据来源：水鱼曲库（diving-fish）· Dxrating Net",
+                    text = "数据来源：落雪曲库（lxns）· 水鱼曲库（diving-fish）· Dxrating Net",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier

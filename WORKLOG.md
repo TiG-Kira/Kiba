@@ -1,7 +1,7 @@
 # Kiba 工作日志（交接给后续 agent）
 
-> 最后更新：2026-12-15 21:35 GMT+8
-> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.25 / vc219**（双源刷新：dxrating 快照在线更新 + 超前曲居前/居后 + 真实 note 分布）；本轮 **4.2.26 / vc220**（hotfix：修复下拉刷新收尾「已是最新」提示卡顶进标题栏）
+> 最后更新：2026-12-16 15:57 GMT+8
+> 仓库：`TiG-Kira/Kiba`，分支 `main`，已发布主线 **4.2.31 / vc225**（AP/AP+ 单曲 Rating +1）；本轮 **4.3.0 / vc226**（Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并去重）
 > 本文件是跨会话交接日志。接续工作前请先读本文件 + `git log --oneline -10` + `git status -sb`。
 
 ---
@@ -612,7 +612,68 @@
   原始数据契约（对外透传）、遗留无调用的 `CreateBest50`、B50 选曲排序（仍按原始 ra，官方口径）。
 - **验证**：`compileDebugKotlin` BUILD SUCCESSFUL（JDK21，17 tasks，2 executed）。
   现有 ra 单测直接测 `computeRa` 纯函数（未改），不受影响。版本号 `4.2.30/vc224` → `4.2.31/vc225`。
-- 待用户确认后发版。
+- **发版**：用户确认后发版：commit `6d68de4`，tag `v4.2.31` 已推送。
+  CI：main CI `49718209752` ✅ / Release APK `49718236413` ✅（分支 v4.2.31）。
+  Release `Kiba 4.2.31` 已产出 `app-release.apk`（69,288,583 bytes）。工作区干净，
+  本地 main 与 origin/main 同步（`6d68de4`）。
+- **待真机实测**：AP/AP+ 曲的单曲 ra 在各页 +1、B50 总分按 AP 曲数累加；档位表注明文案；
+  非 AP 曲数值无变化。
+
+---
+
+## 三·十九、v4.3.0：Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并（2026-12-16，已编译验证，待发版）
+
+### 密钥安全（前置）
+- 用户提供落雪开发者 API 密钥，写入 `local.properties`（`.gitignore` 第 11 行已忽略，**未被 git 追踪**）。
+- CI/Release 的 `secrets.KIBA_LXNS_DEV_KEY` 用户确认与本密钥相同，无需改 workflow。
+- 构建期由 `sealLxnsCredentials` 密封进 `LxnsVault`（AES-GCM + 位置加扰 + 分片乱序），不进 BuildConfig 明文。
+
+### 需求 1：Best50 2027 公告 → 「内部等待激活」配置驱动
+- 新增 `core/model/Best50Notice.kt`：单点配置 `CURRENT`（版本名 + 更新日期），
+  提供 `isActive`（更新日期起一个月内）、`phase`（即将更新=1 / 已更新=2）、
+  `dismissKey`（版本#阶段）、`title`/`body`（两段新文案模板）。
+  当前配置 舞萌DX 2027 / 2026-12-16 → **本版仍显示 2027**，2027-01-16 起自动消除。
+- `Best50Screen.kt`：公告卡改用上述配置；关闭键改存 `SpUtil.setB15NoticeDismissedKey`，
+  换版本换 key 自然再次触发；一个月后 `isActive=false` 整卡消失。
+- `SpUtil.kt`：删除旧 `get/setB15NoticeDismissedPhase`（无调用），新增版本化关闭键。
+- 新文案（用户原文）：
+  - 即将更新：`<版本>即将更新，在<更新日期>后，Best 50 将会有所变动，包括 Best 15 的计算范围、歌曲定数等，您的总 DX Rating 将会在新版本可能有所波动。`
+  - 已更新：`<版本>已于<更新日期>更新，Best 50 相对于旧版本已有所变动，包括 Best 15 的计算范围、歌曲定数等，您的总 DX Rating 将会在新版本可能有所波动。`
+
+### 需求 2：舞萌国服曲库正式接入落雪 → 落雪 + 水鱼 + DX Rating 三源混合
+- 关键实测（决定架构）：落雪 song/list 与水鱼 songdata.json **定数 100% 一致**（SD 逐档 2260 档无差异）；
+  按本地 id 对齐后落雪几乎是水鱼子集（多 2 首超前曲），且落雪缺封面 URL / 宴谱表示特殊（utage 键）。
+  → **不拿落雪替换曲库骨架**（会破坏宴谱/封面/版本分组），水鱼继续做骨架。
+- 三源职责：水鱼=骨架与版本号；落雪=更新检测源 + 别名源 + 封面源；DX Rating=别名源 + 超前曲。
+- 新增 `core/data/MaimaiLxnsSongSync.kt`：拉落雪 song/list（公共接口），
+  用「曲目数 | 最高版本 code | 曲编号校验和」做指纹存 `SpUtil`，首次建基线不误报；
+  落雪库变化即联动曲库刷新（实现「任一源国服库更新则曲库更新」）。
+- `LxnsApi.getPublic()`：公共端点走无鉴权头请求（避免个人 Key 干扰）。
+- `SongDataSync.checkForUpdate`：水鱼版本 OR 落雪指纹变化 → `updateAvailable`；
+  仅落雪更新时用特殊值 `LXNS_ONLY_UPDATE`。
+- `SongsScreen` 更新对话框 / `KibaState` 收尾提示：识别该标记显示「落雪国服曲库有更新」。
+- 用户补充：**maimai 曲目详情页底部数据来源**加落雪 → `SongDetailScreen.kt` footer 改为
+  「落雪曲库（lxns）· 水鱼曲库（diving-fish）· Dxrating Net」。
+
+### 需求 3：别名三源合并去重
+- 内置快照 `assets/kiba_dxdata.json` 增加 `al` 字段（dsng → 别名，780 dsng / 2039 条，+47KB）。
+- `DxRatingInfo`：Snapshot 加 `aliases`；在线 `convertDxDataToSnapshot` 保留 aliases（数组解析 `[{song_id,name}]`）；
+  新增 `dxAliasesByLocalId`（dsng 经 `dx[].g` → `dx[].ids` 展开到每个本地 id）。
+- 新增 `core/data/MaimaiLxnsAliasSync.kt`：拉落雪 alias/list（1093 曲，公共接口），
+  song_id 按水鱼 id 体系转换（标准=编号、DX=编号+10000、宴谱原样），只挂本地存在的 id。
+- `SongDataSync.mergeTripleSourceAliases`：水鱼骨架别名 + 落雪 + DX 追加到 SongData.alias（各源失败静默降级）。
+- `JsonConvertToDb.convertSongData`：入库时按 (songId, 归一化别名) 去重——「重复别名只显示一个」。
+- 实测验证：id=8 水鱼8+落雪3→去重后9（真爱歌/真爱合并）；id=17 水鱼5+落雪3→去重后7（未来合并）。
+
+### 改动文件
+- 新增：`Best50Notice.kt`、`MaimaiLxnsSongSync.kt`、`MaimaiLxnsAliasSync.kt`
+- 改：`Best50Screen.kt`、`SongDetailScreen.kt`、`SongsScreen.kt`、`KibaState.kt`、`SongDataSync.kt`、
+  `DxRatingInfo.kt`、`LxnsApi.kt`、`JsonConvertToDb.kt`、`SpUtil.kt`、`kiba_dxdata.json`、`build.gradle.kts`
+
+### 验证
+- `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，含 sealLxnsCredentials 成功）；local.properties 未被 git 追踪。
+- 待真机实测：公告一个月后消失 / 换版本再触发；三源别名在详情页显示且无重复；落雪更新联动曲库刷新；详情页来源文案。
+- 版本 `4.2.31/vc225` → `4.3.0/vc226`。
 
 ---
 

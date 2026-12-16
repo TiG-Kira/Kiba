@@ -901,10 +901,15 @@ private fun SongDataUpdateDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val summary = if (remoteVersion == SongDataSync.LXNS_ONLY_UPDATE) {
+        "落雪国服曲库有更新（当前版本 $localVersion）"
+    } else {
+        "本地版本 $localVersion → 最新版本 $remoteVersion"
+    }
     KibaGlassDialog(
         show = true,
         title = "曲库数据更新",
-        summary = "本地版本 $localVersion → 最新版本 $remoteVersion",
+        summary = summary,
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

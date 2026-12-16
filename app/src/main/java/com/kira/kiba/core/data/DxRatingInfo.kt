@@ -50,6 +50,8 @@ object DxRatingInfo {
         @SerializedName("ver") val ver: List<String> = emptyList(),
         @SerializedName("cnVer") val cnVer: String = "",
         @SerializedName("dx") val dx: List<DxSong> = emptyList(),
+        // alias key 为 dxrating 的 dsng_… 稳定 id；经 dx[].g 映射到本地 id。
+        @SerializedName("al") val aliases: Map<String, List<String>> = emptyMap(),
     )
 
     data class SongEntry(
@@ -322,6 +324,40 @@ object DxRatingInfo {
         }
 
     /**
+     * DX Rating 别名映射：dsng 稳定 id → 一组本地曲目 id。
+     *
+     * 快照 `dx[].g` 是 dsng_…（封面 id，也是 dxrating 别名表的外键），`dx[].ids`
+     * 是该曲目的全部本地谱面 id（SD 原样 + DX +10000 + 宴谱等）。别名是曲目级的，
+     * 挂到该曲所有本地 id 上，保证从任意谱面进详情页都能看到。
+     */
+    private suspend fun dxAliasIdsByDsng(context: Context): Map<String, List<Int>> =
+        withContext(Dispatchers.Default) {
+            snapshot(context).dx.associate { song ->
+                song.dxId to song.ids.distinct()
+            }
+        }
+
+    /**
+     * 本地曲目 id → DX Rating 别名列表（三源别名合并用）。
+     * dsng 别名经 [dxAliasIdsByDsng] 展开到每个本地 id。
+     */
+    suspend fun dxAliasesByLocalId(context: Context): Map<Int, List<String>> =
+        withContext(Dispatchers.Default) {
+            val snap = snapshot(context)
+            val dsngToIds = dxAliasIdsByDsng(context)
+            val result = HashMap<Int, MutableList<String>>()
+            for ((dsng, names) in snap.aliases) {
+                val ids = dsngToIds[dsng].orEmpty()
+                if (ids.isEmpty()) continue
+                for (id in ids) {
+                    val list = result.getOrPut(id) { mutableListOf() }
+                    for (name in names) if (name !in list) list.add(name)
+                }
+            }
+            result.mapValues { it.value.toList() }
+        }
+
+    /**
      * 虚拟曲上线转换：虚拟 id（[VIRTUAL_ID_BASE] + mainId）与正式上线 id 不同。
      * 给定旧虚拟 id 与新曲库 id 集合，返回该曲已上线的正式 id；
      * 未上线（曲仍超前，新库会重新注入同虚拟 id）或非虚拟曲返回 null。
@@ -528,6 +564,23 @@ object DxRatingInfo {
                 )
             }
 
+            // aliases（dxrating 别名表）：[{song_id: dsng_…, name: 别名}] → dsng → [别名]，
+            // 供三源别名合并用。在线快照带全量；字段缺失时沿用旧快照（assets 内置已带 al）。
+            val aliasesArr = root.getAsJsonArray("aliases")
+            val aliasesJson = if (aliasesArr != null) {
+                val map = LinkedHashMap<String, MutableList<String>>()
+                for (el in aliasesArr) {
+                    val o = el.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                    val key = o.get("song_id")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString
+                        ?: continue
+                    val name = o.get("name")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString
+                        ?: continue
+                    val list = map.getOrPut(key) { mutableListOf() }
+                    if (name !in list) list.add(name)
+                }
+                gson.toJson(map)
+            } else gson.toJson(base.aliases)
+
             // 手写 JSON 组装（快照即存储格式，字段与 assets 版本一致）
             val sb = StringBuilder()
             sb.append("{")
@@ -536,6 +589,7 @@ object DxRatingInfo {
             sb.append("\"ver\":").append(gson.toJson(versions)).append(",")
             sb.append("\"cnVer\":").append(gson.toJson(base.cnVer)).append(",")
             sb.append("\"dx\":[").append(dxSongs.joinToString(",")).append("]")
+            sb.append(",\"al\":").append(aliasesJson)
             sb.append("}")
             sb.toString()
         }

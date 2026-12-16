@@ -300,18 +300,18 @@ object SpUtil {
 
     // ================= SONG INFO =================
 
-    /** Best50 页「Best15 新口径」公告卡：已关闭的**阶段**（0=未关闭，1=即将调整，2=已调整）。 */
-    private const val KEY_B15_NOTICE_DISMISSED_PHASE = "b15_notice_dismissed_phase"
-
     /**
-     * 公告卡按阶段关闭：「即将调整」阶段关掉的，切到「已调整」阶段后会重新出现
-     * （需再次关闭），避免用户只看到过一半口径说明。阶段常量与 UI 侧约定一致。
+     * 版本口径公告「内部等待激活」的关闭键（版本#阶段）。
+     * 按 [com.kira.kiba.core.model.Best50Notice] 的版本化键判断，
+     * 换版本后旧键自然不命中，公告可再次触发。
      */
-    fun getB15NoticeDismissedPhase(): Int =
-        userInfoPrefs.getInt(KEY_B15_NOTICE_DISMISSED_PHASE, 0)
+    private const val KEY_B15_NOTICE_DISMISSED_KEY = "b15_notice_dismissed_key"
 
-    fun setB15NoticeDismissedPhase(phase: Int) {
-        userInfoPrefs.edit { putInt(KEY_B15_NOTICE_DISMISSED_PHASE, phase) }
+    fun getB15NoticeDismissedKey(): String =
+        userInfoPrefs.getString(KEY_B15_NOTICE_DISMISSED_KEY, "").orEmpty()
+
+    fun setB15NoticeDismissedKey(key: String) {
+        userInfoPrefs.edit { putString(KEY_B15_NOTICE_DISMISSED_KEY, key) }
     }
 
     /** 当前游戏类型（舞萌 / 中二节奏），曲目页顶部分段开关的唯一真相来源。 */
@@ -459,6 +459,20 @@ object SpUtil {
 
     fun setChuniDataVersion(version: String) {
         versionPrefs.edit { putString(KEY_CHUNI_VERSION, version) }
+    }
+
+    /**
+     * 舞萌落雪曲库指纹（三源混合源的「落雪源」更新检测）。
+     * 落雪 song/list 无版本头/ETag，用「曲目数 + 最高版本 code + 曲目 id 校验和」做指纹。
+     * 与上次不同即视为落雪国服库有更新，联动曲库刷新。
+     */
+    private const val KEY_MAIMAI_LXNS_FINGERPRINT = "maimai_lxns_fingerprint"
+
+    fun getMaimaiLxnsFingerprint(): String =
+        versionPrefs.getString(KEY_MAIMAI_LXNS_FINGERPRINT, "") ?: ""
+
+    fun setMaimaiLxnsFingerprint(fp: String) {
+        versionPrefs.edit { putString(KEY_MAIMAI_LXNS_FINGERPRINT, fp) }
     }
 
     // ================= 成绩数据源（舞萌 / 中二 各自独立） =================

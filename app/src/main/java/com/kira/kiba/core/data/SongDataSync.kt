@@ -42,6 +42,9 @@ object SongDataSync {
 
     private const val TAG = "SongDataSync"
 
+    /** updateAvailable 的特殊值：仅落雪源检测到国服库更新（水鱼版本号未变）。 */
+    const val LXNS_ONLY_UPDATE = "__lxns_only__"
+
     /** 上游 update.json（与 MaimaiDataService 的 urlName 头一致）。 */
     private const val UPDATE_JSON_URL =
         "https://bucket-1256206908.cos.ap-shanghai.myqcloud.com/update.json"
@@ -116,8 +119,19 @@ object SongDataSync {
             return
         }
         val local = SpUtil.getDataVersion()
-        if (isNewerVersion(remote, local)) {
-            _updateAvailable.value = remote
+        val waterUpdated = isNewerVersion(remote, local)
+
+        // 三源混合源：落雪国服库为更新检测源之一。落雪指纹变化（早于水鱼 update.json）
+        // 同样视为曲库有更新，联动刷新（刷新会重拉水鱼骨架 + 三源别名）。
+        val lxnsUpdated = if (context != null) {
+            runCatching { MaimaiLxnsSongSync.fetchAndCheckUpdate(context) }
+                .onFailure { Log.w(TAG, "check lxns update failed", it) }
+                .getOrDefault(false)
+        } else false
+
+        if (waterUpdated || lxnsUpdated) {
+            // 水鱼有新版本显示版本号；仅落雪更新时给出可读标记（对话框据此改写摘要）。
+            _updateAvailable.value = if (waterUpdated) remote else LXNS_ONLY_UPDATE
         } else {
             _updateAvailable.value = null
         }
@@ -264,6 +278,12 @@ object SongDataSync {
         runCatching {
             val songs: List<SongData> = SongDataRepository().getData(context)
             if (songs.isEmpty()) throw IllegalStateException("曲库文件为空或解析失败")
+
+            // ── 三源别名合并（水鱼骨架 + 落雪 + DX Rating，重复只显示一个）──
+            // 水鱼别名已在 songdata.json 的 alias 字段里；这里补落雪与 DX Rating 两源。
+            // 落雪/ DX 拉取失败各自静默降级为空，绝不阻断曲库导入。
+            mergeTripleSourceAliases(context, songs)
+
             // 「显示超前谱面信息」开启时，把 dxrating 日服有而国服无的曲目作为虚拟曲注入，
             // 全链路（列表/分组/搜索/详情）自动支持；曲库刷新重算 → 国服上线后自动摘除。
             val finalList = if (SpUtil.isShowAdvanceCharts()) {
@@ -281,6 +301,44 @@ object SongDataSync {
             if (replaced) migrateAdvancedSongIds(context, oldVirtualIds, songs)
             replaced
         }.onFailure { Log.w(TAG, "import failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * 三源别名合并：水鱼（songdata.json 骨架）+ 落雪（lxns alias/list）+ DX Rating（快照 aliases）。
+     *
+     * 落雪与 DX 别名按本地 id 对齐后追加到对应 SongData.alias；水鱼已有别名保留在前。
+     * 真正的「重复只显示一个」在 [JsonConvertToDb.convertSongData] 入库时按 (songId, 归一化别名) 去重。
+     * 两源各自 try/catch：任一失败静默降级，不影响曲库与其它源别名。
+     */
+    private suspend fun mergeTripleSourceAliases(context: Context, songs: List<SongData>) {
+        if (songs.isEmpty()) return
+        val byId = songs.associateBy { it.id.toIntOrNull() ?: return@associateBy Int.MIN_VALUE }
+            .filterKeys { it != Int.MIN_VALUE }
+        if (byId.isEmpty()) return
+        val localIds = byId.keys
+
+        // 落雪别名
+        val lxnsRaw = runCatching { MaimaiLxnsAliasSync.fetch() }
+            .onFailure { Log.w(TAG, "merge aliases: lxns failed", it) }
+            .getOrDefault(emptyList())
+        val lxnsByLocal = MaimaiLxnsAliasSync.toLocalAliases(lxnsRaw, localIds)
+
+        // DX Rating 别名（本地 assets / 在线快照）
+        val dxByLocal = runCatching { DxRatingInfo.dxAliasesByLocalId(context) }
+            .onFailure { Log.w(TAG, "merge aliases: dxrating failed", it) }
+            .getOrDefault(emptyMap())
+
+        var lxnsCount = 0
+        var dxCount = 0
+        for ((id, song) in byId) {
+            val extras = ArrayList<String>()
+            lxnsByLocal[id]?.let { extras.addAll(it); lxnsCount += it.size }
+            dxByLocal[id]?.let { extras.addAll(it); dxCount += it.size }
+            if (extras.isEmpty()) continue
+            // alias 是 var，可就地追加；顺序：水鱼 → 落雪 → DX，去重交给入库层。
+            song.alias = (song.alias.orEmpty() + extras).distinct()
+        }
+        Log.i(TAG, "aliases merged: lxns=$lxnsCount dx=$dxCount into ${byId.size} songs")
     }
 
     /**

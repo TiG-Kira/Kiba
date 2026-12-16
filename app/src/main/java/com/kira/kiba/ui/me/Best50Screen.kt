@@ -62,9 +62,9 @@ import com.kira.kiba.core.db.entity.SongDataEntity
 import com.kira.kiba.core.best50.Best50ImageBuilder
 import com.kira.kiba.core.best50.Best50ImageService
 import com.kira.kiba.core.best50.GeneratedImage
+import com.kira.kiba.core.model.Best50Notice
 import com.kira.kiba.core.model.DifficultyType
 import com.kira.kiba.core.model.GameType
-import com.kira.kiba.core.model.VersionReleaseGate
 import com.kira.kiba.core.share.ShareService
 import com.kira.kiba.core.utils.SpUtil
 import com.kira.kiba.ui.material.KibaGlassDialog
@@ -186,12 +186,15 @@ fun Best50Screen(
     var saveMsg by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<GeneratedImage?>(null) }
 
-    // ── Best15 新口径公告卡：随本版本上线即显示，不按日期门控；文案分两阶段 ──
-    // 阶段由「舞萌DX 2027」运营日（VersionReleaseGate）划分：运营日前=「即将调整」(1)，
-    // 当天起=「已调整」(2)。关闭标记按阶段记录——「即将调整」阶段关掉的卡片，
-    // 切到「已调整」阶段会重新出现（允许再次关闭），保证用户两个阶段口径都看到过。
-    val b15NoticePhase = if (VersionReleaseGate.isVersionVisible("舞萌dx 2027")) 2 else 1
-    var b15DismissedPhase by remember { mutableStateOf(SpUtil.getB15NoticeDismissedPhase()) }
+    // ── Best15 口径调整公告卡：「内部等待激活」配置驱动（见 Best50Notice）──
+    // 版本名 / 更新日期 / 两段文案全部由 Best50Notice.CURRENT 单点配置，未来换版本只需改一处。
+    // 阶段：更新日期前=「即将更新」(1)，当天起=「已更新」(2)；
+    // 关闭记录按「版本#阶段」存键，换版本自然再次触发；
+    // 更新日期一个月后整卡自动消除（isActive=false），无需用户关闭。
+    val b15NoticePhase = Best50Notice.phase()
+    val b15NoticeActive = Best50Notice.isActive()
+    val b15NoticeKey = Best50Notice.dismissKey(b15NoticePhase)
+    var b15DismissedKey by remember { mutableStateOf(SpUtil.getB15NoticeDismissedKey()) }
 
     // 滚动位置：初始值来自进程级快照；离开页面时写回（push 详情 / 切 tab 即触发）
     val gridState = rememberLazyGridState(cache.scrollIndex, cache.scrollOffset)
@@ -232,7 +235,7 @@ fun Best50Screen(
                     )
                 }
                 else -> {
-                if (b15DismissedPhase != b15NoticePhase) {
+                if (b15NoticeActive && b15DismissedKey != b15NoticeKey) {
                     item(key = "b15_rule_notice", span = { GridItemSpan(maxLineSpan) }) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -243,27 +246,13 @@ fun Best50Screen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (b15NoticePhase == 2) {
-                                            "Best 15 口径已调整"
-                                        } else {
-                                            "Best 15 口径即将调整"
-                                        },
+                                        text = Best50Notice.title(b15NoticePhase),
                                         style = MiuixTheme.textStyles.subtitle,
                                         color = MiuixTheme.colorScheme.primary,
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = if (b15NoticePhase == 2) {
-                                            "自「舞萌DX 2027」版本起，新曲 Best 15 的统计范围调整为：" +
-                                                "最新两个版本（舞萌DX 2027 与 2026）的全部歌曲，" +
-                                                "按歌曲 Rating 从高到低排序取前 15 首。" +
-                                                "本页数据以查分器（水鱼 / 落雪）下发口径为准。"
-                                        } else {
-                                            "自「舞萌DX 2027」版本（2026-12-16）运营起，新曲 Best 15 " +
-                                                "的统计范围将调整为：最新两个版本（舞萌DX 2027 与 2026）" +
-                                                "的全部歌曲，按歌曲 Rating 从高到低排序取前 15 首。" +
-                                                "届时由查分器（水鱼 / 落雪）承接，本页数据随之切换。"
-                                        },
+                                        text = Best50Notice.body(b15NoticePhase),
                                         style = MiuixTheme.textStyles.footnote2,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
@@ -272,8 +261,8 @@ fun Best50Screen(
                                 TextButton(
                                     text = "知道了",
                                     onClick = {
-                                        SpUtil.setB15NoticeDismissedPhase(b15NoticePhase)
-                                        b15DismissedPhase = b15NoticePhase
+                                        SpUtil.setB15NoticeDismissedKey(b15NoticeKey)
+                                        b15DismissedKey = b15NoticeKey
                                     },
                                 )
                             }

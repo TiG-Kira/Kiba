@@ -66,10 +66,16 @@ object JsonConvertToDb {
         }
 
 
+        // 三源（水鱼 / 落雪 / DX Rating）别名合并后统一去重：同一曲目下重复别名只入库一条。
+        // 大小写与空白归一化去重，但保留首次出现的原文（别名大小写有语义，如 "cmw"）。
         val aliasList = list.flatMap { song ->
-            song.alias?.map { alias ->
-                AliasEntity(0, song.id.toInt(), alias)
-            } ?: emptyList()
+            val seen = HashSet<String>()
+            val songId = song.id.toInt()
+            (song.alias.orEmpty()).mapNotNull { raw ->
+                val key = raw.trim().lowercase()
+                if (key.isEmpty() || !seen.add(key)) null
+                else AliasEntity(0, songId, raw.trim())
+            }
         }
 
         return ConversionResult(songList, chartList, aliasList)

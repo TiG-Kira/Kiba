@@ -93,6 +93,35 @@ object LxnsApi {
         root
     }
 
+    /**
+     * GET 落雪**公共**接口（曲库 / 别名等，无需任何鉴权头）。
+     *
+     * 与 [get] 的区别：[get] 一律挂个人 Key / OAuth 头，未绑定时会抛异常；
+     * 公共端点带这些头反而可能被判鉴权失败。这里发一个干净的请求，只带 Accept。
+     */
+    suspend fun getPublic(path: String): JsonElement = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(BASE_URL + path)
+            .header("Accept", "application/json")
+            .build()
+        val text = client.newCall(request).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw toException(resp.code, body)
+            body
+        }
+        val root = runCatching { JsonParser.parseString(text) }.getOrNull()
+            ?: throw LxnsException(-1, "落雪响应不是合法 JSON")
+        // 公共曲库/别名直接返回业务对象，无 data 包裹；兼容有 data 的形态
+        if (root.isJsonObject) {
+            val obj = root.asJsonObject
+            if (obj.optBool("success") == false) {
+                throw LxnsException(obj.optInt("code"), obj.optString("message").ifBlank { "落雪返回失败" })
+            }
+            obj.get("data")?.takeIf { !it.isJsonNull }?.let { return@withContext it }
+        }
+        root
+    }
+
     suspend fun getObject(path: String): JsonObject =
         get(path) as? JsonObject ?: throw LxnsException(-1, "落雪响应不是对象")
 
