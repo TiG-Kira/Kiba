@@ -798,6 +798,8 @@
   - 「换色不换质」：所有分支只替换颜色参数，玻璃/液态的模糊、折射、色散、高光、渐进模糊全部保留。
 - 编译：`compileDebugKotlin` BUILD SUCCESSFUL（修 staticCompositionLocalOf import、imageResource→BitmapFactory+asImageBitmap、drawImage dstSize、rotate pivot→translate/rotate/translate）。
 - 版本 `4.3.4/vc230` → `4.3.5/vc231`。
+- 发版：commit `21465a0`，tag `v4.3.5`。CI `49812053668` ✅、Release `49812087630` ✅ —— `app-release.apk`（70,403,341 bytes）。工作区干净，main 与 origin/main 同步。本地 JDK20 导致 assembleDebug 报 `invalid source release: 21`，用 `/opt/jdk21` 完整 assembleDebug ✅ 确认资源/Java21/Dex/打包全通过（CI 本身用 temurin 21）。
+- 待真机验证：动态背景动画流畅度与 20 素材复刻观感；顶栏白字在品红 #FC38A7 底版上的对比度；液态/柔光下折射质感是否保留；仅曲库页生效的页面边界（返回/子页/切 tab 不串色）。
 
 ---
 
