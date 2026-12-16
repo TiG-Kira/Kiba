@@ -693,8 +693,10 @@
 - `SongDataSync` 新增 `latestData(update)` 统一按 5→4→3→2 取**最高档**版本号与地址（同档配对），`checkForUpdate`/`forceSync` 全部改走它；头注释同步更新。后续上游再加档位只需加一行 + 模型加字段。
 - 落雪 `?version=26000` 无需改请求（实测默认已最新）；别名三源/门控/排序均无需改动。
 
-**验证**：1216 曲库 1440 首含 21 首 2027、SongData 必填字段齐全；`compileDebugKotlin` BUILD SUCCESSFUL（JDK21）。
+**验证**：1216 曲库 1440 首含 21 首 2027、SongData 必填字段齐全；本地 `compileDebugKotlin` 与完整 `assembleDebug` 均 BUILD SUCCESSFUL（JDK21）。
 
+- 发版：commit `93f48f8`，tag `v4.3.1` 已推送。Release APK `49755672456` ✅ —— `app-release.apk`（69,331,399 bytes）。
+- **CI `49755653230` 首次 failure**：job 仅 29 秒即 exit 1、无编译错误注解；同一份代码/同一 secrets 的 Release 却完整成功。根因是 CI workflow 裸跑一次 `assembleDebug`，命中 GitHub runner 到 Maven Central / services.gradle.org 的偶发 504/读超时（Gradle 不重试下载）——release workflow 早有 3 次重试循环而 CI 没有。已给 `ci.yml` 补上同款 3 次重试，重新 push 触发验证。
 - 版本 `4.3.0/vc226` → `4.3.1/vc227`。
 
 ---

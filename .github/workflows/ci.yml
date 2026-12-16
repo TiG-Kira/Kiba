@@ -32,4 +32,19 @@ jobs:
           KIBA_LXNS_DEV_KEY: ${{ secrets.KIBA_LXNS_DEV_KEY }}
           KIBA_LXNS_CLIENT_ID: ${{ secrets.KIBA_LXNS_CLIENT_ID }}
           KIBA_LXNS_CLIENT_SECRET: ${{ secrets.KIBA_LXNS_CLIENT_SECRET }}
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          # 与 release_apk.yml 同款抗抖动：GitHub runner 到 services.gradle.org /
+          # Maven Central 偶发 504 或读超时，Gradle 对下载失败不重试。循环 3 次，
+          # 已成功的依赖留在 GRADLE_USER_HOME，重试只补缺失部分，避免整包重下。
+          for attempt in 1 2 3; do
+            echo "::group::assembleDebug attempt $attempt"
+            if ./gradlew assembleDebug --no-daemon; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -eq 3 ]; then
+              echo "assembleDebug failed after 3 attempts"
+              exit 1
+            fi
+          done
