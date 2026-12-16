@@ -72,6 +72,7 @@ import com.kira.kiba.ui.material.liquid.LiquidBarHighlight
 import com.kira.kiba.ui.material.liquid.LiquidBarShadow
 import com.kira.kiba.ui.material.liquid.LocalLiquidBackdrop
 import com.kira.kiba.ui.material.liquid.liquidBarEffects
+import com.kira.kiba.ui.material.SongTheme
 import com.kira.kiba.ui.navigation.LocalGlassTopAppBarBackdrop
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassMaterials
@@ -252,6 +253,8 @@ fun PlayerSheetOverlay(
     backdrop: Backdrop? = null,
     /** 液态玻璃卡片质感取的主屏取景层（kyant）；非空且 [miniLiquid] 时卡片走液态质感。 */
     liquidCardBackdrop: com.kyant.backdrop.Backdrop? = null,
+    /** 4.3.13 曲库国服主题：sheet 展开期卡片底染品红，与迷你条无缝衔接；落位后玻璃层撤掉自动恢复。 */
+    songThemed: Boolean = false,
 ) {
     if (!state.composed) return
 
@@ -295,7 +298,12 @@ fun PlayerSheetOverlay(
     val sheetScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val sheetShape = remember { GlassShape(24.dp) }
     // 材质/描边按主题记忆（与迷你条同口径：对象身份变化会把玻璃拖进重录）
-    val sheetMaterial = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
+    // 4.3.13 曲库国服主题：展开期卡片玻璃底染品红，与迷你条无缝衔接；落位后玻璃层
+    // 整体撤掉（sheetFullyOpen），播放页黑底接管，观感不变。
+    val sheetMaterial = remember(isDark, songThemed) {
+        val base = GlassMaterials.puredThinGlass(isDark)
+        if (songThemed) SongTheme.tintedGlassMaterial(base, SongTheme.Tint) else base
+    }
     val sheetStroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
 
     // 设备屏幕圆角（API 31+ 系统回报；拿不到时回落卡片基准 24dp）。
@@ -338,8 +346,12 @@ fun PlayerSheetOverlay(
     val liquidCardShadow = remember { { LiquidBarShadow } }
     // 液态卡片的表面色：跟随主题（亮/暗），与液态迷你条同口径——拉伸期透出的是
     // 底层主屏内容经 vibrancy+blur+lens 的质感，而不是一层不透明纯白。
-    val liquidCardSurfaceTint = remember(isDark) {
-        if (isDark) Color(0xFF121212).copy(alpha = 0.40f) else Color(0xFFFAFAFA).copy(alpha = 0.40f)
+    val liquidCardSurfaceTint = remember(isDark, songThemed) {
+        when {
+            songThemed -> SongTheme.Tint.copy(alpha = 0.34f)
+            isDark -> Color(0xFF121212).copy(alpha = 0.40f)
+            else -> Color(0xFFFAFAFA).copy(alpha = 0.40f)
+        }
     }
     val liquidCardOnDraw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit =
         remember(liquidCardSurfaceTint) { { drawRect(liquidCardSurfaceTint) } }
@@ -459,7 +471,11 @@ fun PlayerSheetOverlay(
                             )
                         } else {
                             // 双取景层都缺（理论不会发生）：半透明本色兜底，仍保留质感余地。
-                            Modifier.background(MiuixTheme.colorScheme.background.copy(alpha = 0.85f))
+                            // 4.3.13 曲库国服主题：兜底色也染品红。
+                            Modifier.background(
+                                if (songThemed) SongTheme.Tint.copy(alpha = 0.34f)
+                                else MiuixTheme.colorScheme.background.copy(alpha = 0.85f)
+                            )
                         }
                     } else {
                         Modifier

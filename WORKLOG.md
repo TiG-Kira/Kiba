@@ -874,6 +874,17 @@
 - 发版：commit `9eec320`，tag `v4.3.12`。CI `49851322729` ✅、Release `49851356529` ✅（head_sha=`9eec320`）—— Release `Kiba 4.3.12` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.11/vc237` → `4.3.12/vc238`。
 
+### 4.3.13 · 音乐播放栏国服主题染色（含 sheet 展开动画 / 关闭材质）（vc239）
+- 背景：4.3.12 及之前国服主题染色覆盖了顶栏 / 底栏 / 导航条，但遗漏了「正在播放」迷你条。用户要求曲目页主题打开时迷你条也染、和导航栏一样，且覆盖折叠态与曲目页的展开动画过程；补充「没开材质只开主题的情况也得染色」。
+- 作用域：迷你条两个组件（液态 `LiquidNowPlayingBar` / 柔光 `NowPlayingBar`）的调用点在 `pageBottomBar` 的 `LocalActive` provide 作用域内（`tab==Songs && sub==null && LocalEnabled`），组件内直接读 `LocalActive`；折叠态 / 展开态是同一组件（仅高度被压），主题态随进度全程保持。畅听子页播放条（`sub!=null`）`LocalActive=false`，不染，符合「只有曲库页」。
+- 修复（4 文件）：
+  1. `LiquidNowPlayingBar`：`container` 在主题时 `Tint.copy(0.34f)`（`remember` key 加 `songThemed`）；`onDrawSurface` 与 `backdrop==null` 兜底两分支都染。
+  2. `NowPlayingBar`：`material` 经 `tintedGlassMaterial(puredThinGlass, Tint)`；`backdrop==null` 兜底染品红。玻璃态不加额外 background（与导航栏只染 material 口径一致，避免双重染色）。
+  3. `PlayerSheet.kt`：`PlayerSheetOverlay` 新增 `songThemed` 参数；液态 `liquidCardSurfaceTint`、柔光 `sheetMaterial`、双取景层缺失兜底三分支在主题时染品红。落位后玻璃层本就撤掉（`sheetFullyOpen`），播放页黑底接管，观感不变。
+  4. `KibaMainScreen`：sheet 调用处显式传 `songThemed = selectedTab==Songs && subStack.isEmpty() && songThemeEnabledHere`（sheet 在 Scaffold 之后，读不到 `LocalActive`）。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.12/vc238` → `4.3.13/vc239`。
+
 ---
 
 ## 四、发版流程备忘

@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.kira.kiba.core.playback.SongPlaybackController
 import com.kira.kiba.ui.common.CoverFrame
+import com.kira.kiba.ui.material.SongTheme
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -96,10 +97,17 @@ fun NowPlayingBar(
 ) {
     val track = state.track ?: return
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    // 4.3.13 曲库国服主题：迷你条玻璃底染品红，与柔光底栏 same 口径（换色不换质）。
+    // LocalActive 仅曲库主列表页为 true（调用方 pageBottomBar 内 provide），切页自动
+    // 回落；展开态 / 折叠态是同一组件，主题态随进度全程保持。
+    val songThemed = SongTheme.LocalActive.current
     // 胶囊轮廓（与玻璃导航栏同款 percent-50 圆角）；材质/描边按主题记忆，
     // 避免每次重组都生成新对象（对象身份变化同样会把玻璃拖进重录）。
     val shape = remember { GlassShape(29.dp) }
-    val material = remember(isDark) { GlassMaterials.puredThinGlass(isDark) }
+    val material = remember(isDark, songThemed) {
+        val base = GlassMaterials.puredThinGlass(isDark)
+        if (songThemed) SongTheme.tintedGlassMaterial(base, SongTheme.Tint) else base
+    }
     val stroke = remember(isDark) { GlassEdgeStrokes.forTheme(isDark) }
     Box(
         modifier = modifier
@@ -124,9 +132,13 @@ fun NowPlayingBar(
                             shading = false,
                         )
                 } else {
+                    // 无取景层（关闭真·高级材质）兜底：国服主题仍染品红，其余原样。
                     Modifier
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(MiuixTheme.colorScheme.surface)
+                        .background(
+                            if (songThemed) SongTheme.Tint.copy(alpha = 0.34f)
+                            else MiuixTheme.colorScheme.surface
+                        )
                 },
             )
             .clip(shape)

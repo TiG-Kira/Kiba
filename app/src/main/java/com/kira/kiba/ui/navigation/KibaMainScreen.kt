@@ -2993,6 +2993,10 @@ fun KibaMainScreen() {
           // 内容层、与本 sheet 是兄弟节点，不成环。
           backdrop = glassNavBackdrop,
           liquidCardBackdrop = if (navLiquid) liquidBackdrop else null,
+          // 4.3.13 sheet 展开期卡片随曲库国服主题染色（与迷你条无缝衔接）。口径与
+          // pageBottomBar 的 LocalActive 一致：仅曲目主列表页且主题开；落位后玻璃层
+          // 撤掉自动恢复播放页原样。sheet 在 Scaffold 之后，读不到 LocalActive，显式传。
+          songThemed = selectedTab == KibaTab.Songs && subStack.isEmpty() && songThemeEnabledHere,
       )
     }
       } // 预测性返回预览层 Box

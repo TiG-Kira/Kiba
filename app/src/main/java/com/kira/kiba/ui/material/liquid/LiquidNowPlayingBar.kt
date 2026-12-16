@@ -37,6 +37,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.shapes.Capsule
 import com.kira.kiba.core.playback.SongPlaybackController
 import com.kira.kiba.ui.common.CoverFrame
+import com.kira.kiba.ui.material.SongTheme
 import com.kira.kiba.ui.songplayer.PlayerBarSnapshot
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -73,11 +74,16 @@ fun LiquidNowPlayingBar(
 ) {
     val track = state.track ?: return
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val container = remember(isDark, backgroundBoard) {
-        backgroundBoard ?: if (isDark) {
-            Color(0xFF121212).copy(alpha = 0.40f)
-        } else {
-            Color(0xFFFAFAFA).copy(alpha = 0.40f)
+    // 4.3.13 曲库国服主题：迷你条容器染品红，与液态底栏 same 口径（换色不换质）。
+    // LocalActive 仅曲库主列表页为 true（调用方 pageBottomBar 内 provide），切页自动
+    // 回落；展开态 / 折叠态是同一组件，主题态随进度全程保持。
+    val songThemed = SongTheme.LocalActive.current
+    val container = remember(isDark, backgroundBoard, songThemed) {
+        when {
+            backgroundBoard != null -> backgroundBoard
+            songThemed -> SongTheme.Tint.copy(alpha = 0.34f)
+            isDark -> Color(0xFF121212).copy(alpha = 0.40f)
+            else -> Color(0xFFFAFAFA).copy(alpha = 0.40f)
         }
     }
     val buttonSurface = remember(isDark) {
@@ -125,7 +131,11 @@ fun LiquidNowPlayingBar(
                         onDrawSurface = onDrawSurface,
                     )
                 } else {
-                    Modifier.background(MiuixTheme.colorScheme.surface, Capsule())
+                    // 无取景层（关闭真·高级材质）兜底：国服主题仍染品红，其余原样。
+                    Modifier.background(
+                        if (songThemed) container else MiuixTheme.colorScheme.surface,
+                        Capsule(),
+                    )
                 },
             )
             .clip(Capsule())
