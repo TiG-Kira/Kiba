@@ -816,7 +816,7 @@
 - 修复：国服主题激活时（`bandTintColor != null` / `songThemed`）渐隐层 alpha 恒为 1，展开态也显示；渐隐 stops 不变、色值继续跟随主题色。纯色蒙版 drawBehind，白字大标题画在其上不受影响；液态该层高度受 glassHeight 限制（仅状态栏+折叠高度），不挡标题。折叠态与其他页面（非曲库主题）行为完全不变。
 - 改动文件：`GlassTopAppBar.kt`、`LiquidTopAppBar.kt`（各 1 处 alpha 逻辑）。
 - 验证：`compileDebugKotlin`（JDK21）BUILD SUCCESSFUL。
-- 发版：commit + tag `v4.3.7`，CI / Release 走 `release_apk.yml`。
+- 发版：commit `4494150`，tag `v4.3.7`。CI `49818844227` ✅、Release `49818874694` ✅ —— `app-release.apk`（70,419,725 bytes）。
 - 版本 `4.3.6/vc232` → `4.3.7/vc233`。
 
 ---
