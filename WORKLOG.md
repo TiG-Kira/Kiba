@@ -883,6 +883,7 @@
   3. `PlayerSheet.kt`：`PlayerSheetOverlay` 新增 `songThemed` 参数；液态 `liquidCardSurfaceTint`、柔光 `sheetMaterial`、双取景层缺失兜底三分支在主题时染品红。落位后玻璃层本就撤掉（`sheetFullyOpen`），播放页黑底接管，观感不变。
   4. `KibaMainScreen`：sheet 调用处显式传 `songThemed = selectedTab==Songs && subStack.isEmpty() && songThemeEnabledHere`（sheet 在 Scaffold 之后，读不到 `LocalActive`）。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `ceba1ab`，tag `v4.3.13`。CI `49861050160` ✅、Release `49861075505` ✅（head_sha=`ceba1ab`）—— Release `Kiba 4.3.13` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.12/vc238` → `4.3.13/vc239`。
 
 ---
