@@ -169,6 +169,14 @@ fun LiquidNavigationBar(
         isLightTheme -> Color(0xFFFAFAFA).copy(0.3f)
         else -> Color(0xFF121212).copy(0.3f)
     }
+    // 4.3.9 曲库国服主题：选中态 tag 也跟随主题——底版本体已染品红，选中图标 / 文字
+    // 改纯白（与顶栏白字同口径），否则仍是 tabAccentColor（曲库蓝）在品红底上突兀。
+    // 这里对每个 tab 统一覆盖：Row A 可见层 + Row B 导出层共用，保证玻璃折射取色一致。
+    fun themedSelectedColor(index: Int): Color = if (songThemed) {
+        Color.White
+    } else {
+        selectedColors?.getOrNull(index) ?: accentColor
+    }
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val density = LocalDensity.current
     // 切页触感：抬手提交时给一下短促的 clock tick，和视觉上的液滴吸附对齐。
@@ -654,8 +662,8 @@ fun LiquidNavigationBar(
                 TabContent(
                     item = item,
                     tint = if (i == highlightIndex) {
-                        // 多彩选中态：按 tab 取各自颜色；未配置回落统一 accent
-                        selectedColors?.getOrNull(i) ?: accentColor
+                        // 多彩选中态：按 tab 取各自颜色；未配置回落统一 accent；国服主题改白
+                        themedSelectedColor(i)
                     } else {
                         unselectedTint()
                     },
@@ -716,7 +724,7 @@ fun LiquidNavigationBar(
             items.forEachIndexed { i, item ->
                 TabContent(
                     item = item,
-                    tint = selectedColors?.getOrNull(i) ?: accentColor,
+                    tint = themedSelectedColor(i),
                     // 导出层的淡出同步进录制缓冲：玻璃折射的内容随之淡出，
                     // 收窄后胶囊里只剩背后页面的倒影（与 AM++ 口径一致）
                     modifier = Modifier.graphicsLayer { alpha = latestContentAlpha.value() }

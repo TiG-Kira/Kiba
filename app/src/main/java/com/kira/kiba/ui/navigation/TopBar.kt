@@ -468,7 +468,11 @@ fun KibaGameSwitch(
         }
     }
     val onDrawLiquid: DrawScope.() -> Unit = remember(liquidFill) { { drawRect(liquidFill) } }
+    // 4.3.9 国服主题：柔光档底版材质染成品红（换色不换质，三层 blend mode / blur 保留）。
+    // 此前 SOFT 档直接用 buttonMaterial 未染色，柔光模式下选择器底版仍是白色，与同页
+    // 顶栏按钮（GlassTopAppBar 内已染 material）观感不一致；LIQUID / STANDARD 档早已染色。
     val glassMaterial = GlassTopAppBarDefaults.buttonMaterial()
+        .let { if (songThemed) SongTheme.tintedGlassMaterial(it, SongTheme.Tint) else it }
     val glassStroke = GlassTopAppBarDefaults.buttonStroke()
 
     Box(

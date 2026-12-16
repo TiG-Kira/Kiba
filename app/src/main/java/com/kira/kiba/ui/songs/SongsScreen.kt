@@ -843,6 +843,13 @@ private fun SongGroupCard(
  */
 @Composable
 private fun ListSummaryRow(count: Int, trailing: String) {
+    // 4.3.9 曲库国服主题：概览行改白字（品红动态背景下 onSurface 近黑看不清）。
+    // 内容区未 provide LocalActive，但本 composable 只在曲库列表出现，用全局开关即可。
+    val captionColor = if (SongTheme.LocalEnabled.current) {
+        Color.White
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -852,13 +859,13 @@ private fun ListSummaryRow(count: Int, trailing: String) {
         Text(
             text = "$count 首",
             style = KibaType.caption,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            color = captionColor,
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = trailing,
             style = KibaType.caption,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+            color = captionColor.copy(alpha = 0.75f),
         )
     }
 }

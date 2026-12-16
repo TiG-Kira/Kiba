@@ -832,6 +832,16 @@
   - 旁注：`8a9556f`（4.3.7 WORKLOG 文档提交）曾触发一次 CI `49820459353` 偶发 failure，与本轮代码无关；4.3.8 代码提交 CI/Release 均成功。
 - 版本 `4.3.7/vc233` → `4.3.8/vc234`。
 
+### 4.3.9 · 国服主题三处染色补齐（vc235）
+- 背景：用户截图反馈三点仍未染色——①柔光模式下「舞萌/中二」选择器；②液态玻璃底栏选中态 tag（底栏「曲库」）；③曲库概览行「1732 首 / 默认」仍黑色。
+- 根因 + 修复：
+  1. **柔光选择器**：`KibaGameSwitch` 的 SOFT 档 `Modifier.glass` 直接用 `GlassTopAppBarDefaults.buttonMaterial()` 未染色，而 LIQUID / STANDARD 档早已按 `songThemed` 换主题色。SOFT 档 material 经 `SongTheme.tintedGlassMaterial(it, Tint)` 染成品红（换色不换质，三层 blend / blur 保留），与同页顶栏按钮口径一致。
+  2. **液态底栏选中 tag**：`LiquidNavigationBar` 底版本体（containerColor）4.3.8 已染品红，但选中项 tint 仍取调用方 `selectedColors`（曲库蓝 `0xFF2E7CF6`），在品红底上突兀。新增 `themedSelectedColor(index)`，`LocalActive` 时改纯白（与顶栏白字同口径）；Row A 可见层 + Row B 导出层同用，保证玻璃折射取色一致。非国服主题完全回落原多彩选中态。
+  3. **概览行**：`ListSummaryRow` 用 `onSurfaceVariantSummary`（近黑），品红动态背景下看不清。国服主题（`LocalEnabled`，内容区无 LocalActive 但本组件只在曲库列表出现）时改 `Color.White`，trailing 保留 0.75 alpha 层次。
+- 改动文件：`TopBar.kt`、`LiquidNavigationBar.kt`、`SongsScreen.kt`、`app/build.gradle.kts`（共 28 行）。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.8/vc234` → `4.3.9/vc235`。
+
 ---
 
 ## 四、发版流程备忘
