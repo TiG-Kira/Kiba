@@ -621,7 +621,7 @@
 
 ---
 
-## 三·十九、v4.3.0：Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并（2026-12-16，已编译验证，待发版）
+## 三·十九、v4.3.0：Best50 公告配置化 + 落雪国服曲库三源融合 + 别名三源合并（2026-12-16，已编译验证，已发版）
 
 ### 密钥安全（前置）
 - 用户提供落雪开发者 API 密钥，写入 `local.properties`（`.gitignore` 第 11 行已忽略，**未被 git 追踪**）。
@@ -672,6 +672,8 @@
 
 ### 验证
 - `compileDebugKotlin` BUILD SUCCESSFUL（JDK21，含 sealLxnsCredentials 成功）；local.properties 未被 git 追踪。
+- 发版：commit `bddb21e`，tag `v4.3.0` 已推送。CI main `49748592888` ✅ / Release APK `49748615847` ✅（v4.3.0）。
+  Release `Kiba 4.3.0` 已产出 `app-release.apk`（69,331,399 bytes）。工作区干净，main 与 origin/main 同步（`bddb21e`）。
 - 待真机实测：公告一个月后消失 / 换版本再触发；三源别名在详情页显示且无重复；落雪更新联动曲库刷新；详情页来源文案。
 - 版本 `4.2.31/vc225` → `4.3.0/vc226`。
 
