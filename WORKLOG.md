@@ -914,6 +914,7 @@
   - `DxRatingInfo.kt` 新增 `ServerStatus` + `serverStatuses(context, songId)`：取该曲所有谱面 `serverIds` 并集（`allServers`），判定国服(cn)/美服(usa)/日服(jp)/国际服(intl) 任一谱面提供即「可游玩」；虚拟曲经 `toDxMainId` 反查日服曲目；查不到返回空列表。
   - `SongDetailScreen.kt`：新增 `serverStatuses` produceState（key1=songId）；谱面组上方插入 SectionTitle「歌曲上线情况」+ Card，四个等宽 `ServerStatusChip`（服名 + 圆点 + 可游玩/不可游玩，可游玩用 primary 色、不可游玩用弱化色）；空列表时整组隐藏。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation/ksp 警告，无新增错误）。
+- 发版：commit `1a382be`，tag `v4.3.16`。CI `49994691742` ✅、Release `49994713766` ✅（head_sha=`1a382be`）—— Release `Kiba 4.3.16` 已产出 `app-release.apk`（73,662,944 bytes）。工作区干净，main 与 origin/main 同步。查询时 GitHub API 匿名限流，改用 APK 直链探测（HTTP 206 + content-length 73662944）确认发布成功。
 - 版本 `4.3.15/vc241` → `4.3.16/vc242`。
 
 ---
