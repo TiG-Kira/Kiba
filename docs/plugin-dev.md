@@ -242,13 +242,49 @@ suspend fun demo(host: AppExtensions.HostServices) {
 
 | 方法 | 说明 |
 |---|---|
-| `meEntries(game): List<ExtEntry>` | 账户页「查分器组」条目 |
-| `onMeEntry(game, id)` | 点击回调（广播给全部插件，自行判断 id 归属） |
-| `toolboxEntries(game): List<ExtEntry>` | 账户页「工具箱组」条目 |
-| `onToolboxEntry(game, id)` | 点击回调 |
-| `chartDetailActions(origin): List<ExtChartAction>` | 谱面详情页动作按钮（OFFICIAL=本地曲库谱面 / MAJDATA=Majdata 自制谱） |
-| `onChartDetailAction(actionId, detail)` | 按钮点击，`detail` 是谱面上下文快照（songId/levelIndex 或 chartKey） |
+| `entryRequests(game): List<ExtEntry>` | **统一入口申请**：一次性申报全部入口，每条自带 `placement`（位置）+ `iconKey`（图标）+ id/title/summary/enabled |
+| `onEntryClick(id, placement, game, detail)` | 统一点击回调（广播），`detail` 仅谱面详情位置非空（谱面上下文快照） |
 | `extPageContent(id): (@Composable (ScrollBehavior) -> Unit)?` | 插件页内容，全屏自管；未知 id 返回 null |
+
+> **旧接口已彻底移除**：`meEntries` / `toolboxEntries` / `chartDetailActions` 及各自
+> `onXxx` 回调不再存在；宿主不再为任何位置预留专用挂接点，全部入口由插件统一申请、
+> 宿主按 `placement` 分发渲染。插件必须实现 `entryRequests` 并在其中声明位置与图标。
+
+#### 统一入口申请：位置 + 图标
+
+```kotlin
+override fun entryRequests(game: GameType): List<AppExtensions.ExtEntry> = listOf(
+    AppExtensions.ExtEntry(
+        id = "my.entry",
+        title = "我的入口",
+        summary = "一句话说明",
+    ).apply {
+        runCatching {
+            iconKey = AppExtensions.ExtEntryIcons.CLOUD     // 申请的图标
+            placement = AppExtensions.ExtEntryPlacement.ACCOUNT_TOOLBOX  // 申请的位置
+        }
+    },
+)
+
+override fun onEntryClick(id: String, placement: String, game: GameType,
+                          detail: AppExtensions.ExtChartDetail?) {
+    if (id != "my.entry") return
+    // 自行接管后续流程
+}
+```
+
+- `iconKey` / `placement` 都是 `ExtEntry` 的**类体可变属性**（默认空串），不是构造器
+  参数——构造器签名稳定；赋值一律 `runCatching` 包裹（新插件打旧宿主时字段不存在也不会崩）。
+- 位置 key 见 `AppExtensions.ExtEntryPlacement`：`ACCOUNT_SCORES`（账户·查分器）、
+  `ACCOUNT_TOOLBOX`（账户·工具箱）、`CHART_DETAIL_OFFICIAL`（官方谱面详情）、
+  `CHART_DETAIL_MAJDATA`（Majdata 自制谱详情）。空 / 未知位置不显示。
+- 图标 key 见 `AppExtensions.ExtEntryIcons`（`SCAN` / `CLOUD` / `TUNE` / `LOCK` /
+  `PLAYLIST` / `MUSIC` / `DOWNLOAD` / `UPDATE` / `INFO` / `SETTINGS` / `SEARCH` /
+  `PLAY` / `CHARTS` / `FAVORITES` / `REFRESH` / `THEME`）。
+  **未申请 / 空串 / 未知 key 一律回退默认插件图标**（Layers / 紫色），不会隐藏入口。
+- 宿主侧图标映射集中在 `ui/icon/PluginEntryIcons.kt`，位置渲染集中在 `ui/common/PluginEntryRows.kt`。
+- 插件管理页（设置 → 插件）会展示每个插件申请的入口位置；`summary` 即该页显示的插件说明，
+  没有说明则显示为空。
 
 ### 其他
 

@@ -325,7 +325,8 @@ sealed interface KibaSubPage {
         override val title: String = "谱面详情"
     }
 
-    /** 落雪谱面预览（WebView 加载落雪官方谱面确认播放页，舞萌专用）。
+    /** 落雪谱面预览（WebView 加载落雪官方谱面确认播放页；舞萌 + 中二共用）。
+     *  URL 带 game=chunithm 即为中二预览（封面候选链按此切换）。
      *  songTitle/songSubtitle/songId/songImageUrl 透传给后台媒体通知（曲名、难度、封面）。 */
     data class ChartPreview(
         val url: String,
@@ -495,6 +496,11 @@ sealed interface KibaSubPage {
     /** 混搭材质配置（设置 → 材质风格「混搭」→「配置混搭材质」）。 */
     data object MaterialMix : KibaSubPage {
         override val title: String = "配置混搭材质"
+    }
+
+    /** 插件管理（设置 → 插件 → 进入本页）：安装 / 卸载 / 启停 + 申请的入口位置展示。 */
+    data object Plugins : KibaSubPage {
+        override val title: String = "插件"
     }
 
     /** 自定义头像（设置页点击进入）：选图 → 1:1 裁切 → 落盘，账户页顶栏立刻生效。 */
@@ -1161,6 +1167,9 @@ fun KibaMainScreen() {
                 songId = target.songId,
                 difficultyOrdinal = target.difficultyOrdinal,
                 scrollBehavior = scrollBehavior,
+                onOpenPreview = { url, t, s, id, img ->
+                    pushPage(KibaSubPage.ChartPreview(url, t, s, id, img))
+                },
             )
             is KibaSubPage.Best50 -> Best50Screen(
                 scrollBehavior = scrollBehavior,
@@ -1276,6 +1285,7 @@ fun KibaMainScreen() {
             )
             is KibaSubPage.DeviceScore -> DeviceScoreScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.MaterialMix -> MaterialMixScreen(scrollBehavior = scrollBehavior)
+            is KibaSubPage.Plugins -> com.kira.kiba.ui.settings.PluginsScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.AvatarCrop -> AvatarCropScreen(onDone = { popPage() })
             is KibaSubPage.About -> AboutScreen(scrollBehavior = scrollBehavior)
             is KibaSubPage.ExtPage -> {
@@ -1388,6 +1398,7 @@ fun KibaMainScreen() {
                 onOpenAbout = { pushPage(KibaSubPage.About) },
                 onOpenDeviceScore = { pushPage(KibaSubPage.DeviceScore) },
                 onOpenMaterialMix = { pushPage(KibaSubPage.MaterialMix) },
+                onOpenPlugins = { pushPage(KibaSubPage.Plugins) },
                 onOpenAvatarCrop = { pushPage(KibaSubPage.AvatarCrop) },
             )
         }

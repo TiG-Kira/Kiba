@@ -56,6 +56,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - chart_id：曲目 id 原样（落雪 CDN 的 simai 谱面一曲一份、含全部难度，无 DX 偏移）；
  * - difficulty：0 = BASIC … 4 = Re:MASTER（与本地 level_index 一致；宴谱省略，页面自选）。
  *
+ * 中二节奏复用同一预览页：URL 多带 `game=chunithm`，difficulty = 0..4（BASIC..ULTIMA）
+ * 或 5（WORLD'S END）；网页顶栏隐藏逻辑两游戏共用（见 [injectKibaStyle]），
+ * 封面候选链按 URL 中的 game 参数切到中二专属源。
+ *
  * 失败兜底：WebView 加载失败（断网 / CDN 异常）时给出「用浏览器打开」入口，
  * 用户仍可跳到落雪网页播放。
  *
@@ -76,6 +80,9 @@ fun ChartPreviewScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    // 中二预览页带 game=chunithm：封面走中二专属候选链（水鱼 chunithm CDN / 落雪 chunithm jacket）；
+    // 舞萌保持原 maimai 候选链。媒体通知封面与 UI 封面同源，避免中二曲通知显示成错误封面。
+    val isChuni = remember(url) { url.contains("game=chunithm") }
     // 后台播放器是否留有同 url 的 WebView（mini 播放中返回同谱面）：复用则不在加载态
     val isReused = ChartPreviewPlayer.current(url) != null
     var loading by remember(url) { mutableStateOf(!isReused) }
@@ -136,7 +143,11 @@ fun ChartPreviewScreen(
             songTitle = title,
             songSubtitle = subtitle,
             // 媒体通知封面候选链（与 UI 封面同一套源，复用 Coil 磁盘缓存）
-            coverCandidates = CoverSources.candidates(songId, songImageUrl),
+            coverCandidates = if (isChuni) {
+                CoverSources.chuniCandidates(songId)
+            } else {
+                CoverSources.candidates(songId, songImageUrl)
+            },
             newSongId = songId,
             newSongImageUrl = songImageUrl,
         )

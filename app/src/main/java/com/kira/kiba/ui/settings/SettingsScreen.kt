@@ -94,6 +94,7 @@ fun SettingsScreen(
     onOpenDeviceScore: () -> Unit,
     onOpenAvatarCrop: () -> Unit,
     onOpenMaterialMix: () -> Unit = {},
+    onOpenPlugins: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val themeMode by KibaState.themeMode.collectAsState()
@@ -129,12 +130,6 @@ fun SettingsScreen(
     var clearingNet by remember { mutableStateOf(false) }
     var showNetClearConfirm by remember { mutableStateOf(false) }
 
-    // ── 插件安装结果（设置页尾部统一弹窗提示成功 / 失败）──
-    var installResult by remember { mutableStateOf<String?>(null) }
-    var installOk by remember { mutableStateOf(false) }
-    // 插件卸载（顶层状态：确认对话框与列表刷新跨 item 作用域共享）
-    var uninstallTick by remember { mutableIntStateOf(0) }
-    var pendingDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // ── 查分器数据源（舞萌 / 中二各自独立） ──
     var maimaiSource by remember { mutableStateOf(SpUtil.getScoreSource(GameType.MAIMAI)) }
@@ -613,94 +608,19 @@ fun SettingsScreen(
             }
 
             // ── 插件 ──
-            // 插件以 zip 包形式经系统文件选择器导入（zip + dex，DexClassLoader 动态加载），
-            // 支持多插件并存；官方签名插件开放全部接口，社区插件功能受限（数据流类挂接点不参与）。
+            // 插件管理（安装 / 卸载 / 启停 / 申请的入口位置）已独立成页，设置页只留入口。
             item(key = "plugin_title") { SectionTitle("插件") }
             item(key = "plugin_card") {
-                val plugins = remember(uninstallTick, installResult) {
-                    com.kira.kiba.core.host.AppExtensions.pluginInfos()
-                }
-                val appCtx = context.applicationContext as android.app.Application
-                val pluginPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-                    androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-                ) { uri ->
-                    if (uri != null) {
-                        runCatching {
-                            com.kira.kiba.core.host.PluginLoader.install(context, uri, appCtx)
-                        }.fold(
-                            onSuccess = { result ->
-                                val info = result.info
-                                installOk = true
-                                // 升级语义：同 id 导入 = 覆盖升级（数据保留），提示与首装区分
-                                installResult = if (result.upgraded) {
-                                    val from = result.oldVersion?.takeIf { it.isNotBlank() } ?: "未知版本"
-                                    "插件「${info.name}」已升级（$from → ${info.version}），" +
-                                        "激活状态与配置已保留" +
-                                        if (info.trusted) " · 官方签名" else " · 社区插件（功能受限）"
-                                } else {
-                                    "插件「${info.name}」安装成功（${info.version}）" +
-                                        if (info.trusted) " · 官方签名" else " · 社区插件（功能受限）"
-                                }
-                            },
-                            onFailure = { e ->
-                                installOk = false
-                                installResult = e.message ?: "安装失败：未知错误"
-                            },
-                        )
-                    }
+                val pluginCount = remember {
+                    com.kira.kiba.core.host.AppExtensions.pluginInfos().size
                 }
                 KibaPanel {
                     ArrowPreference(
-                        title = "导入插件",
-                        summary = "选择 .zip 插件包",
-                        startAction = { PrefIcon(MiuixIcons.Add, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
-                        onClick = {
-                            pluginPicker.launch(
-                                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
-                            )
-                        },
+                        title = "插件管理",
+                        summary = if (pluginCount == 0) "安装、启用与查看已安装插件" else "已安装 $pluginCount 个插件",
+                        startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
+                        onClick = onOpenPlugins,
                     )
-                    plugins.forEach { plugin ->
-                        // tick：启停走插件回调（无 StateFlow），计数触发重组重读状态
-                        var enabledTick by remember(plugin.id) { mutableIntStateOf(0) }
-                        val enabled = remember(enabledTick) {
-                            com.kira.kiba.core.host.AppExtensions.pluginEnabled(plugin.id)
-                        }
-                        SwitchPreference(
-                            checked = enabled,
-                            onCheckedChange = { want ->
-                                if (want) {
-                                    // 插件可能拒绝启用（验证未通过）并自行打开验证页面
-                                    com.kira.kiba.core.host.AppExtensions.onPluginEnableRequested(plugin.id, context)
-                                } else {
-                                    com.kira.kiba.core.host.AppExtensions.onPluginDisabled(plugin.id, context)
-                                }
-                                enabledTick++
-                            },
-                            title = plugin.name + if (plugin.trusted) "" else "（社区）",
-                            summary = "v${plugin.version} · " + if (enabled) "已启用" else "未启用",
-                            startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
-                            endActions = {
-                                // 卸载入口：点击弹确认对话框，确认后注销运行时实例并删除安装目录
-                                androidx.compose.foundation.layout.Box(
-                                    modifier = Modifier.clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                        indication = null,
-                                    ) { pendingDelete = plugin.id to plugin.name },
-                                ) {
-                                    PrefIcon(MiuixIcons.Delete, com.kira.kiba.ui.common.KibaIconTint.RED)
-                                }
-                            },
-                        )
-                    }
-                    if (plugins.isEmpty()) {
-                        ArrowPreference(
-                            title = "暂无已安装的插件",
-                            summary = "通过上方「导入插件」安装",
-                            enabled = false,
-                            startAction = { PrefIcon(MiuixIcons.Tune, com.kira.kiba.ui.common.KibaIconTint.PURPLE) },
-                        )
-                    }
                 }
             }
 
@@ -714,54 +634,6 @@ fun SettingsScreen(
                         startAction = { PrefIcon(MiuixIcons.Info, com.kira.kiba.ui.common.KibaIconTint.CYAN) },
                         onClick = onOpenAbout,
                     )
-                }
-            }
-        }
-    }
-
-    if (installResult != null) {
-        KibaGlassDialog(
-            show = true,
-            title = if (installOk) "插件安装成功" else "插件安装失败",
-            summary = installResult!!,
-            onDismissRequest = { installResult = null },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Button(onClick = { installResult = null }, colors = ButtonDefaults.buttonColorsPrimary()) {
-                    Text(text = "知道了")
-                }
-            }
-        }
-    }
-
-    // 插件卸载确认：注销运行时实例并删除安装目录（插件启用态随目录一起消失）
-    pendingDelete?.let { (id, name) ->
-        KibaGlassDialog(
-            show = true,
-            title = "卸载插件",
-            summary = "移除「$name」，其启用状态、激活信息与协议配置一并删除，不可撤销。",
-            onDismissRequest = { pendingDelete = null },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(text = "取消", onClick = { pendingDelete = null })
-                Spacer(Modifier.width(12.dp))
-                Button(
-                    onClick = {
-                        runCatching {
-                            com.kira.kiba.core.host.PluginLoader.uninstall(context, id)
-                        }
-                        pendingDelete = null
-                        uninstallTick++
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text(text = "卸载")
                 }
             }
         }

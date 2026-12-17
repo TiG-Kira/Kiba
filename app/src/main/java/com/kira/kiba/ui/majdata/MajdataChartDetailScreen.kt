@@ -42,7 +42,6 @@ import com.kira.kiba.core.playback.SongPlaybackController
 import com.kira.kiba.core.host.AppExtensions
 import com.kira.kiba.core.host.AppExtensions.ExtChartDetail
 import com.kira.kiba.core.host.AppExtensions.ExtChartOrigin
-import com.kira.kiba.ui.common.ChartDetailExtActions
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.difficultyColor
 import com.kira.kiba.ui.common.pageContentPadding
@@ -263,23 +262,24 @@ fun MajdataChartDetailScreen(
                 }
             }
 
-            // ── 插件动作区（操作卡之后；无插件注册动作时不渲染）──
-            if (AppExtensions.chartDetailActions(ExtChartOrigin.MAJDATA).isNotEmpty()) {
-                item(key = "ext_actions") {
-                    ChartDetailExtActions(origin = ExtChartOrigin.MAJDATA) {
-                        val s = summary
-                        ExtChartDetail(
-                            origin = ExtChartOrigin.MAJDATA,
-                            songId = -1,
-                            levelIndex = -1,
-                            chartKey = chartId,
-                            title = s?.title ?: "",
-                            artist = s?.artist ?: s?.designer ?: "",
-                            // maidata 内含全部难度（难度选择由插件确认页完成），这里带全量等级标签
-                            level = s?.levels?.filterNotNull()?.joinToString(" / ") ?: "",
-                            ds = 0.0,
-                        )
-                    }
+            // ── 插件申请入口（按 CHART_DETAIL_MAJDATA 位置分发；无申请时不渲染）──
+            item(key = "ext_actions") {
+                com.kira.kiba.ui.common.PluginEntryCard(
+                    placement = AppExtensions.ExtEntryPlacement.CHART_DETAIL_MAJDATA,
+                    game = com.kira.kiba.core.model.GameType.MAIMAI,
+                ) {
+                    val s = summary
+                    ExtChartDetail(
+                        origin = ExtChartOrigin.MAJDATA,
+                        songId = -1,
+                        levelIndex = -1,
+                        chartKey = chartId,
+                        title = s?.title ?: "",
+                        artist = s?.artist ?: s?.designer ?: "",
+                        // maidata 内含全部难度（难度选择由插件确认页完成），这里带全量等级标签
+                        level = s?.levels?.filterNotNull()?.joinToString(" / ") ?: "",
+                        ds = 0.0,
+                    )
                 }
             }
 

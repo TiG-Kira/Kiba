@@ -45,6 +45,8 @@ import com.kira.kiba.ui.common.ChuniDifficultyChip
 import com.kira.kiba.ui.common.ChuniFcBadge
 import com.kira.kiba.ui.common.ChuniInfoTile
 import com.kira.kiba.ui.common.EmptyStateCard
+import com.kira.kiba.ui.common.ColoredPrefIcon
+import com.kira.kiba.ui.common.KibaIconTint
 import com.kira.kiba.ui.common.KibaPanel
 import com.kira.kiba.ui.common.KibaStatRow
 import com.kira.kiba.ui.common.KibaStatTile
@@ -63,6 +65,9 @@ import com.kira.kiba.ui.theme.kibaHairlineColor
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import com.kira.kiba.ui.icon.*
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -78,6 +83,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 注意：「谱面满连击」是谱面物量（所有人一样），不是玩家自己的连击 —— 中二体系不记录
  * 玩家单次连击；主源切落雪后谱面普遍带物量，个别谱面缺 combo 时显示「暂缺」而非 0。
  * 中二无 BREAK 扣分机制、无 Rating 档位表、不支持分享，故不展示舞萌对应区块。
+ *
+ * 落雪谱面预览入口：与舞萌同款 App 内 WebView（[ChartPreviewScreen]），URL 带
+ * `game=chunithm` 让落雪加载中二播放器（chunithm-chart-engine），网页顶栏由
+ * [injectKibaStyle] 统一隐藏（复用舞萌侧 JS，两游戏同页同构）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,6 +94,7 @@ fun ChuniChartDetailScreen(
     songId: Int,
     difficultyOrdinal: Int,
     scrollBehavior: ScrollBehavior,
+    onOpenPreview: (url: String, title: String, subtitle: String, songId: Int, imageUrl: String) -> Unit,
 ) {
     val db = remember { AppDataBase.getInstance() }
 
@@ -135,6 +145,31 @@ fun ChuniChartDetailScreen(
                 ChuniChartHeaderCard(chart = currentChart, song = song, accent = accent)
             }
 
+            // ── 落雪谱面预览入口（App 内 WebView，加载失败可回退浏览器）──
+            item(key = "preview") {
+                KibaPanel {
+                    ArrowPreference(
+                        title = "谱面预览",
+                        summary = "落雪官方谱面确认页，随音乐查看物量分布",
+                        startAction = {
+                            ColoredPrefIcon(
+                                icon = MiuixIcons.Play,
+                                tint = KibaIconTint.GREEN,
+                            )
+                        },
+                        onClick = {
+                            onOpenPreview(
+                                chuniChartPreviewUrl(songId, difficultyOrdinal),
+                                song?.title ?: "未知曲目",
+                                chuniDifficultyLabel(difficultyOrdinal),
+                                songId,
+                                song?.imageUrl ?: "",
+                            )
+                        },
+                    )
+                }
+            }
+
             // ── 我的成绩（紧跟谱面头）──
             val record = records.firstOrNull { it.levelIndex == difficultyOrdinal }
             if (record != null) {
@@ -176,6 +211,19 @@ fun ChuniChartDetailScreen(
         }
     }
 }
+
+/**
+ * 落雪中二谱面预览页 URL。
+ *
+ * 落雪 `/chart` 同页双游戏：`game=chunithm` 走 chunithm-chart-engine 播放器，
+ * `chart_id` = 中二曲目 id（落雪库原样），`difficulty` = 0..4（BASIC..ULTIMA，
+ * 与本地 difficultyIndex / level_index 同口径）；5 = WORLD'S END 页面自带难度按钮，
+ * 这里也原样透传，落雪引擎无数据时自动落到可选难度。
+ *
+ * 网页顶栏隐藏、加载失败回退浏览器、后台播放均由 [ChartPreviewScreen] 统一负责。
+ */
+internal fun chuniChartPreviewUrl(songId: Int, difficultyOrdinal: Int): String =
+    "https://maimai.lxns.net/chart?game=chunithm&chart_id=$songId&difficulty=$difficultyOrdinal"
 
 /** 谱面头 hero：难度色渐变底 + 大定数 + 难度 chip + 歌名/艺术家 + 发丝线 + 谱师/物量。 */
 @Composable

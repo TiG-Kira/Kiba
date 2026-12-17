@@ -131,14 +131,6 @@ object AppExtensions {
     enum class ExtChartOrigin { OFFICIAL, MAJDATA }
 
     /**
-     * 谱面详情页动作按钮（展示类挂接点的条目 DTO，如第三方游玩器入口）。
-     */
-    data class ExtChartAction(
-        val id: String,
-        val title: String,
-    )
-
-    /**
      * 谱面详情页上下文快照（点击动作按钮时传给插件的中性 DTO）。
      * 字段按来源分类取值：OFFICIAL 填 songId / levelIndex，MAJDATA 填 chartKey。
      */
@@ -209,41 +201,34 @@ object AppExtensions {
          */
         fun consumeRecordsRefresh(game: GameType): Boolean = false
 
-        /** 账户页查分器组的插件条目。未授权返回空列表。 */
-        fun meEntries(game: GameType): List<ExtEntry> = emptyList()
-
-        /** 账户页插件条目点击（广播给全部插件，由插件自行判断 id 归属）。 */
-        fun onMeEntry(game: GameType, id: String) {}
+        /**
+         * 统一入口申请（展示类挂接点的唯一出口，全部插件可参与）。
+         *
+         * 插件在这里一次性申报**全部**入口，每条 [ExtEntry] 自带：
+         * - [ExtEntry.placement]：申请的位置（[ExtEntryPlacement] 四类之一）；
+         * - [ExtEntry.iconKey]：申请的图标（[ExtEntryIcons] 之一，缺省回退默认插件图标）；
+         * - id / title / summary / enabled：条目固有属性。
+         *
+         * 宿主不再为任何页面预留专用挂接点：聚合后按 placement 分发到对应位置渲染，
+         * 插件不感知宿主页面的实现细节。带默认实现（跨 dex 二进制兼容铁律）——
+         * 未适配的旧插件返回空列表，不显示入口但不会被卸载。
+         */
+        fun entryRequests(game: GameType): List<ExtEntry> = emptyList()
 
         /**
-         * 账户页「工具箱组」的插件条目（展示类挂接点，全部插件可参与）。
-         * 与 [meEntries] 分开成组：查分器组收数据通道类入口，工具箱组收工具类入口。
-         * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
+         * 统一入口点击（广播给全部插件，由插件自行判断 id 归属）。
+         *
+         * [placement] 为申请时的位置；谱面详情位置额外带 [detail] 上下文快照
+         * （其余位置为 null）。插件按 id + placement 自行接管后续流程。
+         * 带默认实现（跨 dex 二进制兼容铁律）。
          */
-        fun toolboxEntries(game: GameType): List<ExtEntry> = emptyList()
-
-        /** 账户页工具箱组插件条目点击（广播给全部插件，由插件自行判断 id 归属）。 */
-        fun onToolboxEntry(game: GameType, id: String) {}
+        fun onEntryClick(id: String, placement: String, game: GameType, detail: ExtChartDetail? = null) {}
 
         /**
          * 插件页面内容。[ExtPage(id)] 渲染时回调；返回 null（未授权 / 未知 id）时
          * 宿主渲染空占位。返回的 composable 由插件全屏自管（含顶栏返回行为）。
          */
         fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? = null
-
-        /**
-         * 谱面详情页动作按钮（展示类挂接点，全部插件可参与）。
-         * 宿主在谱面详情页（来源 = [origin]）渲染插件注册的按钮条目。
-         * 带默认实现——旧版插件不改此方法也能被加载（跨 dex 二进制兼容铁律）。
-         */
-        fun chartDetailActions(origin: ExtChartOrigin): List<ExtChartAction> = emptyList()
-
-        /**
-         * 谱面详情页动作按钮点击（广播给全部插件，由插件自行判断 id 归属）。
-         * [detail] 为当前谱面上下文快照；插件据此自行接管后续流程。
-         * 带默认实现（跨 dex 二进制兼容铁律）。
-         */
-        fun onChartDetailAction(actionId: String, detail: ExtChartDetail) {}
 
         /**
          * 插件间通信桥：其他插件向本插件发起的一次同步动作请求。
@@ -307,7 +292,70 @@ object AppExtensions {
         val summary: String,
         /** false = 入口置灰不可点（实现方按需说明原因）。 */
         val enabled: Boolean = true,
-    )
+    ) {
+        /**
+         * 插件申请的入口图标 key（[ExtEntryIcons] 中的常量；空串 / 未知 key = 宿主回退默认插件图标）。
+         *
+         * 跨 dex 铁律：**不作为构造器参数、不放进 data class 主构造**——改构造器签名会让
+         * 已安装的旧版插件 dex 在 `<init>(String,String,String,boolean)` 上 NoSuchMethodError。
+         * 这里用类体可变属性（默认值空串）：旧插件不赋值 → 宿主读空串 → 默认图标；
+         * 新插件构造后 `apply { iconKey = ExtEntryIcons.CLOUD }` 赋值即可。
+         * 字段与存取器随 `AppExtensions$*` 的 R8 外科 keep 一起保留。
+         */
+        var iconKey: String = ""
+
+        /**
+         * 插件申请的入口位置（[ExtEntryPlacement] 中的常量；空串 / 未知值 = 宿主不显示）。
+         *
+         * 与 [iconKey] 同样放在类体：旧插件构造签名 `<init>(String,String,String,boolean)` 不变。
+         * 宿主按本字段把入口分发到对应页面/分组，不再为任何位置预留专用挂接点。
+         */
+        var placement: String = ""
+    }
+
+    /**
+     * 插件入口位置库：**只传字符串 key**，宿主按 key 决定把入口渲染到哪个页面/分组。
+     * 全部 `const val` 编译期内联，旧宿主加载新插件不因缺类报错；新位置可向后追加。
+     */
+    object ExtEntryPlacement {
+        /** 账户页「查分器」分组。 */
+        const val ACCOUNT_SCORES = "account_scores"
+
+        /** 账户页「工具」分组（其它工具卡）。 */
+        const val ACCOUNT_TOOLBOX = "account_toolbox"
+
+        /** 谱面详情页（本地曲库官方谱）。 */
+        const val CHART_DETAIL_OFFICIAL = "chart_detail_official"
+
+        /** 谱面详情页（Majdata 自制谱）。 */
+        const val CHART_DETAIL_MAJDATA = "chart_detail_majdata"
+    }
+
+    /**
+     * 插件入口图标库：**只有 key 字符串过 dex 边界**，真实 ImageVector / 语义色由宿主
+     * （app 模块 `PluginEntryIcons`）统一提供——插件不携带、也不引用任何图标资源。
+     *
+     * 全部为 `const val`（编译期内联到插件 dex），旧宿主加载新插件时也不会因缺类报错。
+     * 未列出的 key 由宿主回退默认插件图标，故新 key 可向后附加而不破坏旧宿主。
+     */
+    object ExtEntryIcons {
+        const val SCAN = "scan"
+        const val CLOUD = "cloud"
+        const val TUNE = "tune"
+        const val LOCK = "lock"
+        const val PLAYLIST = "playlist"
+        const val MUSIC = "music"
+        const val DOWNLOAD = "download"
+        const val UPDATE = "update"
+        const val INFO = "info"
+        const val SETTINGS = "settings"
+        const val SEARCH = "search"
+        const val PLAY = "play"
+        const val CHARTS = "charts"
+        const val FAVORITES = "favorites"
+        const val REFRESH = "refresh"
+        const val THEME = "theme"
+    }
 
     // ==================== 宿主能力（应用 → 插件 单向供给） ====================
 
@@ -624,6 +672,20 @@ object AppExtensions {
         }.getOrNull()
     }
 
+    /**
+     * 指定插件在统一入口申请里申报的所有位置 key（去重）。
+     * 插件管理页据此展示「申请的入口位置」；未申请 / 旧插件返回空列表。
+     * 只问目标插件一次，避免广播式遍历（与 pluginInfos 的 id 口径一致）。
+     */
+    fun entryPlacementsOf(pluginId: String, game: GameType): List<String> {
+        val e = byId(pluginId) ?: return emptyList()
+        return runCatching { e.provider.entryRequests(game) }
+            .getOrDefault(emptyList())
+            .map { it.placement }
+            .filter { it.isNotBlank() }
+            .distinct()
+    }
+
     /** 指定插件是否已启用（宿主侧崩溃禁用集优先；再实时复验插件自报状态）。 */
     fun pluginEnabled(id: String): Boolean {
         if (id in disabledIds) return false
@@ -695,35 +757,20 @@ object AppExtensions {
             runCatching { e.provider.consumeRecordsRefresh(game) }.getOrDefault(false)
         }
 
-    /** 账户页插件条目聚合（全部插件均可参与展示类挂接点）。 */
-    fun meEntries(game: GameType): List<ExtEntry> =
-        entries.fold(emptyList()) { acc, e ->
-            acc + (runCatching { e.provider.meEntries(game) }.getOrDefault(emptyList()))
-        }
-
-    fun onMeEntry(game: GameType, id: String) {
-        entries.forEach { e -> runCatching { e.provider.onMeEntry(game, id) } }
-    }
-
-    /** 账户页工具箱组插件条目聚合（展示类挂接点，全部插件可参与）。 */
-    fun toolboxEntries(game: GameType): List<ExtEntry> =
-        entries.fold(emptyList()) { acc, e ->
-            acc + (runCatching { e.provider.toolboxEntries(game) }.getOrDefault(emptyList()))
-        }
-
-    fun onToolboxEntry(game: GameType, id: String) {
-        entries.forEach { e -> runCatching { e.provider.onToolboxEntry(game, id) } }
-    }
-
-    /** 谱面详情页动作按钮聚合（展示类挂接点，全部插件可参与）。 */
-    fun chartDetailActions(origin: ExtChartOrigin): List<ExtChartAction> =
+    /**
+     * 统一入口申请聚合（唯一展示类入口来源）：全部插件一次性申报，宿主按 placement 分发。
+     * 单条申请抛错不影响其它插件 / 其它位置；未申请位置的旧插件在此返回空。
+     */
+    fun entryRequests(game: GameType): List<ExtEntry> =
         activeEntries().fold(emptyList()) { acc, e ->
-            acc + (runCatching { e.provider.chartDetailActions(origin) }.getOrDefault(emptyList()))
+            acc + (runCatching { e.provider.entryRequests(game) }.getOrDefault(emptyList()))
         }
 
-    /** 谱面详情页动作按钮点击（广播给全部插件，由插件自行判断 id 归属）。 */
-    fun onChartDetailAction(actionId: String, detail: ExtChartDetail) {
-        activeEntries().forEach { e -> runCatching { e.provider.onChartDetailAction(actionId, detail) } }
+    /** 统一入口点击分发（广播：全部插件按 id + placement 自行判断是否处理）。 */
+    fun onEntryClick(id: String, placement: String, game: GameType, detail: ExtChartDetail? = null) {
+        activeEntries().forEach { e ->
+            runCatching { e.provider.onEntryClick(id, placement, game, detail) }
+        }
     }
 
     fun extPageContent(id: String): (@Composable (ScrollBehavior) -> Unit)? {

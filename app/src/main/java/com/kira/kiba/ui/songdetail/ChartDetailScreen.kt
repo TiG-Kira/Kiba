@@ -63,7 +63,6 @@ import com.kira.kiba.ui.common.HGap
 import com.kira.kiba.core.host.AppExtensions
 import com.kira.kiba.core.host.AppExtensions.ExtChartDetail
 import com.kira.kiba.core.host.AppExtensions.ExtChartOrigin
-import com.kira.kiba.ui.common.ChartDetailExtActions
 import com.kira.kiba.ui.common.SectionTitle
 import com.kira.kiba.ui.common.RankBadge
 import com.kira.kiba.ui.common.ComboBadge
@@ -199,21 +198,22 @@ fun ChartDetailScreen(
             }
             } // 超前曲隐藏谱面预览
 
-            // ── 插件动作区（谱面预览之后；无插件注册动作时不渲染）──
-            if (AppExtensions.chartDetailActions(ExtChartOrigin.OFFICIAL).isNotEmpty()) {
-                item(key = "ext_actions") {
-                    ChartDetailExtActions(origin = ExtChartOrigin.OFFICIAL) {
-                        ExtChartDetail(
-                            origin = ExtChartOrigin.OFFICIAL,
-                            songId = songId,
-                            levelIndex = difficultyOrdinal,
-                            chartKey = "",
-                            title = song?.title ?: "",
-                            artist = song?.artist ?: "",
-                            level = currentChart.level,
-                            ds = currentChart.ds,
-                        )
-                    }
+            // ── 插件申请入口（按 CHART_DETAIL_OFFICIAL 位置分发；无申请时不渲染）──
+            item(key = "ext_actions") {
+                com.kira.kiba.ui.common.PluginEntryCard(
+                    placement = AppExtensions.ExtEntryPlacement.CHART_DETAIL_OFFICIAL,
+                    game = com.kira.kiba.core.model.GameType.MAIMAI,
+                ) {
+                    ExtChartDetail(
+                        origin = ExtChartOrigin.OFFICIAL,
+                        songId = songId,
+                        levelIndex = difficultyOrdinal,
+                        chartKey = "",
+                        title = song?.title ?: "",
+                        artist = song?.artist ?: "",
+                        level = currentChart.level,
+                        ds = currentChart.ds,
+                    )
                 }
             }
 
