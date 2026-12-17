@@ -1,6 +1,8 @@
 package com.kira.kiba.ui.songdetail
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +63,7 @@ import com.kira.kiba.ui.common.VGap
 import com.kira.kiba.ui.common.RankBadge
 import com.kira.kiba.ui.common.ComboBadge
 import com.kira.kiba.ui.common.SyncBadge
+import com.kira.kiba.ui.common.SongVersionLogo
 import com.kira.kiba.ui.common.difficultyColor
 import com.kira.kiba.ui.common.difficultyLabel
 import com.kira.kiba.ui.common.pageContentPadding
@@ -191,7 +197,8 @@ fun SongDetailScreen(
                             .fillMaxWidth()
                             .padding(16.dp),
                     ) {
-                        // 头行：类型贴图 + （仅锁定时显示的）解锁提示——降噪，未锁定不占位
+                        // 头行：类型贴图（DX/标准） + 超前/解锁 tag；曲目编号挪到本行右侧。
+                        // 右侧编号 tag 与数字紧贴卡片右缘，和左侧贴图左右间距视觉对齐。
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             ChartTypeChip(type = currentSong.type)
                             if (dxMeta.songTag != DxRatingInfo.TagKind.NONE) {
@@ -199,29 +206,56 @@ fun SongDetailScreen(
                                 AdvanceTagChip(dxMeta.songTag.label)
                             }
                             Spacer(Modifier.weight(1f))
-                            if (isLocked) MetaChip("需解锁 · DXRating")
+                            if (isLocked) {
+                                MetaChip("需解锁 · DXRating")
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            // 编号 tag + 右侧编号数字
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MetaChip("编号")
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${currentSong.id}",
+                                    style = MiuixTheme.textStyles.body1,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
-                        // 2×2 网格：BPM / 流派 / 版本 / 编号——标签上值下，同宽对齐
+                        // 2×2 对称四方框：BPM / 流派 / 版本 / 对应标准版本
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             InfoTile("BPM", "${currentSong.bpm}", Modifier.weight(1f))
                             InfoTile("流派", currentSong.genre, Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // 超前曲目：版本显示「超前」；否则按国服 from
-                            InfoTile(
-                                "版本",
-                                if (dxMeta.songTag == DxRatingInfo.TagKind.AHEAD) "超前" else currentSong.from,
-                                Modifier.weight(1f),
+                        val stdVer = dxMeta.standardVersion
+                        if (stdVer == null) {
+                            // FiNALE(含)以前的在架曲：无「对应标准版本」，版本框独占一横行
+                            VersionTile(
+                                label = "版本",
+                                value = if (SongVersionLogo.isNew(dxMeta.songTag)) "超前" else currentSong.from,
+                                logoRes = SongVersionLogo.cnVersion(currentSong.from),
+                                isNew = SongVersionLogo.isNew(dxMeta.songTag),
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            InfoTile("编号", "${currentSong.id}", Modifier.weight(1f))
-                        }
-                        // 对应标准版本（日服 song.version）；FiNALE 及之前旧版 standardVersion 为 null 不显示。
-                        // 占满一横行的内部卡片（与 InfoTile 同一语言，宽度独立于 2×2 网格）
-                        dxMeta.standardVersion?.let { stdVer ->
-                            Spacer(Modifier.height(8.dp))
-                            InfoTile("对应标准版本", stdVer, Modifier.fillMaxWidth())
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // 版本框：国服版本贴图（超前用 NEW 徽章）
+                                VersionTile(
+                                    label = "版本",
+                                    value = if (SongVersionLogo.isNew(dxMeta.songTag)) "超前" else currentSong.from,
+                                    logoRes = SongVersionLogo.cnVersion(currentSong.from),
+                                    isNew = SongVersionLogo.isNew(dxMeta.songTag),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                // 对应标准版本框：dxrating 版本贴图
+                                VersionTile(
+                                    label = "对应标准版本",
+                                    value = stdVer,
+                                    logoRes = SongVersionLogo.standardVersion(stdVer),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -662,6 +696,76 @@ private fun InfoTile(label: String, value: String, modifier: Modifier = Modifier
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** 版本信息格：上方版本贴图（logo / NEW 徽章），下方标签 + 版本文字。 */
+@Composable
+private fun VersionTile(
+    label: String,
+    value: String,
+    logoRes: Int,
+    modifier: Modifier = Modifier,
+    isNew: Boolean = false,
+) {
+    Box(
+        modifier = modifier
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column {
+            // 贴图区：固定 40dp 高，等比缩放居中；无贴图时留白保持四格高度一致
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isNew) {
+                    NewBadge()
+                } else if (logoRes != 0) {
+                    Image(
+                        painter = painterResource(logoRes),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** maimaidata 风格 NEW 徽章：品红胶囊 + 白描边 + 白字。 */
+@Composable
+private fun NewBadge() {
+    Box(
+        modifier = Modifier
+            .background(Color(0xFFF95792), RoundedCornerShape(999.dp))
+            .border(1.5.dp, Color.White, RoundedCornerShape(999.dp))
+            .padding(horizontal = 14.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = "NEW",
+            style = MiuixTheme.textStyles.body2,
+            color = Color.White,
+        )
     }
 }
 

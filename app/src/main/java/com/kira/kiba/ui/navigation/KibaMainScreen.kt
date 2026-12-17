@@ -1492,6 +1492,14 @@ fun KibaMainScreen() {
                       } else {
                       KibaTopBar(
                           title = topTab?.title.orEmpty(),
+                          // AI 对话监管要求：仅对话页副标题常驻生成提示（书面语）。
+                          // 折叠态高度仅 56dp，副标题会叠字，故折叠态不显示。
+                          subtitle = if (topTab == KibaTab.Agent) {
+                              "回复由人工智能生成，请甄别"
+                          } else {
+                              ""
+                          },
+                          collapsedSubtitle = "",
                           scrollBehavior = sb,
                           // 曲目页「舞萌 / 中二」开关：v4.2.29 起固定在左侧工具栏
                           // （navigationIcon 位）常驻，展开 / 折叠两态都显示、都可点。

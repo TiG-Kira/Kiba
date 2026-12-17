@@ -5,9 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
+import android.graphics.Bitmap
 import com.kira.kiba.core.best50.ImageSaver
 import com.kira.kiba.core.db.AppDataBase
 import com.kira.kiba.core.stats.statsLevelIndex
+import com.kira.kiba.core.utils.CoverFetcher
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -57,6 +60,27 @@ object ShareService {
             }.getOrNull()?.fitDiff
             ShareImageBuilder.buildChartImage(context, song, chart, fitDiff)
         }
+
+    /**
+     * 保存曲目封面曲绘原图到相册（Pictures/Kiba）。
+     *
+     * 复用 UI 同一套封面候选链与 Coil 磁盘缓存：[CoverFetcher.fetch] 命中已缓存
+     * 封面则秒回，取到的位图压成 PNG 写入相册。返回保存文件名，封面不可用返回 null。
+     */
+    suspend fun saveCoverToGallery(
+        context: Context,
+        songId: Int,
+        candidates: List<String>,
+    ): String? = withContext(Dispatchers.IO) {
+        val bmp = CoverFetcher.fetch(context, candidates) ?: return@withContext null
+        val name = "Kiba_封面_${songId}_${System.currentTimeMillis()}.png"
+        val bytes = ByteArrayOutputStream().use { out ->
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
+        val uri = saveToGallery(context, bytes, name)
+        if (uri != null) name else null
+    }
 
     /** 保存 PNG 到系统相册（Pictures/Kiba）。 */
     fun saveToGallery(context: Context, bytes: ByteArray, displayName: String): Uri? =

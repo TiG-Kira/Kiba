@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,6 +68,7 @@ import com.kira.kiba.ui.common.kibaGlassMenuAnchor
 import com.kira.kiba.ui.common.copyTextToClipboard
 import com.kira.kiba.ui.navigation.LocalTopBarClearance
 import com.kira.kiba.ui.share.rememberShareImageLauncher
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
@@ -326,6 +328,20 @@ private fun SongDetailTopBarContent(
         fileName = ShareService.defaultName("song_$songId"),
         build = { ShareService.buildSongPng(context, songId) },
     )
+    val saveCoverScope = rememberCoroutineScope()
+    // 保存封面曲绘：复用 UI 同款候选链与 Coil 缓存，取位图压 PNG 写相册。
+    fun saveCover() {
+        saveCoverScope.launch {
+            val name = runCatching {
+                ShareService.saveCoverToGallery(context, songId, candidates)
+            }.getOrNull()
+            Toast.makeText(
+                context,
+                if (name != null) "已保存曲绘：Pictures/Kiba/$name" else "曲绘保存失败：封面不可用",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
     val actionTitle = titleOverride ?: current?.title ?: ""
     val actionMenuItems = buildList {
         if (showFavorite) {
@@ -353,6 +369,10 @@ private fun SongDetailTopBarContent(
                 showActionMenu = false
             },
         )
+        add(KibaMenuItem(text = "保存曲绘", icon = MiuixIcons.Image) {
+            saveCover()
+            showActionMenu = false
+        })
         if (showShare) {
             add(KibaMenuItem(text = "分享", icon = MiuixIcons.Share) {
                 shareTrigger()

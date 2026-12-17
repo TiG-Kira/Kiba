@@ -886,6 +886,17 @@
 - 发版：commit `ceba1ab`，tag `v4.3.13`。CI `49861050160` ✅、Release `49861075505` ✅（head_sha=`ceba1ab`）—— Release `Kiba 4.3.13` 已产出 `app-release.apk`（70,419,721 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.12/vc238` → `4.3.13/vc239`。
 
+### 4.3.14 · 对话页 AI 提示副标题 + 曲目详情页版本贴图重排 + 保存曲绘（vc240）
+- **副标题**：对话页（Agent tab）顶栏展开态加 AI 生成提示「回复由人工智能生成，请甄别」（书面语、简洁），折叠态传空串避免叠字（顶栏既有约定）；其余 tab 不受影响。`KibaMainScreen.kt`。
+- **曲目详情页微调** `SongDetailScreen.kt` + `SongVersionLogo.kt` + `drawable-nodpi/ver_*`：
+  - 曲目编号移出 2×2 网格 → 头行右侧「编号」tag + 数字，左右间距与类型贴图对齐；网格恢复 BPM/流派/版本/对应标准版本 对称四格。
+  - 版本框上方加国服版本贴图（maimaidata 年度 logo `ver_cn_*` + 老街机 logo），对应标准版本框上方加日服版本贴图（dxrating.net `version-title`，`ver_std_*`）。超前曲用 maimaidata 风格 NEW 徽章（Compose 复刻）。
+  - FiNALE(含)以前的在架曲无对应标准版本 → 版本框独占一横行。
+  - 两套贴图纯查表映射，归一名匹配，未知返回 0 不影响文字展示。
+- **保存曲绘**：曲目详情页右上角「更多」菜单新增「保存曲绘」，复用 UI 同款封面候选链与 Coil 缓存取位图、压 PNG 写相册 `Pictures/Kiba`（`ShareService.saveCoverToGallery`），Toast 反馈。`ShareService.kt` + `SongDetailTopBar.kt`。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.13/vc239` → `4.3.14/vc240`。
+
 ---
 
 ## 四、发版流程备忘
