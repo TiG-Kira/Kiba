@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +39,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.asFlow
 import kotlinx.coroutines.Dispatchers
@@ -222,10 +223,15 @@ fun SongDetailScreen(
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        // 2×2 对称四方框：BPM / 流派 / 版本 / 对应标准版本
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InfoTile("BPM", "${currentSong.bpm}", Modifier.weight(1f))
-                            InfoTile("流派", currentSong.genre, Modifier.weight(1f))
+                        // 2×2 对称四方框：BPM / 流派 / 版本 / 对应标准版本。
+                        // 值文字允许多行完整显示；同一行的框体 height(IntrinsicSize.Max)+fillMaxHeight
+                        // 使较矮者与较高者等高延伸，保持整行观感对齐。
+                        Row(
+                            modifier = Modifier.height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            InfoTile("BPM", "${currentSong.bpm}", Modifier.weight(1f).fillMaxHeight())
+                            InfoTile("流派", currentSong.genre, Modifier.weight(1f).fillMaxHeight())
                         }
                         Spacer(Modifier.height(8.dp))
                         val stdVer = dxMeta.standardVersion
@@ -239,21 +245,24 @@ fun SongDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 // 版本框：国服版本贴图（超前用 NEW 徽章）
                                 VersionTile(
                                     label = "版本",
                                     value = if (SongVersionLogo.isNew(dxMeta.songTag)) "超前" else currentSong.from,
                                     logoRes = SongVersionLogo.cnVersion(currentSong.from),
                                     isNew = SongVersionLogo.isNew(dxMeta.songTag),
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                                 // 对应标准版本框：dxrating 版本贴图
                                 VersionTile(
                                     label = "对应标准版本",
                                     value = stdVer,
                                     logoRes = SongVersionLogo.standardVersion(stdVer),
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
                         }
@@ -692,8 +701,7 @@ private fun InfoTile(label: String, value: String, modifier: Modifier = Modifier
                 text = value,
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = true,
             )
         }
     }
@@ -745,8 +753,7 @@ private fun VersionTile(
                 text = value,
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = true,
             )
         }
     }

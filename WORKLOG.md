@@ -898,6 +898,15 @@
 - 发版：commit `58fb4f2`，tag `v4.3.14`。CI `49980876823` ✅、Release `49980890957` ✅（head_sha=`58fb4f2`）—— Release `Kiba 4.3.14` 已产出 `app-release.apk`（73,662,944 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.13/vc239` → `4.3.14/vc240`。
 
+### 4.3.15 · 曲目详情页四方框值文字多行完整 + 同行框体等高延伸（vc241）
+- 背景：4.3.14 四方框（BPM / 流派 / 版本 / 对应标准版本）的值文字被 `maxLines=1 + Ellipsis` 截断，长流派名 / 版本名显示不全。用户要求值允许占多行显示完整，且同一行的框体一起延伸以保持整体观感。
+- 修复（`SongDetailScreen.kt`）：
+  1. `InfoTile` / `VersionTile` 的值 `Text` 去掉 `maxLines=1` + `TextOverflow.Ellipsis`，改 `softWrap=true`，长文本自动换行完整显示；清理 `TextOverflow` import。
+  2. 两行 `Row` 均加 `height(IntrinsicSize.Max)`，四个框体加 `fillMaxHeight()`——本行按最高内容取高度，较矮框体（如 BPM 单行）随较高者等高延伸，整行对齐。新增 `fillMaxHeight` / `IntrinsicSize` import（后者在 `androidx.compose.foundation.layout` 包）。
+  - 注：FiNALE(含)以前无对应标准版本，版本框独占一横行，不涉及同行对齐，但仍受益于值文字多行。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 版本 `4.3.14/vc240` → `4.3.15/vc241`。
+
 ---
 
 ## 四、发版流程备忘
