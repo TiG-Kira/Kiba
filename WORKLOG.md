@@ -895,6 +895,7 @@
   - 两套贴图纯查表映射，归一名匹配，未知返回 0 不影响文字展示。
 - **保存曲绘**：曲目详情页右上角「更多」菜单新增「保存曲绘」，复用 UI 同款封面候选链与 Coil 缓存取位图、压 PNG 写相册 `Pictures/Kiba`（`ShareService.saveCoverToGallery`），Toast 反馈。`ShareService.kt` + `SongDetailTopBar.kt`。
 - 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation 警告，无新增错误）。
+- 发版：commit `58fb4f2`，tag `v4.3.14`。CI `49980876823` ✅、Release `49980890957` ✅（head_sha=`58fb4f2`）—— Release `Kiba 4.3.14` 已产出 `app-release.apk`（73,662,944 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.13/vc239` → `4.3.14/vc240`。
 
 ---
