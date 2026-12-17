@@ -928,6 +928,7 @@
 - **超前谱面无法获取 DXRating Net 最新版（MAGiCAL）歌曲**：dxrating 在线 API 中 MAGiCAL 54 首有 51 首谱面只有 `dsht_…` 稳定 id、无 `internalId`，旧 `convertDxDataToSnapshot` 对「无任何 internalId 的谱面」整曲 `continue` 跳过 → 超前谱面拿不到最新曲。`DxRatingInfo.kt` 转换器改为：无 internalId 时按 `dsng` 曲 id 分配稳定合成 id（`syntheticSongId`，`SYNTHETIC_ID_BASE` hash + 冲突线性探测），谱面逐条用自身 id 或合成 id，保证详情页可反查。新增单测 `app/src/test/.../DxRatingSnapshotTest.kt`；Python 用线上 dxdata 模拟转换，MAGiCAL 曲目不再丢失。
 - **卡片圆角裁字**（本期补充）：插件管理页插件卡（`PluginsScreen.kt` 的 `PluginCard`）与段位查询结果卡（`CourseQueryScreen.kt` 的 `ResultPanel`）把纯文字直接放进 `KibaPanel`（miuix Card，18dp 圆角）却无内边距，文字贴圆角被裁。两处内容外包 `Column(Modifier.fillMaxWidth().padding(16.dp))`，与页面内其它正常卡片一致。
 - 验证：`minifyReleaseWithR8` ✅、`DxRatingSnapshotTest` 单测 ✅（JDK21，仅既有 deprecation 警告）。
+- 发版：commit `7652e8c`，tag `v4.4.1`，Release CI run `50131050933` ✅（success）—— Release `Kiba 4.4.1` 已产出 `app-release.apk`（73,679,332 bytes）。工作区干净（仅 `._.DS_Store` 系统垃圾未跟踪）。
 - 版本 `4.4.0/vc243` → `4.4.1/vc244`。
 
 ---
