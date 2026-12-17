@@ -37,6 +37,17 @@ object DxRatingInfo {
     private const val ASSET = "kiba_dxdata.json"
     /** 虚拟曲 id 基址：虚拟 id = VIRTUAL_ID_BASE + dxrating mainId，可逆（详情页据此反查）。 */
     const val VIRTUAL_ID_BASE = 2_000_000
+
+    /**
+     * dxrating 新曲（MAGiCAL 起在线 API 只给 `dsht_…` 稳定谱面 id、暂未分配 internalId）
+     * 的合成 id 段。旧转换器遇到「无任何 internalId」的曲直接跳过 → 超前谱面组永远拿不到
+     * 最新版本曲（2026-12-18 实测：MAGiCAL 54 首中 51 首因此丢失）。
+     * 合成 mainId 落在 3,000,000+，经 [buildVirtualSongs] 再加 [VIRTUAL_ID_BASE] → 5,000,000+，
+     * 远离国服 id 空间（≤ 百K）与原有虚拟 id 段，不与既有 id 冲突。
+     */
+    private const val SYNTHETIC_ID_BASE = 3_000_000
+    private const val SYNTHETIC_ID_SPAN = 500_000
+
     private var cache: Snapshot? = null
     private val gson = Gson()
 
@@ -157,6 +168,36 @@ object DxRatingInfo {
 
     /** 清缓存（快照更新后调用）。 */
     fun clearCache() { cache = null }
+
+    /**
+     * 为无 internalId 的 dxrating 新曲分配稳定合成 id：同一稳定 key（dsng 曲 id）恒定，
+     * 与已占用 id 冲突时顺延。[used] 由调用方传入并就地登记，保证同批转换内不重号。
+     * 暴露为 internal 供单元测试覆盖「MAGiCAL 曲无 internalId 仍可入快照」口径。
+     */
+    internal fun syntheticSongId(stableKey: String, used: MutableSet<Int>): Int {
+        val hash = stableKey.hashCode() and 0x7fff_ffff
+        var id = SYNTHETIC_ID_BASE + (hash % SYNTHETIC_ID_SPAN)
+        while (id in used) id++
+        used += id
+        return id
+    }
+
+    /**
+     * dxdata 曲目的本地 id 集合：优先取全部谱面的真实 internalId；
+     * 没有任何 internalId（dxrating 最新曲常见）时回退到 [syntheticSongId]。
+     * 纯函数（仅读 JsonObject），供单元测试覆盖 MAGiCAL 无 id 口径。
+     */
+    internal fun songIdsFromDxData(song: com.google.gson.JsonObject, used: MutableSet<Int>): List<Int> {
+        val real = song.getAsJsonArray("sheets").mapNotNull { sh ->
+            sh.asJsonObject.get("internalId")
+                ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asInt
+        }.distinct()
+        if (real.isNotEmpty()) return real
+        val key = song.get("id")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString
+            ?: song.get("title")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString
+            ?: ""
+        return listOf(syntheticSongId(key, used))
+    }
 
     // ---------- 既有 API（保持兼容） ----------
 
@@ -499,8 +540,10 @@ object DxRatingInfo {
      * 清内存缓存。失败静默返回 false（assets 内置快照兜底），绝不阻断调用方流程。
      *
      * 转换口径（与 assets 快照逐字段对齐，虚拟 id 兼容）：
-     * - mainId = min(internalId)（assets 快照 1670 首全部符合此口径）；
-     * - 宴会场曲（无任何带 internalId 的谱面）跳过；
+     * - mainId = min(internalId)（有 internalId 的曲）；
+     * - **无 internalId 的曲（MAGiCAL 等 dxrating 最新曲只给 dsht_ id）不再跳过**：
+     *   按 dsng 曲 id 分配 [SYNTHETIC_ID_BASE] 段稳定合成 id，谱面缺 internalId 时填该合成 id；
+     * - 纯宴会场曲（标题为空且无任何谱面）仍跳过；
      * - 「定数 0.0 且无物量」的档位与尾部缺失压缩同 buildVirtualSongs；
      * - 谱面分布（dxdata noteCounts）写入 nt 字段——assets 快照没有，虚拟曲据此显示真实构成；
      * - songs map（locked/dxId/tags 兼容数据）与 cnVer 沿用 assets 内置值（手工维护）。
@@ -538,14 +581,23 @@ object DxRatingInfo {
             val finaleIdx = versions.indexOf("FiNALE")
             val diffIndex = mapOf("basic" to 0, "advanced" to 1, "expert" to 2, "master" to 3, "remaster" to 4)
 
+            // 先收集真实 internalId 全集：合成 id 既避开真实 id，也互避让（哈希碰撞顺延）。
+            val usedIds = HashSet<Int>()
+            for (el in root.getAsJsonArray("songs")) {
+                for (sh in el.asJsonObject.getAsJsonArray("sheets")) {
+                    val id = sh.asJsonObject.get("internalId")
+                        ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asInt ?: continue
+                    usedIds += id
+                }
+            }
+
             val dxSongs = mutableListOf<String>()
             for (el in root.getAsJsonArray("songs")) {
                 val s = el.asJsonObject
                 val sheetsRaw = s.getAsJsonArray("sheets").map { it.asJsonObject }
-                // 无任何带 internalId 的谱面（纯宴曲等）跳过
-                val withId = sheetsRaw.filter { it.has("internalId") && !it.get("internalId").isJsonNull }
-                if (withId.isEmpty()) continue
-                val ids = withId.map { it.get("internalId").asInt }
+                // dxrating 新版曲目（MAGiCAL 等）谱面只有 dsht_… 稳定 id、还没有 internalId。
+                // 旧实现整曲跳过 → 超前谱面拿不到最新版曲；这里按 dsng 曲 id 分配合成 id。
+                val ids = songIdsFromDxData(s, usedIds)
                 val mainId = ids.min()
                 val ver = s.get("version")?.takeIf { !it.isJsonNull }?.asString ?: ""
                 val verIdx = versions.indexOf(ver)
@@ -566,7 +618,9 @@ object DxRatingInfo {
                     val total = counts?.get("total")?.takeIf { !it.isJsonNull }?.asInt ?: dist.sum()
                     val servers = sh.getAsJsonArray("serverIds")
                         ?.map { it.asString }?.joinToString(",") ?: ""
-                    """{"i":${sh.get("internalId")?.takeIf { !it.isJsonNull }?.asInt ?: -1},""" +
+                    // 谱面无 internalId（MAGiCAL 新曲）时填所属曲的合成 id，
+                    // 保证 buildVirtualSongs / songById 仍能按 id 找到该曲。
+                    """{"i":${sh.get("internalId")?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asInt ?: mainId},""" +
                         """"p":$platform,"d":$diff,"l":${gson.toJson(sh.get("level")?.takeIf { !it.isJsonNull }?.asString ?: "")},""" +
                         """"s":${sh.get("internalLevelValue")?.takeIf { !it.isJsonNull }?.asDouble ?: 0.0},""" +
                         """"n":${gson.toJson(sh.get("noteDesigner")?.takeIf { !it.isJsonNull }?.asString ?: "-")},""" +

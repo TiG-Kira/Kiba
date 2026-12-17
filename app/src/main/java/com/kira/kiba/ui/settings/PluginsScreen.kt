@@ -218,7 +218,7 @@ private fun PluginCard(
     }
 
     KibaPanel {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 ColoredPrefIcon(MiuixIcons.Tune, KibaIconTint.PURPLE)
                 Spacer(Modifier.width(12.dp))

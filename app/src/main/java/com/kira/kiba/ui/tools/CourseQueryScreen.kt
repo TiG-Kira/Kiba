@@ -508,63 +508,65 @@ private fun ResultPanel(
     psychEnabled: Boolean,
 ) {
     KibaPanel {
-        if (result.passed) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${result.passPercent}%", style = KibaType.display,
-                    color = kibaIconTint(if (result.passPercent >= 60) KibaIconTint.GREEN
-                    else if (result.passPercent >= 30) KibaIconTint.ORANGE else KibaIconTint.RED))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("预估通关概率", style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    Text("通过后剩余血量 ${result.remainingHp}", style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurface)
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "血量占比 ${result.hpPercent}%" +
-                    if (psychEnabled && result.factors.isNotEmpty()) " · 已叠加心理参考项" else "",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            if (result.factors.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                result.factors.forEach { f ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        KibaStatusPill(
-                            text = "${f.title} ${if (f.delta >= 0) "+" else ""}${f.delta}",
-                            color = kibaIconTint(if (f.delta >= 0) KibaIconTint.GREEN else KibaIconTint.RED),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(f.theory, style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            if (result.passed) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${result.passPercent}%", style = KibaType.display,
+                        color = kibaIconTint(if (result.passPercent >= 60) KibaIconTint.GREEN
+                        else if (result.passPercent >= 30) KibaIconTint.ORANGE else KibaIconTint.RED))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("预估通关概率", style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        Text("通过后剩余血量 ${result.remainingHp}", style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurface)
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "血量占比 ${result.hpPercent}%" +
+                        if (psychEnabled && result.factors.isNotEmpty()) " · 已叠加心理参考项" else "",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                if (result.factors.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    result.factors.forEach { f ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            KibaStatusPill(
+                                text = "${f.title} ${if (f.delta >= 0) "+" else ""}${f.delta}",
+                                color = kibaIconTint(if (f.delta >= 0) KibaIconTint.GREEN else KibaIconTint.RED),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(f.theory, style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "以上概率含具名心理学理论的启发式类比，仅供参考，非精确预测或心理测量。",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                Text("${if (isShin) "无法通过" else "预计失败"} · 0%", style = KibaType.display,
+                    color = kibaIconTint(KibaIconTint.RED))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (isShin) "血量在第 ${result.failedAtSong} 首中途归零，游戏被强制结束。剩余血量记 0。"
+                    else "血量在第 ${result.failedAtSong} 首归零，认定失败。剩余血量记 0。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("可调整判定数量再试。", style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "以上概率含具名心理学理论的启发式类比，仅供参考，非精确预测或心理测量。",
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        } else {
-            Text("${if (isShin) "无法通过" else "预计失败"} · 0%", style = KibaType.display,
-                color = kibaIconTint(KibaIconTint.RED))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (isShin) "血量在第 ${result.failedAtSong} 首中途归零，游戏被强制结束。剩余血量记 0。"
-                else "血量在第 ${result.failedAtSong} 首归零，认定失败。剩余血量记 0。",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text("可调整判定数量再试。", style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
     }
 }

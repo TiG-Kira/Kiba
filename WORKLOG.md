@@ -917,6 +917,19 @@
 - 发版：commit `1a382be`，tag `v4.3.16`。CI `49994691742` ✅、Release `49994713766` ✅（head_sha=`1a382be`）—— Release `Kiba 4.3.16` 已产出 `app-release.apk`（73,662,944 bytes）。工作区干净，main 与 origin/main 同步。查询时 GitHub API 匿名限流，改用 APK 直链探测（HTTP 206 + content-length 73662944）确认发布成功。
 - 版本 `4.3.15/vc241` → `4.3.16/vc242`。
 
+### 4.4.0 · 插件入口统一申请 + 独立插件管理页 + 中二谱面预览（vc243）
+- **插件入口统一申请**：删除宿主所有特殊预留入口（按 id 特例），改为插件 `entryRequests(game)` 申请「位置 + 图标」，宿主按申请在四类位置统一渲染（`ui/common/PluginEntryRows.kt`）。`ExtEntry` 新增类体属性 `iconKey`/`placement`（不动构造器签名，保跨 dex 二进制兼容，旧插件 `NoSuchMethodError` 免疫）；新增 `ExtEntryIcons`/`ExtEntryPlacement`。图标 key → ImageVector 映射 + 默认回退 `ui/icon/PluginEntryIcons.kt`。删 `ChartDetailExtActions.kt`。四个插件（kiba-extra / extkeygen / contest-playlist / astrodx）全部迁移到 `apply { iconKey=…; placement=… }` 申请模式，旧接口彻底删除。
+- **独立插件管理页**：`ui/settings/PluginsScreen.kt`（设置 → 插件管理 → 独立页），展示已安装插件/版本/申请位置/说明，提供安装/删除/启用/停用；设置页原内联插件管理压缩为入口。
+- **中二侧谱面预览**：`ChartPreviewScreen` 复用为双游戏 WebView（按 URL 切封面候选、隐藏顶栏 JS 注入），`ChuniChartDetailScreen` 新增预览入口（`maimai.lxns.net/chart?game=chunithm&chart_id=…&difficulty=0..5`）。
+- 发版：commit `2503fe2`，tag `v4.4.0`，Release CI `50103859007` ✅（APK 73.6 MB）。配套四个插件包全部官方签名 + 端到端验签 TRUSTED，放 `dist-kiba-4.4.0/`。
+- 版本 `4.3.16/vc242` → `4.4.0/vc243`。
+
+### 4.4.1 · MAGiCAL 取曲修复 + 卡片圆角裁字修复（vc244）
+- **超前谱面无法获取 DXRating Net 最新版（MAGiCAL）歌曲**：dxrating 在线 API 中 MAGiCAL 54 首有 51 首谱面只有 `dsht_…` 稳定 id、无 `internalId`，旧 `convertDxDataToSnapshot` 对「无任何 internalId 的谱面」整曲 `continue` 跳过 → 超前谱面拿不到最新曲。`DxRatingInfo.kt` 转换器改为：无 internalId 时按 `dsng` 曲 id 分配稳定合成 id（`syntheticSongId`，`SYNTHETIC_ID_BASE` hash + 冲突线性探测），谱面逐条用自身 id 或合成 id，保证详情页可反查。新增单测 `app/src/test/.../DxRatingSnapshotTest.kt`；Python 用线上 dxdata 模拟转换，MAGiCAL 曲目不再丢失。
+- **卡片圆角裁字**（本期补充）：插件管理页插件卡（`PluginsScreen.kt` 的 `PluginCard`）与段位查询结果卡（`CourseQueryScreen.kt` 的 `ResultPanel`）把纯文字直接放进 `KibaPanel`（miuix Card，18dp 圆角）却无内边距，文字贴圆角被裁。两处内容外包 `Column(Modifier.fillMaxWidth().padding(16.dp))`，与页面内其它正常卡片一致。
+- 验证：`minifyReleaseWithR8` ✅、`DxRatingSnapshotTest` 单测 ✅（JDK21，仅既有 deprecation 警告）。
+- 版本 `4.4.0/vc243` → `4.4.1/vc244`。
+
 ---
 
 ## 四、发版流程备忘
