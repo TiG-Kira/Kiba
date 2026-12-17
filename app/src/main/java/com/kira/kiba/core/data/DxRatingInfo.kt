@@ -243,6 +243,26 @@ object DxRatingInfo {
         if (s.old == 1 && !isAdvance) null else s.standardVersion.ifBlank { null }
     }
 
+    /** 某服务器的上线状态。available=true 表示该服至少有一张谱面提供此曲。 */
+    data class ServerStatus(val key: String, val label: String, val available: Boolean)
+
+    /**
+     * 曲目在 dxrating 四个供游玩服的上线情况（国服 / 美服 / 日服 / 国际服）。
+     * 以该曲所有谱面 serverIds 的并集判定：任一谱面含该服即「可游玩」。
+     * 虚拟曲按 [toDxMainId] 反查日服曲目；查不到曲目返回空列表（调用方据此隐藏卡组）。
+     */
+    suspend fun serverStatuses(context: Context, songId: Int): List<ServerStatus> =
+        withContext(Dispatchers.Default) {
+            val song = songById(context, songId) ?: return@withContext emptyList()
+            val servers = allServers(song)
+            listOf(
+                ServerStatus("cn", "国服", "cn" in servers),
+                ServerStatus("usa", "美服", "usa" in servers),
+                ServerStatus("jp", "日服", "jp" in servers),
+                ServerStatus("intl", "国际服", "intl" in servers),
+            )
+        }
+
     /** canonical 谱面页 URL（详情页「数据来源 Dxrating Net」跳转用）。 */
     suspend fun songPageUrl(context: Context, songId: Int): String? = withContext(Dispatchers.Default) {
         val snap = snapshot(context)

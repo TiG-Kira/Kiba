@@ -183,6 +183,15 @@ fun SongDetailScreen(
             }
         }
 
+        // 4.3.16 歌曲上线情况：来自 dxrating 快照的四服可游玩状态（虚拟曲按 mainId 反查）。
+        val serverStatuses by produceState(
+            initialValue = emptyList<DxRatingInfo.ServerStatus>(),
+            key1 = currentSong.id,
+        ) {
+            value = runCatching { DxRatingInfo.serverStatuses(context, currentSong.id) }
+                .getOrDefault(emptyList())
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -239,9 +248,9 @@ fun SongDetailScreen(
                             // FiNALE(含)以前的在架曲：无「对应标准版本」，版本框独占一横行
                             VersionTile(
                                 label = "版本",
-                                value = if (SongVersionLogo.isNew(dxMeta.songTag)) "超前" else currentSong.from,
+                                value = if (SongVersionLogo.isAdvance(currentSong.from, dxMeta.songTag)) "超前" else currentSong.from,
                                 logoRes = SongVersionLogo.cnVersion(currentSong.from),
-                                isNew = SongVersionLogo.isNew(dxMeta.songTag),
+                                isNew = SongVersionLogo.isAdvance(currentSong.from, dxMeta.songTag),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
@@ -252,9 +261,9 @@ fun SongDetailScreen(
                                 // 版本框：国服版本贴图（超前用 NEW 徽章）
                                 VersionTile(
                                     label = "版本",
-                                    value = if (SongVersionLogo.isNew(dxMeta.songTag)) "超前" else currentSong.from,
+                                    value = if (SongVersionLogo.isAdvance(currentSong.from, dxMeta.songTag)) "超前" else currentSong.from,
                                     logoRes = SongVersionLogo.cnVersion(currentSong.from),
-                                    isNew = SongVersionLogo.isNew(dxMeta.songTag),
+                                    isNew = SongVersionLogo.isAdvance(currentSong.from, dxMeta.songTag),
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                                 // 对应标准版本框：dxrating 版本贴图
@@ -468,6 +477,25 @@ fun SongDetailScreen(
                         ) {
                             aliases.forEach { alias ->
                                 MetaChip(alias.alias)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── 歌曲上线情况（dxrating 四服）──
+            if (serverStatuses.isNotEmpty()) {
+                item(key = "servers_title") { SectionTitle("歌曲上线情况") }
+                item(key = "servers") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            serverStatuses.forEach { st ->
+                                ServerStatusChip(status = st, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -773,6 +801,46 @@ private fun NewBadge() {
             style = MiuixTheme.textStyles.body2,
             color = Color.White,
         )
+    }
+}
+
+/** 歌曲上线情况：单个服务器状态格（服名 + 可游玩/不可游玩），四个等宽成一行。 */
+@Composable
+private fun ServerStatusChip(status: DxRatingInfo.ServerStatus, modifier: Modifier = Modifier) {
+    val tint = if (status.available) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    }
+    Column(
+        modifier = modifier
+            .background(
+                if (status.available) tint.copy(alpha = 0.10f)
+                else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                RoundedCornerShape(10.dp),
+            )
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = status.label,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(tint, RoundedCornerShape(percent = 50)),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = if (status.available) "可游玩" else "不可游玩",
+                style = MiuixTheme.textStyles.footnote2,
+                color = tint,
+            )
+        }
     }
 }
 

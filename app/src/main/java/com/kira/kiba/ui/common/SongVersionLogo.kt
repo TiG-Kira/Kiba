@@ -90,6 +90,14 @@ object SongVersionLogo {
         }
     }
 
+    /**
+     * 是否使用超前 NEW 徽章：tag=AHEAD，或曲目来源本身标记为「超前谱面」（虚拟曲）。
+     * 虚拟曲 `from` 写死为「超前谱面」，但 tag 可能是 REMOVED / OVERSEAS / JP_ONLY / NONE，
+     * 统一按超前归类（版本框显示「超前」+ NEW 徽章），避免「有的显示超前、有的显示超前谱面」。
+     */
+    fun isAdvance(from: String?, tag: DxRatingInfo.TagKind): Boolean =
+        tag == DxRatingInfo.TagKind.AHEAD || !from.isNullOrBlank() && normalize(from).contains("超前")
+
     /** 是否超前曲：显示为 NEW 徽章而非版本 logo。 */
     fun isNew(tag: DxRatingInfo.TagKind): Boolean = tag == DxRatingInfo.TagKind.AHEAD
 

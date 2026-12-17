@@ -908,6 +908,14 @@
 - 发版：commit `bfcfc8b`，tag `v4.3.15`。CI `49990043271` ✅、Release `49990084481` ✅（head_sha=`bfcfc8b`）—— Release `Kiba 4.3.15` 已产出 `app-release.apk`（73,662,944 bytes）。工作区干净，main 与 origin/main 同步。
 - 版本 `4.3.14/vc240` → `4.3.15/vc241`。
 
+### 4.3.16 · 超前曲归类统一 + 歌曲上线情况四服卡组（vc242）
+- **超前曲归类统一**：虚拟超前曲 `from` 写死为「超前谱面」（`buildVirtualSongs`），当 tag 非 AHEAD（REMOVED/OVERSEAS/JP_ONLY/NONE）时版本框显示「超前谱面」，与 tag=AHEAD 的「超前」不一致。新增 `SongVersionLogo.isAdvance(from, tag)`：`tag==AHEAD || normalize(from).contains("超前")`；详情页版本框 value 与 NEW 徽章统一用其判定，凡超前源一律显示「超前」+ NEW 徽章。`SongVersionLogo.kt` + `SongDetailScreen.kt`。
+- **歌曲上线情况卡组**（dxrating 四服）：
+  - `DxRatingInfo.kt` 新增 `ServerStatus` + `serverStatuses(context, songId)`：取该曲所有谱面 `serverIds` 并集（`allServers`），判定国服(cn)/美服(usa)/日服(jp)/国际服(intl) 任一谱面提供即「可游玩」；虚拟曲经 `toDxMainId` 反查日服曲目；查不到返回空列表。
+  - `SongDetailScreen.kt`：新增 `serverStatuses` produceState（key1=songId）；谱面组上方插入 SectionTitle「歌曲上线情况」+ Card，四个等宽 `ServerStatusChip`（服名 + 圆点 + 可游玩/不可游玩，可游玩用 primary 色、不可游玩用弱化色）；空列表时整组隐藏。
+- 验证：`compileDebugKotlin` ✅（JDK21，仅既有 deprecation/ksp 警告，无新增错误）。
+- 版本 `4.3.15/vc241` → `4.3.16/vc242`。
+
 ---
 
 ## 四、发版流程备忘
