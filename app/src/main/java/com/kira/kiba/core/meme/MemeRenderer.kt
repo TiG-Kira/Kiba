@@ -1,5 +1,5 @@
 // Copyright 2026, Kira contributors
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 package com.kira.kiba.core.meme
 

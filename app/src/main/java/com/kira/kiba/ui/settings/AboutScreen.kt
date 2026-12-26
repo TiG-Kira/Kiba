@@ -483,7 +483,7 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                 }
             }
 
-            // ── 开源（保留原有文案）──
+            // ── 开源 ──
             item(key = "oss_title") { SectionTitle("开源") }
             item(key = "oss_card") {
                 Card(modifier = (Modifier.fillMaxWidth())) {
@@ -494,7 +494,7 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                     )
                     ArrowPreference(
                         title = "开源许可证",
-                        summary = "本项目基于 Apache License 2.0 开源",
+                        summary = "本项目基于 MITNC-1.0（MIT + No Claude），禁止 Anthropic 使用",
                         onClick = { openUrl(context, "https://github.com/TiG-Kira/Kiba/blob/main/LICENSE") },
                     )
                 }

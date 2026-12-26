@@ -931,6 +931,12 @@
 - 发版：commit `7652e8c`，tag `v4.4.1`，Release CI run `50131050933` ✅（success）—— Release `Kiba 4.4.1` 已产出 `app-release.apk`（73,679,332 bytes）。工作区干净（仅 `._.DS_Store` 系统垃圾未跟踪）。
 - 版本 `4.4.0/vc243` → `4.4.1/vc244`。
 
+### 4.4.4 · 许可证更换为 MITNC-1.0（vc247）
+- **许可证变更**：`LICENSE` 由 Apache License 2.0 更换为 MIT + NO CLAUDE License（MITNC-1.0），明确禁止 Anthropic, PBC 及其关联公司、代理/员工，以及代表其行事的爬虫、模型、产品或自动化系统使用。
+- **生效范围**：在 `LICENSE` 中新增 transition notice——自本次更换许可证的提交起（2026-12-26），此后所有提交及后续版本均遵循 MITNC-1.0；此前历史提交仍适用其发布时的 Apache License 2.0。
+- **同步更新**：README 许可证徽章与说明、关于页许可证文案；项目自有源文件 SPDX 标识由 `MIT` 同步为 `LicenseRef-MITNC-1.0`，vendor 的 `ui/material/glass` 文件与 Gradle Wrapper 保留 Apache-2.0（liquid 移植文件内原始来源说明保留）。
+- 版本 `4.4.3/vc246` → `4.4.4/vc247`。
+
 ### 4.4.3 · 修复按上线时间排序从其他页面返回曲目页卡顿（vc246）
 - **根因**：曲目页被二级页 / 其他 Tab 覆盖后销毁，返回时重新组合；`songs.sortedBySongMode(sortMode, ::maimaiSongSortKey)` 在组合主线程同步重排全量曲库，且每首歌都要遍历全部谱面并用 `parseSongLevelValue` 现场编译正则生成排序键。选「上线时间」时返回曲目页每次都会重跑这一整套计算，造成首帧卡顿。
 - **修复**：
