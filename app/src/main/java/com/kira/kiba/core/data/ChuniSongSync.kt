@@ -46,6 +46,9 @@ object ChuniSongSync {
     private const val MUSIC_DATA_URL =
         "https://maimai.lxns.net/api/v0/chunithm/song/list?notes=true"
 
+    /** 落雪中二曲库原始响应缓存（上线日期补齐 / 离线复用）。 */
+    private const val CACHE_FILE = "lxns_chuni_song.json"
+
     /** 常规浏览器 UA：部分站点会拒绝 OkHttp 默认 UA（okhttp/x.y）。 */
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -97,6 +100,7 @@ object ChuniSongSync {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val json = downloadMusicData()
+                runCatching { java.io.File(context.filesDir, CACHE_FILE).writeText(json, Charsets.UTF_8) }
                 _state.value = SyncState.Syncing(STAGE_IMPORT)
                 val (songs, charts) = parseMusicData(json)
                 if (songs.isEmpty()) throw IllegalStateException("曲库数据为空或解析失败")
@@ -216,10 +220,14 @@ object ChuniSongSync {
             val bpm = elem.get("bpm")?.takeIf { !it.isJsonNull }?.asInt ?: 0
             val versionCode = elem.get("version")?.takeIf { !it.isJsonNull }?.asInt ?: 0
             val from = versionNames[versionCode] ?: ""
+            val releaseDate = elem.get("release_date")
+                ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+                ?.asString?.trim().orEmpty()
             songs.add(
                 ChuniSongEntity(
                     id = id, title = title, titleKana = "",
                     artist = artist, imageUrl = "", genre = genre, bpm = bpm, from = from,
+                    releaseDate = releaseDate,
                 )
             )
 
@@ -259,4 +267,57 @@ object ChuniSongSync {
         }
         return songs to charts
     }
+    /**
+     * 从落雪 `song/list` 原始响应解析「中二曲目 id → 上线日期（yyyy-MM-dd）」。
+     * 每首歌的 release_date 在曲目顶层；缺失时尝试取首个有日期的难度。
+     */
+    internal fun parseReleaseDates(json: String): Map<Int, String> {
+        val root = runCatching { JsonParser.parseString(json) }.getOrNull()
+        val obj = root?.takeIf { it.isJsonObject }?.asJsonObject ?: return emptyMap()
+        val array = obj.getAsJsonArray("songs") ?: return emptyMap()
+        val result = HashMap<Int, String>(array.size())
+        for (elem in array) {
+            if (elem !is JsonObject) continue
+            val id = elem.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: continue
+            var date = elem.get("release_date")
+                ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }?.asString?.trim().orEmpty()
+            if (date.isBlank()) {
+                val diffs = elem.getAsJsonArray("difficulties")
+                val first = diffs?.firstOrNull { it is JsonObject && it.asJsonObject.get("release_date")?.let { d -> !d.isJsonNull && d.isJsonPrimitive } == true }
+                    ?.asJsonObject
+                date = first?.get("release_date")?.asString?.trim().orEmpty()
+            }
+            if (date.isNotBlank()) result[id] = date
+        }
+        return result
+    }
+
+    /**
+     * 取中二曲库上线日期表：优先读同步时落盘的原始 JSON 缓存；
+     * 缓存缺失时拉一次公共接口（不改 [state]，失败静默返回空表）。
+     */
+    suspend fun releaseDates(context: Context): Map<Int, String> = withContext(Dispatchers.IO) {
+        val cache = java.io.File(context.filesDir, CACHE_FILE)
+        val cached = runCatching {
+            cache.takeIf { it.isFile && it.length() > 0L }?.readText(Charsets.UTF_8)
+        }.getOrNull()
+        val json = cached ?: runCatching {
+            val request = Request.Builder()
+                .url(MUSIC_DATA_URL)
+                .header("User-Agent", UA)
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                resp.body?.string().orEmpty()
+            }
+        }.onFailure { Log.w(TAG, "fetch chuni release dates failed", it) }.getOrNull()
+            ?.also { raw ->
+                if (raw.isNotBlank()) runCatching { cache.writeText(raw, Charsets.UTF_8) }
+            }
+            ?: return@withContext emptyMap()
+        runCatching { parseReleaseDates(json) }
+            .onFailure { Log.w(TAG, "parse chuni release dates failed", it) }
+            .getOrDefault(emptyMap())
+    }
+
 }

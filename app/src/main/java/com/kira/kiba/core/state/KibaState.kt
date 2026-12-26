@@ -53,6 +53,10 @@ object KibaState {
         scope.launch {
             runCatching { SongDataSync.checkForUpdate(context) }
         }
+        // 老版本升级后补一次曲库上线日期（用于「按上线时间排序」，失败静默）
+        scope.launch {
+            runCatching { SongDataSync.backfillReleaseDates(context) }
+        }
         // 谱面统计（拟合定数 / 相对难度数据源）：5 天节流的后台同步
         scope.launch {
             runCatching { SongDataSync.syncChartStats() }

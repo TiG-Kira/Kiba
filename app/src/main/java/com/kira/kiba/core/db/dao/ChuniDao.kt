@@ -27,6 +27,13 @@ interface ChuniSongDao {
 
     @Query("SELECT * FROM chuni_song WHERE id = :songId LIMIT 1")
     suspend fun getChuniSongById(songId: Int): ChuniSongEntity?
+
+    /** 缺少上线日期的中二歌曲（老版本升级后一次性补齐用）。 */
+    @Query("SELECT * FROM chuni_song WHERE release_date = ''")
+    suspend fun getChuniSongsMissingReleaseDate(): List<ChuniSongEntity>
+
+    @Query("UPDATE chuni_song SET release_date = :releaseDate WHERE id = :songId")
+    suspend fun updateChuniSongReleaseDate(songId: Int, releaseDate: String)
 }
 
 @Dao

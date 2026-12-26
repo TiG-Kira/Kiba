@@ -1160,6 +1160,17 @@ object SpUtil {
         userInfoPrefs.edit { putString(KEY_SONG_SORT_MODE, mode) }
     }
 
+    // ================= 上线日期一次性补齐 =================
+
+    private const val KEY_RELEASE_DATE_BACKFILLED = "release_date_backfilled_v1"
+
+    fun isReleaseDateBackfilled(): Boolean =
+        userInfoPrefs.getBoolean(KEY_RELEASE_DATE_BACKFILLED, false)
+
+    fun setReleaseDateBackfilled() {
+        userInfoPrefs.edit { putBoolean(KEY_RELEASE_DATE_BACKFILLED, true) }
+    }
+
     // ================= 对话页「功能」迁移提示 =================
 
     private const val KEY_AGENT_TOOLS_MIGRATION_HINT_SHOWN = "agent_tools_migration_hint_shown"

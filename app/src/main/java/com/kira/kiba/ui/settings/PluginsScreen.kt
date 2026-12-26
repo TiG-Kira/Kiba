@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.kira.kiba.core.host.AppExtensions
 import com.kira.kiba.core.host.PluginLoader
 import com.kira.kiba.core.model.GameType
+import com.kira.kiba.core.share.ShareService
 import com.kira.kiba.ui.common.ColoredPrefIcon
 import com.kira.kiba.ui.common.KibaIconTint
 import com.kira.kiba.ui.common.KibaPanel
@@ -47,6 +49,10 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kira.kiba.ui.material.KibaGlassDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.widget.Toast
 
 /**
  * 插件管理页（设置 → 插件 → 进入本页）。
@@ -210,6 +216,8 @@ private fun PluginCard(
     onEnabledChanged: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sharing by remember(id) { mutableStateOf(false) }
     var enabledTick by remember(id) { mutableIntStateOf(0) }
     val enabled = remember(enabledTick) { AppExtensions.pluginEnabled(id) }
     // 入口位置按舞萌口径展示（中二当前无插件专用入口；位置 key 本身与游戏无关）
@@ -243,6 +251,30 @@ private fun PluginCard(
                     },
                 )
                 Spacer(Modifier.width(4.dp))
+                // 分享：把已安装插件重新打包为可安装 zip 后调起系统分享窗口
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clickable(enabled = !sharing) {
+                            if (sharing) return@clickable
+                            sharing = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching { PluginLoader.buildShareZip(context, id) }
+                                }
+                                val file = result.getOrNull()
+                                val shared = file != null && ShareService.sharePluginZip(context, file)
+                                sharing = false
+                                if (!shared) {
+                                    val reason = result.exceptionOrNull()?.message ?: "无法调起系统分享"
+                                    Toast.makeText(context, reason, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ColoredPrefIcon(MiuixIcons.Share, KibaIconTint.BLUE)
+                }
                 // 删除命中区放大到 ≥40dp（UX：触控目标不重叠、可单手点按），图标本身仍保持原有尺寸
                 Box(
                     modifier = Modifier

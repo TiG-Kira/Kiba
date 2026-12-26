@@ -54,7 +54,7 @@ abstract class AppDataBase : RoomDatabase() {
 
 
     companion object {
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
         const val DATABASE_NAME = "maimaidata_db"
 
         /** 1 → 2：新增中二节奏三张平行表（chuni_song / chuni_chart / chuni_record），不动舞萌原有表。 */
@@ -211,6 +211,23 @@ abstract class AppDataBase : RoomDatabase() {
             }
         }
 
+        /**
+         * 6 → 7：歌曲表新增上线日期列（release_date），用于「按歌曲上线时间排序」。
+         *
+         * 舞萌 song_data 与中二 chuni_song 各追加一列 TEXT NOT NULL DEFAULT ''，
+         * 不重建表、不动已有数据；老用户的日期在启动后由 SongDataSync.backfillReleaseDates 补齐。
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `song_data` ADD COLUMN `release_date` TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE `chuni_song` ADD COLUMN `release_date` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         @Volatile
         private lateinit var instance: AppDataBase
 
@@ -229,7 +246,7 @@ abstract class AppDataBase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .fallbackToDestructiveMigration(BuildConfig.DEBUG)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(object : Callback() {
                     override fun onDestructiveMigration(connection: SQLiteConnection) {
                         SpUtil.setDataVersion("0")

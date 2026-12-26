@@ -17,6 +17,8 @@ enum class SongSortMode(val key: String, val label: String) {
     DS_DESC("ds_desc", "定数 高 → 低"),
     DS_ASC("ds_asc", "定数 低 → 高"),
     LEVEL_DESC("level_desc", "等级 高 → 低"),
+    RELEASE_DESC("release_desc", "上线时间 新 → 旧"),
+    RELEASE_ASC("release_asc", "上线时间 旧 → 新"),
     TITLE_ASC("title_asc", "曲名 A → Z"),
     ;
 
@@ -38,6 +40,8 @@ data class SongSortKey(
     val title: String,
     val maxDs: Double,
     val maxLevel: Double,
+    /** 歌曲上线日期（ISO yyyy-MM-dd，来自落雪曲库 release_date；空串 = 未知）。 */
+    val releaseDate: String = "",
 )
 
 /**
@@ -74,6 +78,23 @@ private fun SongSortMode.compareKeys(a: SongSortKey, b: SongSortKey): Int = when
         compareValuesBy(a, b, { it.maxDs }, { it.maxLevel }, { it.id })
     SongSortMode.LEVEL_DESC ->
         compareValuesBy(a, b, { -it.maxLevel }, { -it.maxDs }, { it.id })
+    SongSortMode.RELEASE_DESC -> compareReleaseDate(a, b, newestFirst = true)
+    SongSortMode.RELEASE_ASC -> compareReleaseDate(a, b, newestFirst = false)
     SongSortMode.TITLE_ASC ->
         compareValuesBy(a, b, { it.title.lowercase() }, { it.id })
+}
+
+/**
+ * 上线日期比较：空日期（未知）无论升降序都沉底；同日期按 id 升序保证稳定。
+ * 日期是 ISO `yyyy-MM-dd`，字典序即时间序。
+ */
+private fun compareReleaseDate(a: SongSortKey, b: SongSortKey, newestFirst: Boolean): Int {
+    val da = a.releaseDate.trim()
+    val db = b.releaseDate.trim()
+    if (da != db) {
+        if (da.isEmpty()) return 1
+        if (db.isEmpty()) return -1
+        return if (newestFirst) db.compareTo(da) else da.compareTo(db)
+    }
+    return a.id.compareTo(b.id)
 }

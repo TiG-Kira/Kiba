@@ -13,7 +13,9 @@ import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * 插件包安装与动态加载（设置页「插件」入口）。
@@ -155,6 +157,45 @@ object PluginLoader {
         AppExtensions.unregister(id)
         pluginLoaders.remove(id)
         File(pluginsRoot(context), id).deleteRecursively()
+    }
+
+    // ==================== 分享 ====================
+
+    /**
+     * 把已安装插件重新打包为可安装 zip（供系统分享窗口发送给好友）。
+     *
+     * 输出到 cacheDir/share（FileProvider cache-path 已覆盖），可直接经宿主「安装插件」
+     * 页面导入：内容 = 安装目录内除宿主生成的 `plugin.zip`（DexClassLoader 容器）外的全部
+     * 文件（plugin.xml / classes.dex / lib/<abi>/xxx.so / Readme.md 等）。
+     */
+    fun buildShareZip(context: Context, id: String): File {
+        val dir = File(pluginsRoot(context), id)
+        if (!dir.isDirectory) throw InstallException("分享失败：插件未安装")
+        val manifest = parseManifest(File(dir, "plugin.xml"))
+        val shareDir = File(context.cacheDir, "share").apply { mkdirs() }
+        val safeId = manifest.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeVersion = manifest.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val out = File(shareDir, "Kiba_plugin_${safeId}_$safeVersion.zip")
+        if (out.exists()) out.delete()
+        try {
+            ZipOutputStream(out.outputStream().buffered()).use { zip ->
+                dir.walkTopDown()
+                    .filter { it.isFile }
+                    .sortedBy { it.relativeTo(dir).invariantSeparatorsPath }
+                    .forEach { file ->
+                        val rel = file.relativeTo(dir).invariantSeparatorsPath
+                        // plugin.zip 是宿主加载时生成的 DexClassLoader 容器，安装包不需要它
+                        if (rel == "plugin.zip") return@forEach
+                        zip.putNextEntry(ZipEntry(rel))
+                        file.inputStream().buffered().use { input -> input.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+            }
+        } catch (e: Exception) {
+            out.delete()
+            throw InstallException("分享失败：${e.message ?: "插件打包异常"}")
+        }
+        return out
     }
 
     // ==================== 启动加载 ====================

@@ -19,6 +19,8 @@ data class SongData(
     var title_kana: String,
     val type: String,
     var alias: List<String>?,
+    /** 歌曲上线日期（ISO yyyy-MM-dd，来自落雪曲库；旧数据/缺失时为 null）。 */
+    var releaseDate: String? = null,
 ) : Parcelable {
     @ColorRes
     fun getBgColor() =

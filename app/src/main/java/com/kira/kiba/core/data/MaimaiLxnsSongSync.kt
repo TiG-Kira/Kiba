@@ -3,7 +3,9 @@ package com.kira.kiba.core.data
 import android.content.Context
 import android.util.Log
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.kira.kiba.core.network.LxnsApi
 import com.kira.kiba.core.utils.SpUtil
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,7 @@ object MaimaiLxnsSongSync {
         val version: Int,
         val hasStandard: Boolean,
         val hasDx: Boolean,
+        val releaseDate: String = "",
     )
 
     private fun cacheFile(context: Context): File = File(context.filesDir, CACHE_FILE)
@@ -92,9 +95,43 @@ object MaimaiLxnsSongSync {
             val diffs = o.getAsJsonObject("difficulties")
             val hasStd = diffs?.getAsJsonArray("standard")?.size()?.takeIf { it > 0 } != null
             val hasDx = diffs?.getAsJsonArray("dx")?.size()?.takeIf { it > 0 } != null
-            result.add(LxnsSong(id, title, version, hasStd, hasDx))
+            val releaseDate = o.get("release_date")
+                ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+                ?.asString?.trim().orEmpty()
+            result.add(LxnsSong(id, title, version, hasStd, hasDx, releaseDate))
         }
         return result
+    }
+
+    /**
+     * 从落雪 maimai/song/list 原始响应解析「落雪曲目 id → 上线日期（yyyy-MM-dd）」。
+     * 落雪 id 为不含 DX 偏移的曲目 id（本地 DX id = 落雪 id + 10000），映射由调用方完成。
+     */
+    internal fun parseReleaseDates(root: JsonElement): Map<Int, String> =
+        parse(root).mapNotNull { s ->
+            s.releaseDate.takeIf { it.isNotBlank() }?.let { s.id to it }
+        }.toMap()
+
+    /**
+     * 取落雪曲库的上线日期表：优先读本地缓存（[fetchAndCheckUpdate] 落盘），
+     * 缓存不存在时拉一次公共曲库并写回缓存。失败返回空表（不阻断曲库导入）。
+     */
+    suspend fun releaseDates(context: Context): Map<Int, String> = withContext(Dispatchers.IO) {
+        val cache = cacheFile(context)
+        val cachedRoot = runCatching {
+            cache.takeIf { it.isFile && it.length() > 0L }?.readText(Charsets.UTF_8)
+                ?.let { JsonParser.parseString(it) }
+        }.onFailure { Log.w(TAG, "parse cached song list failed", it) }.getOrNull()
+        val root = cachedRoot ?: runCatching { LxnsApi.getPublic(PATH_SONG_LIST) }
+            .onFailure { Log.w(TAG, "fetch release dates failed", it) }
+            .getOrNull()
+            ?.also { raw ->
+                runCatching { cache.writeText(raw.toString(), Charsets.UTF_8) }
+            }
+            ?: return@withContext emptyMap()
+        runCatching { parseReleaseDates(root) }
+            .onFailure { Log.w(TAG, "parse release dates failed", it) }
+            .getOrDefault(emptyMap())
     }
 
     internal fun fingerprint(songs: List<LxnsSong>): String {

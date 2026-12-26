@@ -931,6 +931,13 @@
 - 发版：commit `7652e8c`，tag `v4.4.1`，Release CI run `50131050933` ✅（success）—— Release `Kiba 4.4.1` 已产出 `app-release.apk`（73,679,332 bytes）。工作区干净（仅 `._.DS_Store` 系统垃圾未跟踪）。
 - 版本 `4.4.0/vc243` → `4.4.1/vc244`。
 
+### 4.4.2 · 插件一键分享 + 按歌曲上线时间排序（vc245）
+- **插件分享**：插件管理页每张插件卡新增分享按钮（蓝色分享图标）。`PluginLoader.buildShareZip` 把已安装插件目录（`plugin.xml` / `classes.dex` / `lib/<abi>/...` / `Readme.md` 等，排除宿主生成的 `plugin.zip`）重新打包为 `cacheDir/share/Kiba_plugin_<id>_<version>.zip`，经 `ShareService.sharePluginZip` 走 FileProvider + `ACTION_SEND`（`application/zip` + 临时读权限 + ClipData）调起系统分享窗口；对方可直接用「安装插件」导入该 zip。
+- **按歌曲上线时间排序**：`SongSortMode` 新增 `RELEASE_DESC`（上线时间 新 → 旧）与 `RELEASE_ASC`（旧 → 新），`SongSortKey` 增加 `releaseDate`，未知日期无论升降序都沉底、同日期按 id 稳定排序；舞萌 / 中二两套曲库及搜索/分组子页同步生效。
+  - 数据来源：落雪 `maimai/song/list` 与 `chunithm/song/list` 的 `release_date`。舞萌 `SongData` / `SongDataEntity`、中二 `ChuniSongEntity` 新增 `release_date` 列；`SongDataSync.importToDatabase` 按落雪 id 映射补日期（本地 DX = 落雪 id + 10000，虚拟曲先还原 mainId）；中二同步时解析并落盘原始 JSON 缓存。
+  - DB 6 → 7：`song_data` / `chuni_song` 各 `ALTER TABLE ADD COLUMN release_date TEXT NOT NULL DEFAULT ''`；老用户启动后 `SongDataSync.backfillReleaseDates` 一次性用缓存/公共接口补齐（失败静默下次再试）。
+- 验证：`compileDebugKotlin` ✅；新增 `ReleaseDateParseTest` + `SongSortModeTest` 上线时间用例单测 ✅（全量单测中仅既有 `QrScoreImportTest` 因本地无密封凭据失败，与本次无关）。
+
 ---
 
 ## 四、发版流程备忘

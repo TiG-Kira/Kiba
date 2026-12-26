@@ -18,6 +18,7 @@ fun maimaiSongSortKey(song: SongWithChartsEntity): SongSortKey = SongSortKey(
     title = song.songData.title,
     maxDs = song.charts.maxOfOrNull { it.ds } ?: 0.0,
     maxLevel = song.charts.maxOfOrNull { parseSongLevelValue(it.level) } ?: -1.0,
+    releaseDate = song.songData.releaseDate,
 )
 
 /** 中二节奏：口径与舞萌完全一致（WORLD'S END 的汉字等级解析失败会沉底）。 */
@@ -26,4 +27,5 @@ fun chuniSongSortKey(song: ChuniSongWithCharts): SongSortKey = SongSortKey(
     title = song.song.title,
     maxDs = song.charts.maxOfOrNull { it.ds } ?: 0.0,
     maxLevel = song.charts.maxOfOrNull { parseSongLevelValue(it.level) } ?: -1.0,
+    releaseDate = song.song.releaseDate,
 )

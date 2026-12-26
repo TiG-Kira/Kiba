@@ -51,7 +51,8 @@ UI 采用 [miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 玻璃拟
 - **插件系统**：运行时动态加载的扩展机制（zip + dex，无需改宿主 APK）——
   官方插件可接管成绩数据流（额外查分源 / 成绩刷新 / 直连账户），社区插件可参与
   展示类挂接点（账户页条目 / 工具箱 / 谱面详情页按钮 / 全屏插件页），
-  附带曲库检索、谱面定数与物量、机台成绩等只读宿主服务、前台进度通知与崩溃兜底。
+  附带曲库检索、谱面定数与物量、机台成绩等只读宿主服务、前台进度通知与崩溃兜底；
+  插件管理页支持一键分享（重新打包为可安装 zip 并调起系统分享窗口）。
   官方首发插件：[AstroDX-Chart-Player](https://github.com/TiG-Kira/AstroDX-Chart-Player)（谱面游玩器）。
   开发文档：[docs/plugin-dev.md](docs/plugin-dev.md)。
 - **中二节奏**：平行曲库 / 成绩 / 进度体系（谱面物量补全、落雪封面源），与舞萌侧数据互不干扰。

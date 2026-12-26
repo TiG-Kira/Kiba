@@ -10,6 +10,7 @@ class SongSortModeTest {
         val id: Int,
         val ds: Double,
         val level: String,
+        val releaseDate: String = "",
     )
 
     private fun keyOf(song: FakeSong) = SongSortKey(
@@ -17,6 +18,7 @@ class SongSortModeTest {
         title = song.name,
         maxDs = song.ds,
         maxLevel = parseSongLevelValue(song.level),
+        releaseDate = song.releaseDate,
     )
 
     private val songs = listOf(
@@ -62,6 +64,20 @@ class SongSortModeTest {
         val withTie = songs + FakeSong("alpha", 5, 12.8, "13")
         val got = withTie.sortedBySongMode(SongSortMode.TITLE_ASC, ::keyOf)
         assertEquals(listOf(5, 11920, 100, 70, 200), got.map { it.id })
+    }
+
+    @Test
+    fun `上线时间降序与升序且未知日期沉底`() {
+        val dated = listOf(
+            FakeSong("Old", 1, 10.0, "10", "2020-01-01"),
+            FakeSong("New", 2, 10.0, "10", "2026-12-01"),
+            FakeSong("Mid", 3, 10.0, "10", "2024-06-15"),
+            FakeSong("NoDate", 4, 10.0, "10", ""),
+        )
+        val desc = dated.sortedBySongMode(SongSortMode.RELEASE_DESC, ::keyOf).map { it.name }
+        val asc = dated.sortedBySongMode(SongSortMode.RELEASE_ASC, ::keyOf).map { it.name }
+        assertEquals(listOf("New", "Mid", "Old", "NoDate"), desc)
+        assertEquals(listOf("Old", "Mid", "New", "NoDate"), asc)
     }
 
     @Test

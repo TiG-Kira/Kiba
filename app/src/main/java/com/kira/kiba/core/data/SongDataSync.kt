@@ -219,6 +219,69 @@ object SongDataSync {
         }
     }
 
+
+    /**
+     * 本地舞萌曲目 id → 落雪上线日期。本地 id 口径：SD = 落雪 id、DX = 落雪 id + 10000、
+     * 宴谱 ≥100000 原样、虚拟曲 = VIRTUAL_ID_BASE + dxrating mainId。依次尝试原值 /
+     * 去掉 DX 偏移后的值，命中即返回；未命中返回空串。
+     */
+    internal fun maimaiReleaseDateFor(songId: Int, dates: Map<Int, String>): String {
+        if (dates.isEmpty()) return ""
+        val raw = if (songId >= DxRatingInfo.VIRTUAL_ID_BASE) songId - DxRatingInfo.VIRTUAL_ID_BASE else songId
+        dates[raw]?.takeIf { it.isNotBlank() }?.let { return it }
+        if (raw in 10000 until 100000) {
+            dates[raw - 10000]?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return ""
+    }
+
+    /**
+     * 老版本升级后一次性补齐曲库上线日期（舞萌 + 中二，使用本地缓存或拉一次公共曲库）。
+     * 全部补齐 / 无曲目时落标记，避免每次启动重复请求；网络失败不落标记，下次启动再试。
+     */
+    suspend fun backfillReleaseDates(context: Context) = withContext(Dispatchers.IO) {
+        if (SpUtil.isReleaseDateBackfilled()) return@withContext
+        runCatching {
+            val db = AppDataBase.getInstance()
+            val maimaiDao = db.songDao()
+            val chuniDao = db.chuniSongWithChartDao()
+            val maimaiMissing = maimaiDao.getSongsMissingReleaseDate()
+            val chuniMissing = chuniDao.getChuniSongsMissingReleaseDate()
+            if (maimaiMissing.isEmpty() && chuniMissing.isEmpty()) {
+                SpUtil.setReleaseDateBackfilled()
+                return@withContext
+            }
+            var loadedAny = false
+            if (maimaiMissing.isNotEmpty()) {
+                val dates = MaimaiLxnsSongSync.releaseDates(context)
+                if (dates.isNotEmpty()) {
+                    loadedAny = true
+                    for (song in maimaiMissing) {
+                        val date = maimaiReleaseDateFor(song.id, dates)
+                        if (date.isNotBlank()) maimaiDao.updateSongReleaseDate(song.id, date)
+                    }
+                }
+            }
+            if (chuniMissing.isNotEmpty()) {
+                val dates = ChuniSongSync.releaseDates(context)
+                if (dates.isNotEmpty()) {
+                    loadedAny = true
+                    for (song in chuniMissing) {
+                        val date = dates[song.id].orEmpty()
+                        if (date.isNotBlank()) chuniDao.updateChuniSongReleaseDate(song.id, date)
+                    }
+                }
+            }
+            if (loadedAny) {
+                SpUtil.setReleaseDateBackfilled()
+                Log.i(
+                    TAG,
+                    "release dates backfilled: maimai=${maimaiMissing.size} chuni=${chuniMissing.size}",
+                )
+            }
+        }.onFailure { Log.w(TAG, "backfillReleaseDates failed", it) }
+    }
+
     // ---------- 谱面统计（chart_stats）同步 ----------
 
     /** chart_stats 同步最小间隔：5 天。 */
@@ -310,13 +373,25 @@ object SongDataSync {
                 val virtual = DxRatingInfo.buildVirtualSongs(context, localIds)
                 songs + virtual
             } else songs
+            // 上线日期：水鱼骨架不含 release_date，从落雪 maimai/song/list 补（按落雪 id 映射：
+            // 本地 DX id = 落雪 id + 10000；虚拟曲先还原 dxrating mainId 再映射）。
+            val datedList = run {
+                val dates = runCatching { MaimaiLxnsSongSync.releaseDates(context) }
+                    .onFailure { Log.w(TAG, "load maimai release dates failed", it) }
+                    .getOrDefault(emptyMap())
+                if (dates.isEmpty()) finalList else finalList.map { song ->
+                    val id = song.id.toIntOrNull() ?: return@map song
+                    val date = maimaiReleaseDateFor(id, dates)
+                    if (date.isNotBlank()) song.apply { releaseDate = date } else song
+                }
+            }
             // 虚拟曲 id 与正式上线 id 不同：替换前先记录库中现有虚拟 id，
             // 入库成功后把已上线曲的用户数据（收藏/成绩）迁移到正式 id。
             val dao = AppDataBase.getInstance().songWithChartDao()
             val oldVirtualIds = dao.getVirtualSongIds(DxRatingInfo.VIRTUAL_ID_BASE)
             val replaced = SongWithChartRepository.getInstance(
                 AppDataBase.getInstance().songWithChartDao()
-            ).updateDatabase(finalList)
+            ).updateDatabase(datedList)
             if (replaced) migrateAdvancedSongIds(context, oldVirtualIds, songs)
             replaced
         }.onFailure { Log.w(TAG, "import failed", it) }.getOrDefault(false)

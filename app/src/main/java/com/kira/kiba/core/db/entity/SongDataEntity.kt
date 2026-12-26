@@ -62,6 +62,10 @@ data class SongDataEntity(
 
     // 双人协谱标记
     val buddy: String?,
+
+    // 歌曲上线日期（ISO yyyy-MM-dd，来自落雪曲库 release_date；空串 = 未知）
+    @ColumnInfo(name = "release_date", defaultValue = "''")
+    val releaseDate: String = "",
 ) : Parcelable {
     @IgnoredOnParcel
     @Ignore

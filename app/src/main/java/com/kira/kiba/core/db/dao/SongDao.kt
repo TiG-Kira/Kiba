@@ -42,4 +42,11 @@ interface SongDao {
     @Query("SELECT DISTINCT `from` FROM song_data")
     suspend fun getDistinctFrom(): List<String>
 
+    /** 缺少上线日期的歌曲（老版本升级后一次性补齐用）。 */
+    @Query("SELECT * FROM song_data WHERE release_date = ''")
+    suspend fun getSongsMissingReleaseDate(): List<SongDataEntity>
+
+    @Query("UPDATE song_data SET release_date = :releaseDate WHERE id = :songId")
+    suspend fun updateSongReleaseDate(songId: Int, releaseDate: String)
+
 }

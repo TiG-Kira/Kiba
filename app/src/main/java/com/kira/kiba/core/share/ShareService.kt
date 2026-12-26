@@ -107,6 +107,25 @@ object ShareService {
         true
     }.onFailure { Log.w(TAG, "share failed", it) }.getOrDefault(false)
 
+    /**
+     * 分享已打包好的插件 zip（application/zip），调起系统分享窗口。
+     * 走 FileProvider + 临时读权限，不需要存储权限。
+     */
+    fun sharePluginZip(context: Context, file: File): Boolean = runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newRawUri("plugin", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, "分享插件").apply {
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+        true
+    }.onFailure { Log.w(TAG, "share plugin zip failed", it) }.getOrDefault(false)
+
     /** 生成默认文件名（歌曲 / 谱面 + 时间戳）。 */
     fun defaultName(tag: String): String = "Kiba_${tag}_${System.currentTimeMillis()}.png"
 
