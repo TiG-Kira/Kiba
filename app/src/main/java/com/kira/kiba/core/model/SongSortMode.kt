@@ -49,8 +49,10 @@ data class SongSortKey(
  * 无法解析的等级（World's End 的汉字等级、`"?"` 等）返回 -1.0，
  * 降序时自然沉底，不会混进正常难度里。
  */
+private val SONG_LEVEL_NUMBER_REGEX = Regex("""\d+(?:\.\d+)?""")
+
 fun parseSongLevelValue(level: String): Double {
-    val number = Regex("""\d+(?:\.\d+)?""").find(level)?.value?.toDoubleOrNull()
+    val number = SONG_LEVEL_NUMBER_REGEX.find(level)?.value?.toDoubleOrNull()
         ?: return -1.0
     return number + if (level.contains("+")) 0.5 else 0.0
 }

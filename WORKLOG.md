@@ -931,6 +931,13 @@
 - 发版：commit `7652e8c`，tag `v4.4.1`，Release CI run `50131050933` ✅（success）—— Release `Kiba 4.4.1` 已产出 `app-release.apk`（73,679,332 bytes）。工作区干净（仅 `._.DS_Store` 系统垃圾未跟踪）。
 - 版本 `4.4.0/vc243` → `4.4.1/vc244`。
 
+### 4.4.3 · 修复按上线时间排序从其他页面返回曲目页卡顿（vc246）
+- **根因**：曲目页被二级页 / 其他 Tab 覆盖后销毁，返回时重新组合；`songs.sortedBySongMode(sortMode, ::maimaiSongSortKey)` 在组合主线程同步重排全量曲库，且每首歌都要遍历全部谱面并用 `parseSongLevelValue` 现场编译正则生成排序键。选「上线时间」时返回曲目页每次都会重跑这一整套计算，造成首帧卡顿。
+- **修复**：
+  - 新增 `SongSortSnapshotCache` + `rememberPreparedSongs`：排序移到 `Dispatchers.Default` 后台执行，并按「源列表引用 + 排序方式 + 分组标签」做进程级快照缓存；从详情 / 其他 Tab 返回曲目页时首帧直接命中上次排序结果，不再阻塞主线程。主列表、搜索弹层、归类分组子页均接入（分组页过滤 + 排序一并后台化）。
+  - `parseSongLevelValue` 的正则改为顶层预编译，避免每张谱面重复编译 `Regex`。
+  - 新增 `SongSortSnapshotCacheTest` 覆盖命中 / 失效规则。
+
 ### 4.4.2 · 插件一键分享 + 按歌曲上线时间排序（vc245）
 - **插件分享**：插件管理页每张插件卡新增分享按钮（蓝色分享图标）。`PluginLoader.buildShareZip` 把已安装插件目录（`plugin.xml` / `classes.dex` / `lib/<abi>/...` / `Readme.md` 等，排除宿主生成的 `plugin.zip`）重新打包为 `cacheDir/share/Kiba_plugin_<id>_<version>.zip`，经 `ShareService.sharePluginZip` 走 FileProvider + `ACTION_SEND`（`application/zip` + 临时读权限 + ClipData）调起系统分享窗口；对方可直接用「安装插件」导入该 zip。
 - **按歌曲上线时间排序**：`SongSortMode` 新增 `RELEASE_DESC`（上线时间 新 → 旧）与 `RELEASE_ASC`（旧 → 新），`SongSortKey` 增加 `releaseDate`，未知日期无论升降序都沉底、同日期按 id 稳定排序；舞萌 / 中二两套曲库及搜索/分组子页同步生效。

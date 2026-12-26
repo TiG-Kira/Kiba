@@ -266,12 +266,19 @@ fun SongsScreen(
     var sortMode by remember {
         mutableStateOf(SongSortMode.fromKey(SpUtil.getSongSortMode()))
     }
-    val sortedSongs = remember(songs, sortMode) {
-        songs.sortedBySongMode(sortMode, ::maimaiSongSortKey)
-    }
-    val sortedChuniSongs = remember(chuniSongs, sortMode) {
-        chuniSongs.sortedBySongMode(sortMode, ::chuniSongSortKey)
-    }
+    // 排序走后台 + 进程级快照缓存：返回曲目页首帧直接复用上次结果，不卡主线程
+    val sortedSongs = rememberPreparedSongs(
+        source = songs,
+        mode = sortMode,
+        cache = MaimaiSortSnapshotCache,
+        initial = songs,
+    ) { list -> list.sortedBySongMode(sortMode, ::maimaiSongSortKey) }
+    val sortedChuniSongs = rememberPreparedSongs(
+        source = chuniSongs,
+        mode = sortMode,
+        cache = ChuniSortSnapshotCache,
+        initial = chuniSongs,
+    ) { list -> list.sortedBySongMode(sortMode, ::chuniSongSortKey) }
 
     // World's End 谱面（等级为汉字的特殊谱面，标题形如 [X]歌名）单独归类，不混入常规列表
     val chuniNormalSongs = remember(sortedChuniSongs) {
@@ -1324,6 +1331,8 @@ private fun SearchResultContent(
     val chuniRepo = remember {
         ChuniSongWithChartRepository.getInstance(AppDataBase.getInstance().chuniSongWithChartDao())
     }
+    val maimaiSearchCache = remember { SongSortSnapshotCache<SongWithChartsEntity>() }
+    val chuniSearchCache = remember { SongSortSnapshotCache<ChuniSongWithCharts>() }
 
     // 搜索栏 + 状态栏占顶部，结果列表从这里开始，避免被玻璃搜索栏盖住。
     val density = LocalDensity.current
@@ -1349,7 +1358,12 @@ private fun SearchResultContent(
             ).asFlow()
         }
         val songs by flow.collectAsState(initial = emptyList())
-        val sorted = remember(songs, sortMode) { songs.sortedBySongMode(sortMode, ::maimaiSongSortKey) }
+        val sorted = rememberPreparedSongs(
+            source = songs,
+            mode = sortMode,
+            cache = maimaiSearchCache,
+            initial = songs,
+        ) { list -> list.sortedBySongMode(sortMode, ::maimaiSongSortKey) }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -1382,7 +1396,12 @@ private fun SearchResultContent(
             chuniRepo.searchChuniSongsWithCharts(searchText = query, isFavor = false).asFlow()
         }
         val songs by flow.collectAsState(initial = emptyList())
-        val sorted = remember(songs, sortMode) { songs.sortedBySongMode(sortMode, ::chuniSongSortKey) }
+        val sorted = rememberPreparedSongs(
+            source = songs,
+            mode = sortMode,
+            cache = chuniSearchCache,
+            initial = songs,
+        ) { list -> list.sortedBySongMode(sortMode, ::chuniSongSortKey) }
         val normal = remember(sorted) {
             sorted.filter { s -> s.charts.none { it.difficultyIndex == ChuniDiffType.WORLD_END.ordinal } }
         }

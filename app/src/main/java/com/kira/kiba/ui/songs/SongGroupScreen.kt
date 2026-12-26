@@ -110,14 +110,26 @@ fun SongGroupScreen(
     val maimaiSongs = if (isChuni) emptyList() else rememberMaimaiSongs()
     val chuniSongs = if (isChuni) rememberChuniSongs() else emptyList()
 
-    val filteredMaimai = remember(maimaiSongs, sortMode, mode, groupKey) {
-        maimaiSongs.filter { songInGroup(it, mode, groupKey) }
+    // 过滤 + 排序同样走后台 + 进程级缓存：从歌曲详情返回分组页不卡首帧
+    val groupTag = mode to groupKey
+    val filteredMaimai = if (isChuni) emptyList() else rememberPreparedSongs(
+        source = maimaiSongs,
+        mode = sortMode,
+        cache = MaimaiGroupSortSnapshotCache,
+        tag = groupTag,
+    ) { list ->
+        list.filter { songInGroup(it, mode, groupKey) }
             .sortedBySongMode(sortMode, ::maimaiSongSortKey)
     }
-    val filteredChuni = remember(chuniSongs, sortMode, mode, groupKey) {
-        chuniSongs.filter { chuniSongInGroup(it, mode, groupKey) }
+    val filteredChuni = if (isChuni) rememberPreparedSongs(
+        source = chuniSongs,
+        mode = sortMode,
+        cache = ChuniGroupSortSnapshotCache,
+        tag = groupTag,
+    ) { list ->
+        list.filter { chuniSongInGroup(it, mode, groupKey) }
             .sortedBySongMode(sortMode, ::chuniSongSortKey)
-    }
+    } else emptyList()
 
     Scaffold(
         modifier = Modifier
