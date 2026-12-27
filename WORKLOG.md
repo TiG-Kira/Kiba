@@ -958,6 +958,13 @@
   - DB 6 → 7：`song_data` / `chuni_song` 各 `ALTER TABLE ADD COLUMN release_date TEXT NOT NULL DEFAULT ''`；老用户启动后 `SongDataSync.backfillReleaseDates` 一次性用缓存/公共接口补齐（失败静默下次再试）。
 - 验证：`compileDebugKotlin` ✅；新增 `ReleaseDateParseTest` + `SongSortModeTest` 上线时间用例单测 ✅（全量单测中仅既有 `QrScoreImportTest` 因本地无密封凭据失败，与本次无关）。
 
+### 4.4.6 · 曲库搜索页状态栏跟随亮/暗主题（vc249）
+- **现象**：开启「曲库页使用当前国服主题」后，进入曲库搜索覆盖层（GlassSearchOverlay），顶部状态栏图标仍固定白色；亮色主题下白图标叠在浅色搜索页上不可见。
+- **根因**：`KibaMainScreen` 的 `songThemeStatusBar` 只判断 `Songs tab + 无子页 + LocalEnabled`，未排除搜索覆盖层展开态。
+- **修复**：`songThemeStatusBar` 条件补 `!songsSearchActive`（`songsSearchActive` 声明前移）。搜索页状态栏回落到 `!themeIsDark` 自动亮/暗切换；关闭搜索返回曲库主列表页后仍维持国服主题强制白图标逻辑，其余页面/子页行为不变。
+- 验证：`:app:compileDebugKotlin` ✅（JDK21，仅既有 deprecation/警告）。
+- 版本 `4.4.5/vc248` → `4.4.6/vc249`。
+
 ---
 
 ## 四、发版流程备忘

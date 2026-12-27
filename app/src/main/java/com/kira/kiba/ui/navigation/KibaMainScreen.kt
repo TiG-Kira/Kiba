@@ -1046,13 +1046,19 @@ fun KibaMainScreen() {
     // 把 composed 作为 snapshot state 纳入 key：sheet 收起动画结束卸载时兜底重启、写回
     // 主题默认色；展开时兜底先写默认、sheet 顶栏组合更深随后按封面覆盖，时序不变。
     val playerSheetComposed by remember { derivedStateOf { playerSheet.composed } }
+    // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时整条顶栏连同按钮一起让位，
+    // 关闭后恢复；SongsScreen 通过 onSearchActiveChange 回写本状态）
+    var songsSearchActive by remember { mutableStateOf(false) }
     // 4.3.8 曲库国服主题：曲库主列表页且主题开关开启时，状态栏图标保持白色
     // （顶栏已染成品红主题色，深色图标不可读）；切到子页/其他 tab 立即恢复主题默认。
     // 激活口径与顶栏/底栏着色完全一致：Songs tab + 无子页 + LocalEnabled。
+    // 搜索页例外：覆盖层不带品红顶栏，状态栏图标须回到按亮/暗主题自动变化，
+    // 否则亮色主题下白图标落在浅色搜索页上不可见。
     val songThemeEnabledHere = SongTheme.LocalEnabled.current
     val songThemeStatusBar by remember(songThemeEnabledHere) {
         derivedStateOf {
-            songThemeEnabledHere && selectedTab == KibaTab.Songs && subStack.isEmpty()
+            songThemeEnabledHere && selectedTab == KibaTab.Songs && subStack.isEmpty() &&
+                !songsSearchActive
         }
     }
     LaunchedEffect(
@@ -1062,10 +1068,6 @@ fun KibaMainScreen() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
             if (songThemeStatusBar) false else !themeIsDark
     }
-
-    // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时整条顶栏连同按钮一起让位，
-    // 关闭后恢复；SongsScreen 通过 onSearchActiveChange 回写本状态）
-    var songsSearchActive by remember { mutableStateOf(false) }
     // 曲目页顶栏 Sort 按钮 → 排序 / 归类选择弹层（曲目页不再放独立归类卡）
     var songsShowGroupPicker by remember { mutableStateOf(false) }
     // 曲目归类分组子页顶栏「显示方式」按钮 → 列表 / 网格菜单（同 songsShowGroupPicker 接线）
