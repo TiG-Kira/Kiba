@@ -931,6 +931,13 @@
 - 发版：commit `7652e8c`，tag `v4.4.1`，Release CI run `50131050933` ✅（success）—— Release `Kiba 4.4.1` 已产出 `app-release.apk`（73,679,332 bytes）。工作区干净（仅 `._.DS_Store` 系统垃圾未跟踪）。
 - 版本 `4.4.0/vc243` → `4.4.1/vc244`。
 
+### 4.4.5 · 谱面预览媒体通知异常兜底（vc248）
+- **背景**：有 vivo 设备反馈，谱面预览显示媒体播放通知时异常闪退。
+- **兜底**：`ChartPlaybackService` 对媒体通知全链路统一兜底（`startForegroundService`、创建通知渠道、构建 MediaSession / MediaStyle 通知、`startForeground`、`notify` 更新、`onDestroy` 撤通知）。任一环节抛异常即把 `isNotificationDisabled` 置为 true，本进程后续不再显示媒体通知并停止服务；不影响当前预览页 WebView 内播放。
+- **联动**：`ChartPreviewScreen` 轮询检测到禁用标记后不再拉起通知服务；`ChartPreviewPlayer.onScreenDispose` 在通知已禁用或启动失败时释放保留的 WebView，避免出现没有通知控制入口的后台播放。
+- 验证：`:app:compileDebugKotlin` ✅（JDK21）。
+- 版本 `4.4.4/vc247` → `4.4.5/vc248`。
+
 ### 4.4.4 · 许可证更换为 MITNC-1.0（vc247）
 - **许可证变更**：`LICENSE` 由 Apache License 2.0 更换为 MIT + NO CLAUDE License（MITNC-1.0），明确禁止 Anthropic, PBC 及其关联公司、代理/员工，以及代表其行事的爬虫、模型、产品或自动化系统使用。
 - **生效范围**：在 `LICENSE` 中新增 transition notice——自本次更换许可证的提交起（2026-12-26），此后所有提交及后续版本均遵循 MITNC-1.0；此前历史提交仍适用其发布时的 Apache License 2.0。

@@ -49,7 +49,9 @@ import kotlinx.coroutines.launch
  * - 由 ChartPreviewPlayer 在「预览页离开且还在播」时 startForegroundService 拉起；
  * - 每 1s 探测一次播放态（state/pos/dur），刷新 PlaybackState 与通知进度；
  * - 探测到 `ended`（自然播完）或 WebView 没了 → 收尾（停通知、停服务）；
- * - 用户点停止 / ChartPreviewPlayer.release() → 同上。
+ * - 用户点停止 / ChartPreviewPlayer.release() → 同上；
+ * - 通知异常兜底：创建/更新媒体通知抛异常（vivo 等 ROM 已知会闪退）→
+ *   本进程不再显示媒体通知并收尾，不影响 WebView 内正在进行的播放。
  */
 class ChartPlaybackService : Service() {
 
@@ -64,17 +66,43 @@ class ChartPlaybackService : Service() {
         var isRunning: Boolean = false
             private set
 
-        /** 在播拉起服务（幂等：已在跑则只刷新一次状态）。 */
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, ChartPlaybackService::class.java),
-            )
+        /**
+         * 通知异常兜底：vivo 等 ROM 上显示媒体通知可能抛异常闪退。
+         * 一旦创建 / 更新 / 前台化媒体通知失败，本进程后续不再尝试显示媒体通知，
+         * 也不影响 WebView 内正在进行的播放。
+         */
+        @Volatile
+        var isNotificationDisabled: Boolean = false
+            private set
+
+        /** 在播拉起服务（幂等：已在跑则只刷新一次状态）；通知已禁用时直接跳过。 */
+        fun start(context: Context): Boolean {
+            if (isNotificationDisabled) return false
+            return try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, ChartPlaybackService::class.java),
+                )
+                true
+            } catch (e: Exception) {
+                disableMediaNotifications("startForegroundService", e)
+                false
+            }
         }
 
         /** 任意入口收掉服务（幂等：没在跑就什么都不发生）。 */
         fun stop(context: Context) {
-            context.stopService(Intent(context, ChartPlaybackService::class.java))
+            runCatching {
+                context.stopService(Intent(context, ChartPlaybackService::class.java))
+            }
+        }
+
+        /** 媒体通知链路抛异常后永久降级（本进程内），避免后续轮询反复触发。 */
+        private fun disableMediaNotifications(where: String, e: Exception) {
+            if (!isNotificationDisabled) {
+                isNotificationDisabled = true
+                android.util.Log.w(TAG, "media notification disabled after $where failed", e)
+            }
         }
     }
 
@@ -109,7 +137,7 @@ class ChartPlaybackService : Service() {
         }
         if (!bootstrapped) {
             bootstrapped = true
-            enterForeground()
+            if (!enterForeground()) return START_NOT_STICKY
             loadCoverAsync()
             pollLoop()
         } else {
@@ -123,34 +151,62 @@ class ChartPlaybackService : Service() {
     override fun onDestroy() {
         isRunning = false
         scope.cancel()
-        session?.release()
+        runCatching { session?.release() }
         session = null
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        // 通知系统本身异常时，撤通知也可能抛，回收流程必须全程兜底
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        runCatching {
+            (getSystemService(NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIFICATION_ID)
+        }
         super.onDestroy()
     }
 
     /** 必须在 startForegroundService 后 5s 内前台化，type=mediaPlayback。 */
-    private fun enterForeground() {
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "谱面后台播放", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "落雪谱面预览在后台播放时的控制通知"
-                setShowBadge(false)
-                setSound(null, null)
-            },
-        )
-        val notification = buildNotification(PlaybackStateCompat.STATE_PAUSED, lastPosMs)
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        } else {
-            0
-        }
-        try {
+    private fun enterForeground(): Boolean {
+        if (isNotificationDisabled) return false
+        return try {
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "谱面后台播放", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "落雪谱面预览在后台播放时的控制通知"
+                    setShowBadge(false)
+                    setSound(null, null)
+                },
+            )
+            val notification = buildNotification(PlaybackStateCompat.STATE_PAUSED, lastPosMs)
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            } else {
+                0
+            }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+            true
         } catch (e: Exception) {
             // 前台化失败只丢通知，不影响 WebView 里已经在响的音频
-            android.util.Log.w(TAG, "startForeground failed", e)
+            handleNotificationFailure("startForeground", e)
+            false
         }
+    }
+
+    /**
+     * 媒体通知链路失败后的统一收尾：本进程禁用后续通知，移除已有通知并退出服务。
+     * 若预览页已不在前台（WebView 是为后台常播而保留的），同步释放 WebView 停声，
+     * 避免留下没有媒体通知控制入口的幽灵播放。
+     */
+    private fun handleNotificationFailure(where: String, e: Exception) {
+        disableMediaNotifications(where, e)
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        runCatching {
+            (getSystemService(NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIFICATION_ID)
+        }
+        if (!ChartPreviewPlayer.screenVisible) {
+            runCatching { ChartPreviewPlayer.release() }
+        }
+        stopSelf()
     }
 
     /** 点媒体卡片回到谱面预览页的统一入口（通知 contentIntent 与 sessionActivity 共用）。 */
@@ -219,6 +275,10 @@ class ChartPlaybackService : Service() {
     }
 
     private fun refresh() {
+        if (isNotificationDisabled) {
+            stopSelf()
+            return
+        }
         val ms = session ?: return
         if (ChartPreviewPlayer.webView == null) {
             // 保留的 WebView 没了（App 重建 / release 异常）：通知没有存在意义
@@ -302,7 +362,7 @@ class ChartPlaybackService : Service() {
             )
             if (bmp == null) return@launch
             launch(Dispatchers.Main) {
-                if (session == ms && ChartPreviewPlayer.webView != null) {
+                if (!isNotificationDisabled && session == ms && ChartPreviewPlayer.webView != null) {
                     coverBitmap = bmp
                     applyState(ms, PlaybackStateCompat.STATE_PAUSED, lastPosMs)
                 }
@@ -311,10 +371,16 @@ class ChartPlaybackService : Service() {
     }
 
     private fun applyState(ms: MediaSessionCompat, state: Int, posMs: Long) {
-        ms.setPlaybackState(buildState(state, posMs))
-        ms.setMetadata(buildMetadata())
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(state, posMs))
+        if (isNotificationDisabled) return
+        try {
+            ms.setPlaybackState(buildState(state, posMs))
+            ms.setMetadata(buildMetadata())
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIFICATION_ID, buildNotification(state, posMs))
+        } catch (e: Exception) {
+            // 部分 ROM（如 vivo）在更新媒体通知时抛异常：降级为不显示媒体通知
+            handleNotificationFailure("notify", e)
+        }
     }
 
     private fun buildMetadata(): MediaMetadataCompat =

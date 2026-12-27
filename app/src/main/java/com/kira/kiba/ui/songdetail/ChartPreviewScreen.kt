@@ -162,6 +162,8 @@ fun ChartPreviewScreen(
     LaunchedEffect(url) {
         while (isActive) {
             delay(500)
+            // 媒体通知已因异常降级（如 vivo）：不再尝试拉起通知服务
+            if (ChartPlaybackService.isNotificationDisabled) break
             if (!ChartPlaybackService.isRunning) {
                 ChartPreviewPlayer.probeState { st ->
                     if (st.state == "playing") {

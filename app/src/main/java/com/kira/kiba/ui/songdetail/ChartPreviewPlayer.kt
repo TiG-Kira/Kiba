@@ -138,9 +138,11 @@ object ChartPreviewPlayer {
         probeState { st ->
             // 回调期间用户可能又开了别的谱面预览（webView 已被换掉），别越权处理新实例
             if (webView !== view) return@probeState
-            if (st.state == "playing") {
+            if (st.state == "playing" && !com.kira.kiba.core.playback.ChartPlaybackService.isNotificationDisabled) {
                 android.util.Log.d(TAG, "keep alive in background (playing) -> media notification")
-                com.kira.kiba.core.playback.ChartPlaybackService.start(view.context.applicationContext)
+                val started = com.kira.kiba.core.playback.ChartPlaybackService.start(view.context.applicationContext)
+                // 媒体通知拉不起来（如 vivo 上抛异常）就不保留无通知的后台播放
+                if (!started) release()
             } else {
                 release()
             }
