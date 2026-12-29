@@ -1,5 +1,5 @@
 // Copyright 2026, Kira contributors
-// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.1
 //
 // 移植自 HyperIsland（1812z/HyperIsland, compose/component/LiquidGlassNavigationBar.kt），
 // 原始实现来自 compose-miuix-ui 的 IosLiquidGlassNavigationBar（Apache-2.0）。

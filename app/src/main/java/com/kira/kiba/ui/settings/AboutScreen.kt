@@ -494,7 +494,7 @@ fun AboutScreen(scrollBehavior: ScrollBehavior) {
                     )
                     ArrowPreference(
                         title = "开源许可证",
-                        summary = "本项目基于 MITNC-1.0（MIT + No Claude），禁止 Anthropic 使用",
+                        summary = "本项目基于 MITNC-1.1（MIT + No Capture）许可证",
                         onClick = { openUrl(context, "https://github.com/TiG-Kira/Kiba/blob/main/LICENSE") },
                     )
                 }

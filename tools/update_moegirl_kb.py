@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2026, Kira contributors
-# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
 """把萌娘百科条目更新进 App 内置知识库（app/src/main/assets/kb/）。
 
 为什么需要这个脚本

@@ -11,7 +11,7 @@ UI 采用 [miuix](https://github.com/miuix-kotlin-multiplatform/miuix) 玻璃拟
 [![CI](https://github.com/TiG-Kira/Kiba/actions/workflows/ci.yml/badge.svg)](https://github.com/TiG-Kira/Kiba/actions/workflows/ci.yml)
 ![minSdk](https://img.shields.io/badge/minSdk-33-3DDC84?logo=android)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin)
-[![License](https://img.shields.io/badge/License-MITNC--1.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MITNC--1.1-blue.svg)](LICENSE)
 
 </div>
 
@@ -104,11 +104,12 @@ Kiba 内置一套纯接口的插件契约层（core-host），第三方开发者
 
 ## 许可证
 
-本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 许可证。
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE) 许可证（source-available，非 OSI 开源许可证）。
 
-> **许可证变更声明**：自 2026-12-26 更换许可证的提交起，此后所有提交及后续版本均遵循 MITNC-1.0，禁止 Anthropic 使用；此前的历史提交仍适用其发布时的 Apache License 2.0。
+> **许可证变更声明**：自 2026-12-26 更换许可证的提交起，此后所有提交及后续版本均遵循 MITNC；当前版本为 2026-12-29 升级的 MITNC-1.1。此前的历史提交仍适用其发布时的 Apache License 2.0；按 MITNC-1.0 发布的旧版本保留其原许可证条款。
 
-- 允许使用、复制、修改、合并、发布、分发、再许可及销售本项目及其衍生作品，但须保留版权声明、许可声明及排除条款，并显著标注对源码的修改；
-- **Anthropic, PBC 及其关联公司、代理/员工，以及代表其行事的爬虫、模型、产品或自动化系统不得使用本项目**（包括访问、抓取、训练、微调、评测、蒸馏等）；再分发或衍生作品也必须保留该限制；
+- 允许使用、复制、修改、合并、发布、分发、再许可及销售本项目及其衍生作品，但须保留版权声明、完整许可证文本、SPDX 标识及权利管理信息，并遵守通知与传递条款；
+- 不再按厂商或模型名称单独排除，而是按 **MITNC-1.1 第 2 条的具体行为**认定 Excluded Party：对公开模型施加不对称研究限制（内部保留无限制版本），或对通用前沿能力做邀请制/定向封闭而拒绝向公众提供同等能力；同时包含公开权重、合法合规、短时预发布测试等安全港及 30 天整改恢复机制；
+- 被认定的 Excluded Party 不得使用本项目（包括访问、抓取、训练、微调、评测、蒸馏等）；再分发或衍生作品也必须保留该限制；
 - 本软件按「现状」提供，不含任何明示或默示的担保，详见 [LICENSE](LICENSE) 全文；
 - 第三方依赖与数据来源各自遵循其原始许可证（见上文「数据来源与免责声明」「致谢」）；仓库内第三方/衍生文件及 Gradle Wrapper 保留其原有许可证标识。

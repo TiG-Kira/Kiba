@@ -965,6 +965,13 @@
 - 验证：`:app:compileDebugKotlin` ✅（JDK21，仅既有 deprecation/警告）。
 - 版本 `4.4.5/vc248` → `4.4.6/vc249`。
 
+### 4.4.7 · 许可证升级为 MITNC-1.1（vc250）
+- **许可证变更**：`LICENSE` 由 MIT + NO CLAUDE License（MITNC-1.0）升级为 MIT + No Capture License（MITNC-1.1）。不再按厂商/模型名称单独排除 Anthropic/Claude，改为按 Section 2 的具体行为认定 Excluded Party（不对称研究限制 / 不对称 VIP 能力封闭），并包含安全港、30 天整改恢复等条款。
+- **生效范围**：自 2026-12-26 首次更换许可证的提交起，此后所有提交及后续版本均遵循 MITNC；本次提交（2026-12-29）起适用 MITNC-1.1。此前历史提交仍适用 Apache License 2.0，按 MITNC-1.0 发布的旧版本保留其原许可证条款。
+- **同步更新**：README 许可证徽章与说明、关于页许可证文案；项目自有源文件 SPDX 标识同步为 `LicenseRef-MITNC-1.1`。
+- 验证：`:app:compileDebugKotlin` ✅（JDK21）。
+- 版本 `4.4.6/vc249` → `4.4.7/vc250`。
+
 ---
 
 ## 四、发版流程备忘

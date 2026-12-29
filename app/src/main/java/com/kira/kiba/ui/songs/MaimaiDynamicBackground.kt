@@ -1,5 +1,5 @@
 // Copyright 2026, Kira contributors
-// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// SPDX-License-Identifier: LicenseRef-MITNC-1.1
 
 package com.kira.kiba.ui.songs
 
