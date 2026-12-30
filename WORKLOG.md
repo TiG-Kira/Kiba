@@ -972,6 +972,13 @@
 - 验证：`:app:compileDebugKotlin` ✅（JDK21）。
 - 版本 `4.4.6/vc249` → `4.4.7/vc250`。
 
+### 4.4.8 · 曲库搜索页隐藏底栏（vc251）
+- **现象**：曲库页展开搜索覆盖层（GlassSearchOverlay）后，底栏导航与迷你播放条仍显示在搜索结果上方。
+- **根因**：主 Scaffold 的 `bottomBar` 槽始终调用 `pageBottomBar`，此前只对顶栏做了搜索态隐藏。
+- **修复**：曲目页搜索展开态（`songsSearchActive && topPage == KibaTab.Songs`）下跳过 `pageBottomBar`，顶栏与底栏一起让位；关闭搜索或点结果进入详情后自动恢复。
+- 验证：`:app:compileDebugKotlin` ✅（JDK21）。
+- 版本 `4.4.7/vc250` → `4.4.8/vc251`。
+
 ---
 
 ## 四、发版流程备忘

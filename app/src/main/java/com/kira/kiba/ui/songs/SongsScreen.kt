@@ -181,8 +181,8 @@ object ChuniSongsListCache : ListSnapshotCache<List<ChuniSongWithCharts>>(emptyL
  * - 顶部「曲库数据」卡常驻展示：当前版本 / 歌曲数 / 同步状态 / 下载进度。
  *
  * 搜索默认收起：点顶栏搜索按钮展开 GlassSearchOverlay。展开态由 [KibaMainScreen]
- * 持有（[searchActive]），以便搜索时把整条顶栏连同按钮一起隐藏；关闭 / 点结果进详情
- * 通过 [onSearchActiveChange] 回写 false，顶栏随之恢复。
+ * 持有（[searchActive]），以便搜索时把整条顶栏连同按钮和底栏一起隐藏；关闭 / 点结果进详情
+ * 通过 [onSearchActiveChange] 回写 false，顶栏与底栏随之恢复。
  *
  * 游戏类型（[GameType]）：2.4.0 起切换开关移到**顶栏大标题行**（与大标题同频折叠），
  * 由 [KibaMainScreen] 持有状态并作为参数传入；切到中二节奏后列表立即换源

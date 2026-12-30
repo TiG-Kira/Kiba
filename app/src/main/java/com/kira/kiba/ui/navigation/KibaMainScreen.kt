@@ -1046,7 +1046,7 @@ fun KibaMainScreen() {
     // 把 composed 作为 snapshot state 纳入 key：sheet 收起动画结束卸载时兜底重启、写回
     // 主题默认色；展开时兜底先写默认、sheet 顶栏组合更深随后按封面覆盖，时序不变。
     val playerSheetComposed by remember { derivedStateOf { playerSheet.composed } }
-    // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时整条顶栏连同按钮一起让位，
+    // 曲目页搜索展开态（提升到本层：搜索覆盖层展开时顶栏与底栏一起让位，
     // 关闭后恢复；SongsScreen 通过 onSearchActiveChange 回写本状态）
     var songsSearchActive by remember { mutableStateOf(false) }
     // 4.3.8 曲库国服主题：曲库主列表页且主题开关开启时，状态栏图标保持白色
@@ -2761,7 +2761,7 @@ fun KibaMainScreen() {
               ) { topPage ->
                   pageTopBar(
                       topPage, scrollBehavior, topAppBarState, gameSwitchInteractive, glassNavBackdrop,
-                      // 仅曲目页且搜索展开时隐藏整条顶栏（含按钮）；其它页/态不受影响。
+                      // 仅曲目页且搜索展开时隐藏整条顶栏（含按钮）与底栏；其它页/态不受影响。
                       songsSearchActive && topPage == KibaTab.Songs,
                   )
               }
@@ -2787,7 +2787,12 @@ fun KibaMainScreen() {
               }
           },
           bottomBar = {
-              pageBottomBar(selectedTab, subStack.lastOrNull() as? KibaSubPage)
+              // 曲目页搜索覆盖层展开时，底栏（导航栏 + 迷你播放条）一并让位；
+              // 搜索页全屏展示结果，避免底栏遮挡列表或误触切页。
+              val bottomTopPage = subStack.lastOrNull() ?: selectedTab
+              if (!(songsSearchActive && bottomTopPage == KibaTab.Songs)) {
+                  pageBottomBar(selectedTab, subStack.lastOrNull() as? KibaSubPage)
+              }
           }
       ) { padding ->
           // 顶栏遮挡量从 Scaffold 自身 padding 现取：顶栏塌缩时测量高度同步收缩，
